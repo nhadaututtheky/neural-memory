@@ -1,4 +1,5 @@
-"""MCP-level regression: recalls must not create memories.
+"""MCP-level regression: recalls must not create memories, and the README
+outage example must recall the stored cause.
 
 Drives the real JSON-RPC ``handle_message`` path (which runs post-tool
 passive capture) against real SQLite brains in a temp NEURALMEMORY_DIR.
@@ -121,3 +122,15 @@ async def test_recalls_create_no_fibers_and_no_junk(mcp: MCPServer, tmp_path: Pa
     assert fibers_after_recall == fibers_after_remember
     junk = [c for c in contents if any(m in c.lower() for m in _SELF_ECHO_MARKERS)]
     assert junk == []
+
+
+async def test_readme_outage_example_recalls_cause(mcp: MCPServer) -> None:
+    for content in _MEMORIES:
+        await _call(mcp, "nmem_remember", {"content": content})
+
+    result = await _call(mcp, "nmem_recall", {"query": "why did the outage happen"})
+
+    answer = result.get("answer") or ""
+    assert "JWT expiry" in answer
+    assert "TTL" in answer
+    assert result.get("fibers_matched")

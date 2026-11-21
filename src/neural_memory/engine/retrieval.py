@@ -26,6 +26,7 @@ from neural_memory.core.synapse import (
 )
 from neural_memory.engine.activation import ActivationResult, SpreadingActivation
 from neural_memory.engine.causal_traversal import (
+    CausalChain,
     trace_causal_chain,
     trace_event_sequence,
 )
@@ -57,6 +58,9 @@ __all__ = ["DepthLevel", "ReflexPipeline", "RetrievalResult"]
 logger = logging.getLogger(__name__)
 
 _UNSET = object()  # Sentinel for lazy-init cache
+
+# Causal fast path: how many chain steps to check for a fiber anchor
+_CAUSAL_ANCHOR_CHECK_STEPS = 5
 
 _VALID_STATUS_VALUES: frozenset[str] = frozenset(s.value for s in NeuronStatus)
 _MAX_INDEX_DOCS: int = 100000  # BM25 lazy-build cap; warn when reached
@@ -1530,6 +1534,11 @@ class ReflexPipeline:
             )
             if not chain.steps:
                 return None
+            # Keyword-concept endpoints ("caused jwt") are not an answer. Take
+            # the fast path only when the chain reaches a stored memory;
+            # otherwise the full pipeline answers with the memory itself.
+            if not await self._chain_reaches_memory_anchor(chain):
+                return None
 
             answer = format_causal_chain(chain)
             return self._build_temporal_result(
@@ -1672,6 +1681,16 @@ class ReflexPipeline:
             tokens_used=tokens_used,
             metadata={"fiber_summary_tier": True, "fibers_searched": len(fibers)},
         )
+
+    async def _chain_reaches_memory_anchor(self, chain: CausalChain) -> bool:
+        """Return True when a causal chain step is the anchor of a fiber.
+
+        Fiber anchors hold the memory text itself; other neurons on a chain
+        are extracted concepts whose content is a keyword fragment.
+        """
+        step_ids = {step.neuron_id for step in chain.steps[:_CAUSAL_ANCHOR_CHECK_STEPS]}
+        fibers = await self._storage.find_fibers_batch(list(step_ids), limit_per_neuron=5)
+        return any(f.anchor_neuron_id in step_ids for f in fibers)
 
     async def _find_seed_neuron(self, stimulus: Stimulus) -> str | None:
         """Find the best seed neuron for temporal reasoning.

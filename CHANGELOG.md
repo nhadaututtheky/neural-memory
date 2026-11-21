@@ -19,6 +19,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   truncated forms), `analyze_text_for_memories` strips those tags for every
   caller (hooks, flush), and the long-query passive capture in `nmem_recall`
   now runs through capture hygiene too.
+- **Causal recall answers with the memory, not a keyword fragment**: the
+  causal fast path for "why" queries returned the bare endpoint of a
+  `CAUSED_BY` synapse between two extracted concepts, so the README example
+  "why did the outage happen" answered `caused jwt` with no matched fibers.
+  The fast path now applies only when the chain reaches a stored memory's
+  anchor; otherwise the full pipeline answers with the memory that states the
+  cause.
 
 ## [4.63.0] — 2026-10-23
 
