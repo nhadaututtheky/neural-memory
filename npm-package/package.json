@@ -28,5 +28,8 @@
   "files": [
     "bin/",
     "README.md"
-  ]
+  ],
+  "scripts": {
+    "test": "node --test test/run.test.js"
+  }
 }

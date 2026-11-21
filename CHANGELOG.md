@@ -26,6 +26,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   The fast path now applies only when the chain reaches a stored memory's
   anchor; otherwise the full pipeline answers with the memory that states the
   cause.
+- **npm wrapper falls back to Python when `nmem-mcp` is missing**:
+  `npx neural-memory-mcp` spawned `nmem-mcp` with `shell: true`, so a
+  missing executable exited 127 (or 9009 / 1 on Windows) instead of
+  emitting `error`. The `python -m neural_memory.mcp` fallback and the
+  install hint never ran. The wrapper now resolves `nmem-mcp` and
+  Python on PATH without a shell, probes `import neural_memory` before
+  handing over stdio, and tries `python3`, `python`, and on Windows
+  `py -3`.
 
 ## [4.63.0] — 2026-10-23
 
