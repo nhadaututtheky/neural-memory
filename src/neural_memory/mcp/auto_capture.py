@@ -21,6 +21,7 @@ from neural_memory.mcp.capture_policy import (
     get_policy,
     iter_policies,
 )
+from neural_memory.safety.capture_hygiene import strip_provenance_markers
 from neural_memory.utils.metrics import record_empty_capture
 from neural_memory.utils.simhash import is_near_duplicate, simhash
 
@@ -149,6 +150,9 @@ def analyze_text_for_memories(
     still contributes its own patterns, in category order, so a mixed
     sentence keeps today's matches.
     """
+    # Never re-capture the server's own rendered output (hooks, flush and
+    # passive paths all land here).
+    text = strip_provenance_markers(text)
     stripped = text.strip()
     if len(stripped) < get_policy(stripped).min_input_length:
         return []

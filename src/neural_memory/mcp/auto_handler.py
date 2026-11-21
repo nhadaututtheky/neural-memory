@@ -17,7 +17,10 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-# Tools whose output is worth passively capturing
+# Retrieval tools whose *query arguments* may carry new information worth
+# passively capturing (agents often embed decisions in queries). Their
+# *results* are never captured: they are memories this brain already stores,
+# rendered with provenance markers, and re-encoding them creates junk fibers.
 _CAPTURABLE_TOOLS: frozenset[str] = frozenset(
     {"nmem_recall", "nmem_context", "nmem_recap", "nmem_explain"}
 )
@@ -472,7 +475,13 @@ class AutoHandler:
     async def _passive_capture(self, text: str) -> None:
         """Silently analyze text and capture high-confidence memories."""
         try:
-            detected = self._run_detection(text)
+            from neural_memory.safety.capture_hygiene import clean_capture_input
+
+            hygiene = clean_capture_input(text, source="passive")
+            if not hygiene.accepted:
+                logger.debug("Passive capture: hygiene rejected — %s", hygiene.reason)
+                return
+            detected = self._run_detection(hygiene.content)
             if detected:
                 type_thresholds = {
                     "error": 0.7,
@@ -494,20 +503,22 @@ class AutoHandler:
     async def _post_tool_capture(
         self, tool_name: str, args: dict[str, Any], result_text: str
     ) -> None:
-        """Silently capture memories from capturable tool call results.
+        """Silently capture memories from a capturable tool call's query.
 
         Called after tool execution for tools in ``_CAPTURABLE_TOOLS``.
-        Rate-limited to ``_PASSIVE_CAPTURE_MAX_PER_WINDOW`` saves per minute
-        to avoid noise.
+        Only the agent-supplied query text is analyzed. ``result_text`` is
+        the server's own output (already-stored memories plus provenance
+        markers), so feeding it back would re-encode recall results as new
+        memories. Rate-limited to ``_PASSIVE_CAPTURE_MAX_PER_WINDOW`` saves
+        per minute to avoid noise.
 
         Args:
             tool_name: Name of the tool that was called.
             args: The tool's input arguments.
-            result_text: The JSON-serialized tool result string.
+            result_text: The JSON-serialized tool result string. Never
+                analyzed; kept so every caller passes the same arguments.
         """
         if tool_name not in _CAPTURABLE_TOOLS:
-            return
-        if not isinstance(result_text, str) or len(result_text) < 50:
             return
 
         # Rate limit check
@@ -522,15 +533,14 @@ class AutoHandler:
             return
 
         try:
-            # Capture from query text (agent often embeds decisions in queries)
+            # Capture from query text (agent often embeds decisions in queries).
+            # The tool result is deliberately not analyzed (self-echo).
             query_text = args.get("query", "") or args.get("text", "") or args.get("topic", "")
             texts_to_analyze: list[str] = []
             if isinstance(query_text, str) and len(query_text) >= 30:
-                texts_to_analyze.append(query_text)
-            # Capture from result (truncated to avoid huge payloads)
-            truncated_result = result_text[:MAX_CONTENT_LENGTH]
-            if len(truncated_result) >= 50:
-                texts_to_analyze.append(truncated_result)
+                texts_to_analyze.append(query_text[:MAX_CONTENT_LENGTH])
+            if not texts_to_analyze:
+                return
 
             from neural_memory.safety.capture_hygiene import clean_capture_input
             from neural_memory.safety.input_firewall import check_content

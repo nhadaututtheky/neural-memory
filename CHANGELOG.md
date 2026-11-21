@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Auto-capture no longer re-encodes its own recall output**: post-tool
+  passive capture analyzed the JSON result of `nmem_recall`, `nmem_context`,
+  `nmem_recap` and `nmem_explain` and stored fragments of it as new memories
+  (e.g. `Error: [src=mcp_tool · 2026-11-21 · conf=0`), so every recall could
+  add junk fibers that later outranked real memories. Only the agent's query
+  is analyzed now. Capture hygiene also rejects serialized JSON envelopes and
+  strips inline `[src=… · conf=…]` provenance tags (including JSON-escaped and
+  truncated forms), `analyze_text_for_memories` strips those tags for every
+  caller (hooks, flush), and the long-query passive capture in `nmem_recall`
+  now runs through capture hygiene too.
+
 ## [4.63.0] — 2026-10-23
 
 ### Added
