@@ -148,7 +148,19 @@ def list_memories(
             limit=limit,
         )
 
-        # If no typed memories, fall back to listing fibers
+        # A project/type/priority filter that matches nothing must return
+        # nothing — the raw-fiber fallback below ignores every filter and
+        # would list other projects' memories under this project's name.
+        if not typed_memories and (project_id or mem_type or priority is not None):
+            return {
+                "memories": [],
+                "count": 0,
+                "type_filter": memory_type,
+                "min_priority": min_priority,
+                "project_filter": project_name,
+            }
+
+        # If no typed memories at all, fall back to listing fibers
         if not typed_memories:
             fibers = await storage.get_fibers(limit=limit)
             memories_data = []

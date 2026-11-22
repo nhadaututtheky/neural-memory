@@ -1097,15 +1097,20 @@ class ConsolidationEngine:
                         uf.union(idx_a, idx_b)
                         simhash_roots.add(uf.find(idx_a))
 
-        # Group fibers by root
+        # Group fibers by root, then keep each merge inside one project so a
+        # near-duplicate in another project never absorbs (and erases) this
+        # project's memory.
         groups = uf.groups()
+        member_typed = await self._typed_memories_for_groups(fiber_list, groups.values())
+        merge_groups = _split_groups_by_project(groups.values(), member_typed)
 
         # Merge groups with more than 1 member
-        for members in groups.values():
+        for members in merge_groups:
             if len(members) < 2:
                 continue
 
             member_fibers = [fiber_list[i] for i in members]
+            carried_typed = _typed_memory_to_carry([member_typed.get(i) for i in members])
 
             # Create merged fiber
             merged_neuron_ids: set[str] = set()
@@ -1236,6 +1241,28 @@ class ConsolidationEngine:
                     logger.warning("Skipping fiber merge %s: %s", merged_fiber.id, exc)
                     continue
 
+                # Keep the project association (and type/priority) on the merged
+                # fiber; previously merges silently dropped typed_memories, which
+                # erased project scoping for every consolidated memory.
+                if carried_typed is not None:
+                    try:
+                        from neural_memory.core.memory_types import TypedMemory
+
+                        await self._storage.add_typed_memory(
+                            TypedMemory.create(
+                                fiber_id=merged_fiber_id,
+                                memory_type=carried_typed.memory_type,
+                                priority=carried_typed.priority,
+                                source="consolidation_merge",
+                                project_id=carried_typed.project_id,
+                                tags=set(carried_typed.tags) if carried_typed.tags else None,
+                            )
+                        )
+                    except Exception as tm_exc:
+                        logger.warning(
+                            "Merged fiber %s lost its typed memory: %s", merged_fiber_id, tm_exc
+                        )
+
                 # T3: Persist abstract neuron + IS_A links (best-effort, non-fatal).
                 if abstract_neuron is not None:
                     try:
@@ -1260,6 +1287,24 @@ class ConsolidationEngine:
                     for fiber in member_fibers:
                         await self._storage.delete_fiber(fiber.id)
                         report.fibers_removed += 1
+
+    async def _typed_memories_for_groups(
+        self, fiber_list: list[Fiber], groups: Any
+    ) -> dict[int, Any]:
+        """Fetch typed memories for fibers that are about to be merged."""
+        typed: dict[int, Any] = {}
+        getter = getattr(self._storage, "get_typed_memory", None)
+        if getter is None:
+            return typed
+        for members in groups:
+            if len(members) < 2:
+                continue
+            for idx in members:
+                try:
+                    typed[idx] = await getter(fiber_list[idx].id)
+                except Exception:
+                    typed[idx] = None
+        return typed
 
     async def _summarize(
         self,
@@ -2487,3 +2532,42 @@ class ConsolidationEngine:
                 _logger.info("SMART_MERGE: %d neurons merged via Pro HNSW clustering", merged_count)
         except Exception:
             _logger.debug("SMART_MERGE failed (non-critical)", exc_info=True)
+
+
+def _split_groups_by_project(groups: Any, member_typed: dict[int, Any]) -> list[list[int]]:
+    """Split merge groups that span more than one project.
+
+    Groups touching at most one project are merged unchanged (fibers without a
+    project join it). Groups spanning several projects are split per project,
+    with project-less fibers grouped on their own.
+    """
+    result: list[list[int]] = []
+    for members in groups:
+        members = list(members)
+        projects = {
+            getattr(member_typed.get(i), "project_id", None)
+            for i in members
+            if getattr(member_typed.get(i), "project_id", None)
+        }
+        if len(projects) <= 1:
+            result.append(members)
+            continue
+        buckets: dict[str | None, list[int]] = {}
+        for i in members:
+            buckets.setdefault(getattr(member_typed.get(i), "project_id", None) or None, []).append(
+                i
+            )
+        result.extend(buckets.values())
+    return result
+
+
+def _typed_memory_to_carry(typed_members: list[Any]) -> Any:
+    """Pick the typed memory whose project/type the merged fiber inherits.
+
+    Only carries one when the members belong to a project; otherwise the
+    historical behaviour (merged fiber has no typed memory) is kept.
+    """
+    with_project = [tm for tm in typed_members if tm is not None and tm.project_id]
+    if not with_project:
+        return None
+    return max(with_project, key=lambda tm: int(tm.priority))

@@ -47,6 +47,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `Bearer …`) are now severity 3, so `nmem_remember` auto-redacts them even
   without a `key = value` shape ("the staging key is sk-…").
 
+### Fixed
+
+- **Recall/context respect projects**: `nmem_recall` and `nmem_context` take a
+  `project` argument and default to the current project (`NMEM_PROJECT`, else
+  the git repo name, used only if such a project exists). Memories filed under
+  another project are hidden and the answer text is rebuilt without them;
+  memories with no project stay visible; `project="*"` searches everything.
+  The response reports `project_scope` with the number hidden.
+- `nmem_remember` accepts `project` (created on first use) and defaults to the
+  current project when it exists. The project id is also stored on the
+  session-column twin fiber, which recall ranks first.
+- Consolidation merges no longer drop a memory's project: the merged fiber
+  inherits the project (and type/priority), and fibers from different
+  projects are never merged together.
+- `nmem list --project/--type/--min-priority` with no matches returned every
+  raw fiber in the brain instead of an empty list.
+
 ## [4.63.0] — 2026-10-23
 
 ### Added
