@@ -541,6 +541,7 @@ async def handle_message(server: MCPServer, message: dict[str, Any]) -> dict[str
         # Inject Knowledge Surface if available
         surface_text = server.load_surface()
         if surface_text:
+            surface_text = _redact_text_output(server, surface_text)
             instructions = f"{instructions}\n\n## Knowledge Surface\n{surface_text}"
 
         return {
@@ -563,6 +564,8 @@ async def handle_message(server: MCPServer, message: dict[str, Any]) -> dict[str
     elif method == "resources/read":
         uri = params.get("uri", "")
         content = server.get_resource_content(uri)
+        if content is not None:
+            content = _redact_text_output(server, content)
         if content is None:
             return {
                 "jsonrpc": "2.0",
@@ -630,6 +633,10 @@ async def handle_message(server: MCPServer, message: dict[str, Any]) -> dict[str
                 if result.get("error"):
                     success = False
 
+                # Mask secrets before anything leaves the server (and before
+                # post-tool capture sees the text).
+                result = _redact_tool_output(server, tool_name, result)
+
             result_text = json.dumps(result)
 
             # Post-tool passive capture (fire-and-forget, never blocks response)
@@ -691,6 +698,67 @@ _TOOL_CALL_TIMEOUT = 30.0  # seconds
 _MAX_MESSAGE_SIZE = 10 * 1024 * 1024  # 10 MB
 _DB_LOCKED_MAX_RETRIES = 3
 _DB_LOCKED_BASE_DELAY = 0.5  # seconds
+
+
+# Tools whose output is config/sync plumbing rather than memory content.
+# Their payloads may be round-tripped (export/import), so they are not masked.
+_REDACT_EXEMPT_TOOLS: frozenset[str] = frozenset(
+    {
+        "nmem_sync",
+        "nmem_sync_config",
+        "nmem_sync_status",
+        "nmem_telegram_backup",
+        "nmem_import",
+    }
+)
+
+
+def _output_redaction_severity(server: Any) -> int | None:
+    """Return the min severity to mask on output, or None when disabled."""
+    safety = getattr(getattr(server, "config", None), "safety", None)
+    if safety is not None and getattr(safety, "redact_output", True) is False:
+        return None
+    try:
+        return int(getattr(safety, "auto_redact_min_severity", 3))
+    except (TypeError, ValueError):
+        return 3
+
+
+def _redact_text_output(server: Any, text: str) -> str:
+    """Mask secrets in plain text that is sent to the client (surface, resources)."""
+    min_severity = _output_redaction_severity(server)
+    if min_severity is None or not isinstance(text, str):
+        return text
+    try:
+        from neural_memory.safety.sensitive import redact_text
+
+        return redact_text(text, min_severity=min_severity)
+    except Exception:
+        logger.debug("Text output redaction failed", exc_info=True)
+        return text
+
+
+def _redact_tool_output(server: Any, tool_name: str, result: dict[str, Any]) -> dict[str, Any]:
+    """Mask stored secrets in a tool result before it reaches the agent.
+
+    Encode-time redaction only protects memories stored after a pattern
+    existed, via paths that call it. Masking on the way out closes the gap for
+    older memories and every read tool (recall, context, recap, show, ...).
+    Disable with ``[safety] redact_output = false``.
+    """
+    if tool_name in _REDACT_EXEMPT_TOOLS:
+        return result
+    min_severity = _output_redaction_severity(server)
+    if min_severity is None:
+        return result
+    try:
+        from neural_memory.safety.sensitive import redact_payload
+
+        redacted = redact_payload(result, min_severity=min_severity)
+    except Exception:
+        logger.debug("Output redaction failed for %s", tool_name, exc_info=True)
+        return result
+    return redacted if isinstance(redacted, dict) else result
 
 
 async def _call_tool_with_retry(

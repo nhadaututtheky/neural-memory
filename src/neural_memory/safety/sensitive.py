@@ -15,6 +15,7 @@ import re
 from dataclasses import dataclass
 from enum import StrEnum
 from functools import lru_cache
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -100,6 +101,58 @@ def get_default_patterns() -> tuple[SensitivePattern, ...]:
             pattern=r"(?i)(token|auth[_-]?token|access[_-]?token|bearer)\s*[=:]\s*['\"]?([a-zA-Z0-9_\-\.]{16,})['\"]?",
             type=SensitiveType.TOKEN,
             description="Auth token assignment",
+            severity=3,
+        ),
+        # Provider-prefixed credentials. These have a recognisable shape, so
+        # they are caught even in prose ("the staging key is sk-...") where the
+        # generic ``name = value`` patterns above never fire.
+        SensitivePattern(
+            name="OpenAI/Anthropic-style Key",
+            pattern=r"\bsk-[A-Za-z0-9][A-Za-z0-9_\-]{14,}",
+            type=SensitiveType.API_KEY,
+            description="sk- prefixed API key (OpenAI, Anthropic, DeepSeek, ...)",
+            severity=3,
+        ),
+        SensitivePattern(
+            name="Stripe Secret Key",
+            pattern=r"\b(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{10,}",
+            type=SensitiveType.API_KEY,
+            description="Stripe secret or restricted key",
+            severity=3,
+        ),
+        SensitivePattern(
+            name="GitHub Token",
+            pattern=r"\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{22,})",
+            type=SensitiveType.TOKEN,
+            description="GitHub personal access / OAuth / app token",
+            severity=3,
+        ),
+        SensitivePattern(
+            name="Slack Token",
+            pattern=r"\bxox[abprs]-[A-Za-z0-9\-]{10,}",
+            type=SensitiveType.TOKEN,
+            description="Slack bot/user/app token",
+            severity=3,
+        ),
+        SensitivePattern(
+            name="Google API Key",
+            pattern=r"\bAIza[0-9A-Za-z_\-]{35}",
+            type=SensitiveType.API_KEY,
+            description="Google API key",
+            severity=3,
+        ),
+        SensitivePattern(
+            name="Bare AWS Access Key ID",
+            pattern=r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b",
+            type=SensitiveType.AWS_KEY,
+            description="AWS access key id outside an assignment",
+            severity=3,
+        ),
+        SensitivePattern(
+            name="Bearer Header",
+            pattern=r"(?i)\bbearer\s+[A-Za-z0-9_\-\.=]{20,}",
+            type=SensitiveType.TOKEN,
+            description="Authorization: Bearer <token>",
             severity=3,
         ),
         # AWS
@@ -372,6 +425,49 @@ def auto_redact_content(
         redacted = redacted[: match.start] + replacement + redacted[match.end :]
 
     return redacted, to_redact, content_hash
+
+
+def redact_text(text: str, min_severity: int = 3, replacement: str = "[REDACTED]") -> str:
+    """Return ``text`` with sensitive spans at/above ``min_severity`` replaced.
+
+    Output-side counterpart of :func:`auto_redact_content`: used on read
+    paths (recall, context, session-start injection) so secrets that were
+    stored before a pattern existed — or through a path that skipped
+    encode-time redaction — never reach an agent's context window verbatim.
+    """
+    if not text or len(text) < 8:
+        return text
+    redacted, _matches, _hash = auto_redact_content(
+        text, min_severity=min_severity, replacement=replacement
+    )
+    return redacted
+
+
+def redact_payload(
+    payload: Any,
+    min_severity: int = 3,
+    replacement: str = "[REDACTED]",
+    _depth: int = 0,
+) -> Any:
+    """Recursively redact every string inside a JSON-like payload.
+
+    Works on the structured value (dict/list/str) rather than serialized
+    JSON so a replacement can never break string escaping. Returns a new
+    object; the input is not mutated. Dict keys are left untouched.
+    """
+    if _depth > 32:
+        return payload
+    if isinstance(payload, str):
+        return redact_text(payload, min_severity=min_severity, replacement=replacement)
+    if isinstance(payload, dict):
+        return {
+            k: redact_payload(v, min_severity, replacement, _depth + 1) for k, v in payload.items()
+        }
+    if isinstance(payload, list):
+        return [redact_payload(v, min_severity, replacement, _depth + 1) for v in payload]
+    if isinstance(payload, tuple):
+        return tuple(redact_payload(v, min_severity, replacement, _depth + 1) for v in payload)
+    return payload
 
 
 def format_sensitive_warning(matches: list[SensitiveMatch], use_ascii: bool = False) -> str:

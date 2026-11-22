@@ -34,6 +34,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Python on PATH without a shell, probes `import neural_memory` before
   handing over stdio, and tries `python3`, `python`, and on Windows
   `py -3`.
+### Security
+
+- **Secrets no longer leave the server verbatim**: MCP tool results (recall,
+  context, recap, show, ...), the Knowledge Surface in `initialize`
+  instructions, `resources/read` and the SessionStart hook now mask
+  high-severity secrets on the way out. This covers memories stored before a
+  pattern existed and paths that skipped encode-time redaction. Sync/import
+  tools are exempt. Opt out with `[safety] redact_output = false`.
+- **Prose secrets are detected**: provider-prefixed keys (`sk-…`,
+  `sk_live_…`, `ghp_…`/`github_pat_…`, `xox?-…`, `AIza…`, bare `AKIA…`,
+  `Bearer …`) are now severity 3, so `nmem_remember` auto-redacts them even
+  without a `key = value` shape ("the staging key is sk-…").
 
 ## [4.63.0] — 2026-10-23
 

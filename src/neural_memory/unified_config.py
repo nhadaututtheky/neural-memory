@@ -647,10 +647,13 @@ class SafetyConfig:
     """
 
     auto_redact_min_severity: int = 3  # Auto-redact severity 3+ by default
+    # Mask secrets in MCP tool output / session-start injection (read paths).
+    redact_output: bool = True
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "auto_redact_min_severity": self.auto_redact_min_severity,
+            "redact_output": self.redact_output,
         }
 
     @classmethod
@@ -660,7 +663,10 @@ class SafetyConfig:
             severity = max(1, min(int(severity), 3))
         except (ValueError, TypeError):
             severity = 3
-        return cls(auto_redact_min_severity=severity)
+        return cls(
+            auto_redact_min_severity=severity,
+            redact_output=bool(data.get("redact_output", True)),
+        )
 
 
 @dataclass(frozen=True)
@@ -1644,6 +1650,7 @@ class UnifiedConfig:
             "# Safety settings",
             "[safety]",
             f"auto_redact_min_severity = {self.safety.auto_redact_min_severity}",
+            f"redact_output = {'true' if self.safety.redact_output else 'false'}",
             "",
             "# Encryption settings",
             "[encryption]",

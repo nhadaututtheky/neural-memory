@@ -70,8 +70,26 @@ def _emit_empty() -> None:
     sys.stdout.write("{}\n")
 
 
+def _redact(text: str) -> str:
+    """Mask stored secrets before the surface is injected into the session."""
+    cfg = _load_config_section("safety")
+    if cfg.get("redact_output", True) is False:
+        return text
+    try:
+        severity = max(1, min(int(cfg.get("auto_redact_min_severity", 3)), 3))
+    except (TypeError, ValueError):
+        severity = 3
+    try:
+        from neural_memory.safety.sensitive import redact_text
+
+        return redact_text(text, min_severity=severity)
+    except Exception:
+        return text
+
+
 def _emit_system_message(text: str, budget_chars: int) -> None:
     """Write a hook response that injects ``text`` as systemMessage."""
+    text = _redact(text)
     if len(text) > budget_chars:
         text = text[:budget_chars].rstrip() + "\n…[truncated to fit context budget]"
     response = {"systemMessage": text}
