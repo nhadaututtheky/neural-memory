@@ -251,6 +251,11 @@ class RecallHandler:
             depth = DepthLevel(args.get("depth", 1))
         except ValueError:
             return {"error": f"Invalid depth level: {args.get('depth')}. Must be 0-3."}
+
+        project_scope, scope_error = await self._build_project_scope(storage, args)
+        if scope_error is not None:
+            return scope_error
+
         max_tokens = min(args.get("max_tokens", 500), 10_000)
         min_confidence = args.get("min_confidence", 0.0)
         recall_mode = args.get("mode", "associative")
@@ -413,6 +418,17 @@ class RecallHandler:
             exclude_reflexes=exclude_reflexes,
             include_status=include_status,
         )
+
+        # ── Project scoping: drop fibers that belong to another project ──
+        if project_scope is not None and result.fibers_matched:
+            result = await self._apply_project_scope_to_result(
+                storage,
+                result,
+                project_scope,
+                max_tokens=max_tokens,
+                brain_id=brain_id,
+                clean_for_prompt=clean_for_prompt,
+            )
 
         # ── Layered recall: merge global brain results ──
         recall_layer = args.get("layer", "auto")
@@ -757,6 +773,9 @@ class RecallHandler:
                 "tokens_used": result.tokens_used,
             }
 
+        if project_scope is not None:
+            response["project_scope"] = project_scope.summary()
+
         # Compact mode: return core response only, skip all optional enrichment
         # Saves ~200-800 tokens of metadata overhead + several async ops
         compact = bool(args.get("compact", True))
@@ -1015,6 +1034,91 @@ class RecallHandler:
 
         return response
 
+    async def _build_project_scope(
+        self, storage: Any, args: dict[str, Any]
+    ) -> tuple[Any, dict[str, Any] | None]:
+        """Resolve the project scope for a read, or an error response."""
+        from neural_memory.engine.project_scope import ProjectNotFoundError, ProjectScope
+
+        try:
+            return await ProjectScope.build(storage, args.get("project")), None
+        except ProjectNotFoundError as exc:
+            return None, {
+                "error": f"Project '{exc}' not found",
+                "message": "Create it with `nmem project create`, or pass project='*' "
+                "to search every project.",
+            }
+        except Exception:
+            logger.debug("Project scope resolution failed (non-critical)", exc_info=True)
+            return None, None
+
+    async def _apply_project_scope_to_result(
+        self,
+        storage: Any,
+        result: Any,
+        scope: Any,
+        *,
+        max_tokens: int,
+        brain_id: str,
+        clean_for_prompt: bool,
+    ) -> Any:
+        """Remove other-project fibers and rebuild the answer text without them."""
+        from dataclasses import replace as _dc_replace
+
+        from neural_memory.engine.retrieval_types import RetrievalResult
+
+        if not isinstance(result, RetrievalResult):
+            return result
+        try:
+            kept_ids = await scope.filter_ids(list(result.fibers_matched))
+        except Exception:
+            logger.warning("Project scope filter failed, returning unscoped results", exc_info=True)
+            return result
+        if len(kept_ids) == len(result.fibers_matched):
+            return result
+        if not kept_ids:
+            return _dc_replace(result, fibers_matched=[], context="", confidence=0.0)
+
+        kept_fibers: list[Any] = []
+        for fid in kept_ids:
+            fiber = await storage.get_fiber(fid)
+            if fiber:
+                kept_fibers.append(fiber)
+        allowed_neurons: set[str] = set()
+        for fiber in kept_fibers:
+            allowed_neurons |= set(fiber.neuron_ids)
+
+        try:
+            from neural_memory.engine.activation import ActivationResult
+            from neural_memory.engine.retrieval_context import format_context
+
+            acts: dict[str, ActivationResult] = {}
+            for co in result.co_activations:
+                for nid in co.neuron_ids:
+                    if nid in allowed_neurons:
+                        acts.setdefault(
+                            nid,
+                            ActivationResult(
+                                neuron_id=nid,
+                                activation_level=co.binding_strength,
+                                hop_distance=0,
+                                path=[nid],
+                                source_anchor=nid,
+                            ),
+                        )
+            new_ctx, _ = await format_context(
+                storage=storage,
+                activations=acts,
+                fibers=kept_fibers,
+                max_tokens=max_tokens,
+                brain_id=brain_id,
+                clean_for_prompt=clean_for_prompt,
+            )
+        except Exception:
+            logger.warning("Project-scoped context rebuild failed", exc_info=True)
+            new_ctx = ""
+        return _dc_replace(result, fibers_matched=kept_ids, context=new_ctx)
+
     async def _cross_brain_recall(
         self, args: dict[str, Any], brain_names: list[str]
     ) -> dict[str, Any]:
@@ -1089,7 +1193,19 @@ class RecallHandler:
         limit = min(args.get("limit", 10), 200)
         fresh_only = args.get("fresh_only", False)
 
-        fibers = await storage.get_fibers(limit=limit * 2 if fresh_only else limit)
+        project_scope, scope_error = await self._build_project_scope(storage, args)
+        if scope_error is not None:
+            return scope_error
+
+        # Over-fetch when scoped so hiding other projects doesn't starve the list.
+        fetch_limit = limit * 2 if fresh_only else limit
+        if project_scope is not None:
+            fetch_limit = min(fetch_limit * 3, 600)
+        fibers = await storage.get_fibers(limit=fetch_limit)
+        if project_scope is not None and fibers:
+            fibers = (await project_scope.filter_fibers(list(fibers)))[
+                : (limit * 2 if fresh_only else limit)
+            ]
         if not fibers:
             result: dict[str, Any] = {"context": "No memories stored yet.", "count": 0}
             onboarding = await self._check_onboarding()
@@ -1131,6 +1247,8 @@ class RecallHandler:
                     domain_tags = {t for t in tm.tags if t.startswith("domain:")}
                     if domain_tags and f"domain:{context_domain}" not in domain_tags:
                         continue  # has domain tags but none match → skip
+                if project_scope is not None and not await project_scope.allows(tm.fiber_id):
+                    continue
                 hot_fiber = await storage.get_fiber(tm.fiber_id)
                 if hot_fiber:
                     fibers.append(hot_fiber)
@@ -1155,7 +1273,9 @@ class RecallHandler:
         topic_context_text = ""
         session_summary_text = ""
         try:
-            proactive = await self._build_proactive_context(storage, existing_ids)
+            proactive = await self._build_proactive_context(
+                storage, existing_ids, project_scope=project_scope
+            )
             signals_text = proactive.get("signals", "")
             topic_context_text = proactive.get("topic_context", "")
             session_summary_text = proactive.get("session_summary", "")
@@ -1294,6 +1414,8 @@ class RecallHandler:
             "token_budget": max_tokens,
             "hot_memories_injected": hot_count,
         }
+        if project_scope is not None:
+            response["project_scope"] = project_scope.summary()
 
         if plan.dropped_count > 0:
             response["optimization_stats"] = {
@@ -1405,6 +1527,7 @@ class RecallHandler:
         self,
         storage: NeuralStorage,
         existing_fiber_ids: set[str],
+        project_scope: Any = None,
     ) -> dict[str, str]:
         """Build proactive context sections from surface + session state.
 
@@ -1492,6 +1615,10 @@ class RecallHandler:
                                         limit=1,
                                     )
                                     for fiber in fibers:
+                                        if project_scope is not None and not (
+                                            await project_scope.allows(fiber.id, fiber)
+                                        ):
+                                            continue
                                         if (
                                             fiber.id not in local_seen
                                             and len(matched_fiber_ids) < 9

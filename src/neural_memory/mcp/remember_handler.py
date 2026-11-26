@@ -519,11 +519,21 @@ class RememberHandler:
                 tags=list(tags) if tags else [],
                 context=raw_context if isinstance(raw_context, dict) else None,
             )
+            project_id = await _resolve_remember_project_id(storage, args.get("project"))
+            encode_metadata: dict[str, Any] = {
+                "type": mem_type.value,
+                "_quality_score": quality_result.score,
+            }
+            if project_id:
+                # Also lands on the session-column twin fiber, which has no
+                # typed_memories row, so recall can scope it too.
+                encode_metadata["_project_id"] = project_id
+
             result = await encoder.encode(
                 content=encode_content,
                 timestamp=event_timestamp,
                 tags=tags if tags else None,
-                metadata={"type": mem_type.value, "_quality_score": quality_result.score},
+                metadata=encode_metadata,
             )
 
             # Attach encryption metadata to fiber
@@ -578,6 +588,7 @@ class RememberHandler:
                 tags=tags if tags else None,
                 trust_score=trust_score,
                 tier=raw_tier,
+                project_id=project_id,
             )
             await storage.add_typed_memory(typed_mem)
 
@@ -1049,3 +1060,29 @@ class RememberHandler:
             "total": len(memories),
             "results": results,
         }
+
+
+async def _resolve_remember_project_id(storage: Any, explicit: Any) -> str | None:
+    """Project to file a new memory under.
+
+    An explicit ``project`` argument is created on first use. The implicit
+    current project (``NMEM_PROJECT`` / git repo name) is only used when a
+    project with that name already exists, so brains that never opted into
+    projects are unaffected.
+    """
+    from neural_memory.engine.project_scope import resolve_project_name
+
+    name, source = resolve_project_name(explicit)
+    if name is None or not hasattr(storage, "get_project_by_name"):
+        return None
+    try:
+        project = await storage.get_project_by_name(name)
+        if project is None and source == "argument" and hasattr(storage, "add_project"):
+            from neural_memory.core.project import Project
+
+            project = Project.create(name=name)
+            await storage.add_project(project)
+        return project.id if project is not None else None
+    except Exception:
+        logger.debug("Project resolution for remember failed", exc_info=True)
+        return None

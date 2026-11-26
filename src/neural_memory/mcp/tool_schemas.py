@@ -110,6 +110,11 @@ _ALL_TOOL_SCHEMAS: list[dict[str, Any]] = [
             "type": "object",
             "properties": {
                 "content": {"type": "string", "description": "The content to remember"},
+                "project": {
+                    "type": "string",
+                    "description": "Project name to file this memory under (created if missing). "
+                    "Default: current project (NMEM_PROJECT env or git repo name) if it exists.",
+                },
                 "type": {
                     "type": "string",
                     "enum": [
@@ -452,6 +457,12 @@ _ALL_TOOL_SCHEMAS: list[dict[str, Any]] = [
                     "Valence is detected at encoding via sentiment analysis. "
                     "Use to find e.g. only frustrations (negative) or breakthroughs (positive).",
                 },
+                "project": {
+                    "type": "string",
+                    "description": "Project scope. Default: current project (NMEM_PROJECT env or git repo name, "
+                    "if such a project exists). Memories tagged to other projects are hidden; "
+                    "memories without a project stay visible. '*' = all projects.",
+                },
                 "layer": {
                     "type": "string",
                     "enum": ["auto", "project", "global"],
@@ -593,6 +604,12 @@ _ALL_TOOL_SCHEMAS: list[dict[str, Any]] = [
                 "include_ghosts": {
                     "type": "boolean",
                     "description": "Include faded ghost memories at bottom of context with recall keys (default: true). Set false to suppress.",
+                },
+                "project": {
+                    "type": "string",
+                    "description": "Project scope. Default: current project (NMEM_PROJECT env or git repo name, "
+                    "if such a project exists). Memories tagged to other projects are hidden; "
+                    "memories without a project stay visible. '*' = all projects.",
                 },
             },
         },

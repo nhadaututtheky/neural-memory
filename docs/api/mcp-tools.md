@@ -93,6 +93,7 @@ Store a memory. Auto-detects type, auto-resolves contradicted errors (RESOLVED_B
 | Parameter | Type | Required | Default | Description |
 |-----------|------|----------|---------|-------------|
 | `content` | string | Yes | — | The content to remember |
+| `project` | string | No | — | Project name to file this memory under (created if missing). Default: current project (NMEM_PROJECT env or git repo n... |
 | `type` | string (`fact`, `decision`, `preference`, `todo`, `insight`, `context`, `instruction`, `error`, `workflow`, `reference`, `boundary`) | No | — | Memory type (auto-detected if not specified) |
 | `tier` | string (`hot`, `warm`, `cold`) | No | — | Memory tier: hot (always in context, slow decay), warm (default, semantic match), cold (explicit recall only, fast de... |
 | `domain` | string | No | — | Domain scope for boundary memories (e.g. 'financial', 'security', 'code-review'). Adds a domain:{value} tag. Boundari... |
@@ -153,6 +154,7 @@ Query memories via spreading activation. Use when you need past context, decisio
 | `simhash_threshold` | integer | No | — | SimHash pre-filter Hamming distance cutoff. Neurons with content_hash farther than this threshold from the query hash... |
 | `min_arousal` | number | No | — | Filter: only return memories with arousal (emotional intensity) >= this value. Arousal is detected at encoding time (... |
 | `valence` | string (`positive`, `negative`, `neutral`) | No | — | Filter: only return memories with this emotional valence. Valence is detected at encoding via sentiment analysis. Use... |
+| `project` | string | No | — | Project scope. Default: current project (NMEM_PROJECT env or git repo name, if such a project exists). Memories tagge... |
 | `layer` | string (`auto`, `project`, `global`) | No | — | Layer scope: 'auto' (default) merges project + global brains, 'project' restricts to current brain only, 'global' que... |
 | `exclude_reflexes` | boolean | No | — | Exclude reflex (always-on) neurons from this recall. Default: false. |
 | `include_paths` | boolean | No | — | Include activation paths (thought chains) showing how each neuron was reached. Returns top-5 paths with neuron conten... |
@@ -178,6 +180,7 @@ Get recent memories as auto-injected context. Use for broad task context. For sp
 | `fresh_only` | boolean | No | — | Only include memories < 30 days old |
 | `warn_expiry_days` | integer | No | — | If set, warn about memories expiring within this many days. Adds expiry_warnings to response. |
 | `include_ghosts` | boolean | No | default: true | Include faded ghost memories at bottom of context with recall keys (default: true). Set false to suppress. |
+| `project` | string | No | — | Project scope. Default: current project (NMEM_PROJECT env or git repo name, if such a project exists). Memories tagge... |
 | `compact` | boolean | No | — | Return compact response (strip metadata hints, truncate lists). Saves 60-80% tokens. |
 | `token_budget` | integer | No | — | Max tokens for response. Progressively strips content to fit budget. |
 
