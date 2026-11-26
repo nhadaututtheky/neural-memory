@@ -6,6 +6,7 @@ Keeps human intent and curated conclusions; rejects fully synthetic dumps.
 
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass
 
@@ -49,7 +50,7 @@ _REPEATED_WRAPPER_RE = re.compile(
 
 # Lines that are pure structural noise
 _NOISE_LINE_RE = re.compile(
-    r"^\s*(?:"
+    r"^\s*(?:\[global\]\s*)?(?:"
     r"#{1,6}\s*(?:Relevant Memories|Related Information|Neural Memory)\b.*"
     r"|-\s*\[(?:concept|entity|decision|error|preference|insight|memory|fact|"
     r"workflow|instruction|pattern)\]\s.*"
@@ -60,6 +61,11 @@ _NOISE_LINE_RE = re.compile(
     r")\s*$",
     re.IGNORECASE | re.MULTILINE,
 )
+
+# Provenance tag the recall formatter appends to every rendered memory, e.g.
+# ``[src=mcp_tool · 2026-11-21 · conf=0.50]``. Matched anywhere in a line, in
+# its JSON-escaped form (``\u00b7``), and when truncated before the ``]``.
+_PROVENANCE_TAG_RE = re.compile(r"[ \t]*\[src=[^\]\n]*(?:\]|$)", re.MULTILINE)
 
 _MIN_HUMAN_CHARS = 20
 
@@ -93,6 +99,32 @@ class CaptureDecision:
     source: str
 
 
+def strip_provenance_markers(text: str) -> str:
+    """Remove Neural Memory's own ``[src=… · conf=…]`` provenance tags.
+
+    These tags only ever appear in text the server rendered itself, so text
+    carrying them is an echo of stored memories, never new information.
+    """
+    return _PROVENANCE_TAG_RE.sub("", text)
+
+
+def _is_json_envelope(text: str) -> bool:
+    """Return True when ``text`` is a serialized JSON object or array.
+
+    Tool results reach capture as ``json.dumps`` output: one line, with the
+    rendered markdown escaped inside string values, so the line-based noise
+    filters below cannot see it. A whole JSON document is never human intent.
+    """
+    stripped = text.strip()
+    if not stripped or stripped[0] not in "{[":
+        return False
+    try:
+        parsed = json.loads(stripped)
+    except ValueError:
+        return False
+    return isinstance(parsed, (dict, list))
+
+
 def clean_capture_input(raw: str, source: str = "passive") -> CaptureDecision:
     """Clean raw capture input and decide whether to accept it.
 
@@ -112,6 +144,10 @@ def clean_capture_input(raw: str, source: str = "passive") -> CaptureDecision:
 
     original_len = len(text)
 
+    # Reject serialized tool envelopes (e.g. a recall result as JSON)
+    if _is_json_envelope(text):
+        return CaptureDecision(content="", accepted=False, reason="json_envelope", source=source)
+
     # Strip fenced tool/output blocks
     text = _WRAPPER_BLOCK_RE.sub("\n", text)
     # Strip system reminders / internal prompts
@@ -124,6 +160,8 @@ def clean_capture_input(raw: str, source: str = "passive") -> CaptureDecision:
     text = _REPEATED_WRAPPER_RE.sub("\n", text)
     # Drop Neural Memory self-echo lines
     text = _NOISE_LINE_RE.sub("", text)
+    # Drop inline provenance tags left on otherwise human lines
+    text = strip_provenance_markers(text)
 
     # Normalize whitespace
     text = re.sub(r"[ \t]+\n", "\n", text)
