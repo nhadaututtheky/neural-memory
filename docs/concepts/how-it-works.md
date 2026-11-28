@@ -19,34 +19,23 @@ Instead, thinking of "Alice" *activates* related memories - her face, your last 
 
 NeuralMemory replicates this process:
 
+```mermaid
+flowchart TD
+    Q(["❓ What did Alice suggest?"]) --> D["1 · Decompose the query<br/><small>time hints, entities, intent</small>"]
+    D --> A["2 · Find anchors<br/><small>the 'Alice' neuron</small>"]
+    A --> S["3 · Spread activation<br/><small>energy flows along synapses</small>"]
+    S --> I["4 · Find the intersection<br/><small>the most activated subgraph</small>"]
+    I --> C(["💡 Alice suggested rate limiting"])
+    classDef step fill:#ede9fe,stroke:#7c3aed,color:#1e1b4b
+    classDef io fill:#f5f3ff,stroke:#a78bfa,color:#1e1b4b
+    class D,A,S,I step
+    class Q,C io
 ```
-Query: "What did Alice suggest?"
-         │
-         ▼
-┌─────────────────────┐
-│ 1. Decompose Query  │  → time hints, entities, intent
-└─────────────────────┘
-         │
-         ▼
-┌─────────────────────┐
-│ 2. Find Anchors     │  → "Alice" neuron
-└─────────────────────┘
-         │
-         ▼
-┌─────────────────────┐
-│ 3. Spread Activation│  → activate connected neurons
-└─────────────────────┘
-         │
-         ▼
-┌─────────────────────┐
-│ 4. Find Intersection│  → high-activation subgraph
-└─────────────────────┘
-         │
-         ▼
-┌─────────────────────┐
-│ 5. Extract Context  │  → "Alice suggested rate limiting"
-└─────────────────────┘
-```
+
+!!! tip "The mental model in one sentence"
+    Storing a memory **wires** neurons together; recalling one **lights up** a
+    starting point and lets the light spread. What glows brightest is the
+    answer, and every recall makes the wires it used a little stronger.
 
 ## Key Components
 
@@ -73,14 +62,16 @@ Synapses are typed connections between neurons:
 
 Fibers are **signal pathways** through the neural graph - ordered sequences of neurons that form a coherent memory. Each fiber has a **conductivity** (0.0-1.0) that determines how well signals travel through it:
 
+```mermaid
+flowchart LR
+    T["🕒 Tuesday 3pm"] -->|HAPPENED_AT| M["🤝 Meeting"]
+    AL["👤 Alice"] -->|DISCUSSED| API["🧩 API design"]
+    CS["📍 Coffee shop"] -->|AT_LOCATION| M
+    RL["💡 Rate limiting"] -->|SUGGESTED_BY| AL
+    M --- API
 ```
-Fiber: "Meeting with Alice" (conductivity: 0.95)
-Pathway: [Tuesday 3pm] → [Alice] → [Meeting] → [API design] → [Rate limiting]
-├── [Alice] ←DISCUSSED→ [API design]
-├── [Coffee shop] ←AT_LOCATION→ [Meeting]
-├── [Tuesday 3pm] ←HAPPENED_AT→ [Meeting]
-└── [Rate limiting] ←SUGGESTED_BY→ [Alice]
-```
+
+*Fiber "Meeting with Alice" (conductivity 0.95): Tuesday 3pm → Alice → Meeting → API design → Rate limiting.*
 
 Frequently-accessed fibers develop higher conductivity, making their memories easier to recall - similar to how neural pathways strengthen with use in the biological brain.
 
@@ -132,12 +123,11 @@ activation(next) = current * (1 - decay) * synapse_weight * conductivity * time_
 
 Neurons co-activated by multiple anchor sets receive Hebbian binding boost:
 
-```
-[Tuesday] ──fiber──► [Meeting] ◄──fiber── [Alice]
-                         │
-              co-activated (binding=1.0)
-                         │
-                    [BEST RESULT]
+```mermaid
+flowchart LR
+    TU["🕒 Tuesday"] -- fiber --> ME["🤝 Meeting<br/><b>co-activated</b>"]
+    AL["👤 Alice"] -- fiber --> ME
+    ME ==> R(["⭐ best result"])
 ```
 
 ### Classic Mode
@@ -256,23 +246,11 @@ Beyond encoding individual memories, NeuralMemory can learn domain knowledge fro
 
 NeuralMemory can learn to understand database structure by training from schema metadata:
 
-```
-SQLite Database
-    │
-    ▼
-┌─────────────────────┐
-│ SchemaIntrospector   │  Extract tables, columns, FKs, indexes
-└─────────────────────┘
-    │
-    ▼
-┌─────────────────────┐
-│ KnowledgeExtractor   │  Map FKs → synapse types, detect patterns
-└─────────────────────┘
-    │
-    ▼
-┌─────────────────────┐
-│ DBTrainer            │  Batch encode into brain neurons + synapses
-└─────────────────────┘
+```mermaid
+flowchart TD
+    DB[("SQLite database")] --> SI["SchemaIntrospector<br/><small>tables, columns, FKs, indexes</small>"]
+    SI --> KE["KnowledgeExtractor<br/><small>FKs → synapse types, patterns</small>"]
+    KE --> TR["DBTrainer<br/><small>batch-encode neurons + synapses</small>"]
 ```
 
 **What it learns:**

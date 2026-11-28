@@ -4,8 +4,56 @@ description: "Answers about installing NeuralMemory, troubleshooting, per-projec
 
 # NeuralMemory FAQ
 
-!!! tip "Looking for something specific?"
-    Use the search box (shortcut: `/` or `s`). Questions about the paid edition are under [Neural Memory Pro](#neural-memory-pro).
+Pick what you are trying to do, or use the search box (shortcut: `/` or `s`).
+Every question has its own link: hover it and click the ¶ to copy.
+
+<div class="grid cards" markdown>
+
+-   :material-rocket-launch:{ .lg .middle } **I'm setting up**
+
+    ---
+
+    [Installation](#installation) · [VS Code extension](#vs-code-extension) ·
+    [Quickstart guide](guides/quickstart-guide.md)
+
+-   :material-wrench:{ .lg .middle } **Something isn't working**
+
+    ---
+
+    [Troubleshooting](#troubleshooting): start with `nmem doctor`, then the
+    common fixes.
+
+-   :material-folder-multiple:{ .lg .middle } **Organizing my memories**
+
+    ---
+
+    [Per-project setup](#per-project-configuration) ·
+    [Sharing between tools and devices](#data-multi-tool-sharing) ·
+    [Database training](#database-training) · [Agent skills](#ai-agent-skills)
+
+-   :material-scale-balance:{ .lg .middle } **Is it right for me?**
+
+    ---
+
+    [NeuralMemory vs RAG](#neuralmemory-vs-rag) ·
+    [Technical & architecture](#technical-architecture) ·
+    [Honest comparisons](compare/index.md) ·
+    [NeuralMemory or CLAUDE.md?](guides/neuralmemory-or-claude-md.md)
+
+-   :material-lightning-bolt:{ .lg .middle } **Thinking about Pro**
+
+    ---
+
+    [What Pro adds, when it is worth it, refunds](#neural-memory-pro)
+
+-   :material-book-alphabet:{ .lg .middle } **What does that word mean?**
+
+    ---
+
+    [Glossary](concepts/glossary.md): neurons, fibers, anchors,
+    consolidation and more.
+
+</div>
 
 ## Installation
 

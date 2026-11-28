@@ -9,3 +9,9 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+
+/* Copy-paste prompts: wrap long lines instead of scrolling sideways. */
+.nm-prompt pre > code {
+  white-space: pre-wrap;
+  word-break: break-word;
+}

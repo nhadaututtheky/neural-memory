@@ -38,6 +38,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   a free vs Pro section on the homepage and a Pro section in the FAQ, all
   pointing at the existing Pro page.
 
+- **Docs: a guide that is easier to take in**: Mermaid diagrams replace the
+  ASCII art in "How it works" (with a one-sentence mental model); the
+  quickstart has a tab per client and a "paste this to your agent" prompt;
+  the FAQ opens with intent cards (setting up, something broken, organizing,
+  is it right for me, Pro); new pages "NeuralMemory or CLAUDE.md?" and a
+  glossary.
+
 ### Fixed
 
 - **Docs links point at the live site, and the dead ones are gone**: the CLI

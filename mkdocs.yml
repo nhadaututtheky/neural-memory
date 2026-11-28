@@ -85,6 +85,7 @@ plugins:
           - getting-started/*.md
         Concepts:
           - concepts/*.md
+          - guides/neuralmemory-or-claude-md.md: When to use CLAUDE.md rules vs NeuralMemory, and how to combine them
         Use cases and comparisons:
           - use-cases/index.md: Use cases overview
           - use-cases/coding-agent-memory.md
@@ -142,6 +143,7 @@ markdown_extensions:
   - attr_list
   - md_in_html
   - tables
+  - def_list
   - toc:
       permalink: true
 
@@ -157,8 +159,10 @@ nav:
     - Neurons & Synapses: concepts/neurons-synapses.md
     - Memory Types: concepts/memory-types.md
     - Spreading Activation: concepts/spreading-activation.md
+    - Glossary: concepts/glossary.md
   - Guides:
     - Quickstart Guide: guides/quickstart-guide.md
+    - NeuralMemory or CLAUDE.md?: guides/neuralmemory-or-claude-md.md
     - Integration: guides/integration.md
     - MCP Server: guides/mcp-server.md
     - Embedding Setup: guides/embedding-setup.md
