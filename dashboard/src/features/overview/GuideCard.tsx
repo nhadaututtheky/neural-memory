@@ -3,9 +3,9 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { useStats } from "@/api/hooks/useDashboard"
 import { BookOpen, X, ArrowSquareOut } from "@phosphor-icons/react"
+import { docsUrl } from "@/lib/docs-links"
 
-const GUIDE_URL =
-  "https://nhadaututtheky.github.io/neural-memory/guides/quickstart-guide/"
+const GUIDE_URL = docsUrl("quickstart", "guide-card")
 const STORAGE_KEY = "nmem-guide-card-dismissed"
 const NEW_USER_THRESHOLD = 50
 

@@ -10,7 +10,7 @@ Every open-source project tells you why it's great. Few tell you why you might n
 
 NeuralMemory is an AI agent memory system built on spreading activation — a retrieval paradigm borrowed from cognitive science. It competes in a space occupied by Mem0 (47k stars, $24M Series A), Cognee (12k stars, 90 contributors), Graphiti (23k stars, peer-reviewed research), claude-mem (26k stars), and LlamaIndex's memory module (part of a 47k-star framework).
 
-NeuralMemory has 0 stars and 1 contributor.
+When this post was first written, NeuralMemory had 0 stars and 1 contributor. As of November 2026 it has about 250 GitHub stars and 10 contributors: more than zero, still tiny next to the projects above. (The competitor figures in this post are from the original writing and have grown since.)
 
 This post is an honest accounting of where NeuralMemory actually wins, where it loses, and what that means for someone choosing an AI memory system today.
 
@@ -221,7 +221,7 @@ The most promising path forward is probably not "beat Mem0 at their game." It's 
 2. **Become the unification layer** — Mature the adapters into real bidirectional integrations. Let people use Mem0 for extraction and NM for retrieval.
 3. **Push the research** — Spreading activation + Hebbian learning + fiber conductivity is genuinely novel. Publish, benchmark against LOCOMO, and let the architecture speak for itself.
 
-What it shouldn't do is pretend 1 contributor can outship 249.
+What it shouldn't do is pretend a team of 10 contributors can outship 249.
 
 ---
 

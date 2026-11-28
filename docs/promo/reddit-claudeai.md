@@ -56,6 +56,6 @@ Or configure MCP manually:
 - Optional embeddings: Ollama, Gemini (free), OpenAI, sentence-transformers
 
 GitHub: https://github.com/nhadaututtheky/neural-memory
-Docs: https://nhadaututtheky.github.io/neural-memory/
+Docs: https://neuralmemory.theio.vn/
 
 Happy to answer questions about the architecture or how spreading activation works in practice.

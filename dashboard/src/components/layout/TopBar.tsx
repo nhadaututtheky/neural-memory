@@ -5,6 +5,7 @@ import { useStats, useHealthCheck } from "@/api/hooks/useDashboard"
 import { Badge } from "@/components/ui/badge"
 import { useTranslation } from "react-i18next"
 import { CommandPalette } from "@/components/common/CommandPalette"
+import { docsUrl } from "@/lib/docs-links"
 
 const themeIcons = {
   light: Sun,
@@ -73,7 +74,7 @@ export function TopBar() {
         title="Quickstart Guide"
       >
         <a
-          href="https://nhadaututtheky.github.io/neural-memory/guides/quickstart-guide/"
+          href={docsUrl("quickstart", "topbar")}
           target="_blank"
           rel="noopener noreferrer"
         >

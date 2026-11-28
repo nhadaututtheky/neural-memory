@@ -218,7 +218,7 @@ This shows how many schema entities have been trained into the current brain.
 
 ### Q: What are NeuralMemory skills?
 
-Composable AI agent workflows that follow the [ship-faster](https://github.com/Heyvhuang/ship-faster) SKILL.md pattern. They give Claude Code structured methods for memory management:
+Composable AI agent workflows that follow the composable `SKILL.md` pattern. They give Claude Code structured methods for memory management:
 
 | Skill | What it does |
 |-------|-------------|

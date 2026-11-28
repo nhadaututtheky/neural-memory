@@ -1,6 +1,6 @@
 # NeuralMemory Skills
 
-Composable AI agent skills for NeuralMemory, following the [ship-faster](https://github.com/Heyvhuang/ship-faster) pattern.
+Composable AI agent skills for NeuralMemory, following the composable `SKILL.md` pattern.
 
 ## Available Skills
 

@@ -54,7 +54,7 @@ _CHECK_TIERS: dict[str, str] = {
     "Checkout version": TIER_DEV,
 }
 
-QUICKSTART_URL = "https://nhadaututtheky.github.io/neural-memory/guides/quickstart/"
+QUICKSTART_URL = "https://neuralmemory.theio.vn/guides/quickstart-guide/"
 
 
 def run_doctor(

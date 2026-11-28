@@ -306,9 +306,12 @@ async def _decay_loop(
 
             # Pro upsell hint
             if report.neurons_pruned > 50:
+                from neural_memory.mcp.sync_handler import PRO_LANDING_URL
+
                 _logger.info(
                     "💡 Pro tip: InfinityDB compresses dormant neurons instead of "
-                    "pruning — recoverable anytime. See https://theio.vn"
+                    "pruning — recoverable anytime. See %s",
+                    PRO_LANDING_URL,
                 )
         except asyncio.CancelledError:
             raise
@@ -381,9 +384,12 @@ async def _reindex_loop(
 
             # Pro upsell hint
             if total_files > 1000:
+                from neural_memory.mcp.sync_handler import PRO_LANDING_URL
+
                 _logger.info(
                     "💡 Pro tip: InfinityDB indexes 10x faster with HNSW — "
-                    "handles 1M+ files. See https://theio.vn"
+                    "handles 1M+ files. See %s",
+                    PRO_LANDING_URL,
                 )
         except asyncio.CancelledError:
             raise

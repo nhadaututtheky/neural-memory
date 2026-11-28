@@ -8,8 +8,8 @@
 ## Table of Contents
 
 - [Requirements](#requirements)
-- [Claude Code (Plugin)](#claude-code-plugin--recommended)
-- [Claude Code (Manual MCP)](#claude-code-manual-mcp)
+- [Claude Code (Plugin)](#claude-code-plugin-recommended)
+- [Claude Code (Manual MCP)](#claude-code-cli-recommended-for-manual-setup)
 - [Cursor](#cursor)
 - [Windsurf (Codeium)](#windsurf-codeium)
 - [VS Code](#vs-code)
@@ -763,7 +763,7 @@ See [`docs/agent-instructions/CLAUDE.md`](../agent-instructions/CLAUDE.md) for t
 
 ### For Cursor
 
-See [`docs/agent-instructions/.cursorrules`](../agent-instructions/.cursorrules) for the full template.
+See [`docs/agent-instructions/.cursorrules`](https://github.com/nhadaututtheky/neural-memory/blob/main/docs/agent-instructions/.cursorrules) for the full template.
 
 ### Quick Version (any editor)
 

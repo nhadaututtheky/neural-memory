@@ -58,6 +58,6 @@ model = "nomic-embed-text"
 ```
 
 GitHub: https://github.com/nhadaututtheky/neural-memory
-Architecture docs: https://nhadaututtheky.github.io/neural-memory/
+Architecture docs: https://neuralmemory.theio.vn/
 
 The codebase is MIT licensed. Contributions welcome — especially around alternative graph backends (Neo4j, FalkorDB adapters exist but are early).
