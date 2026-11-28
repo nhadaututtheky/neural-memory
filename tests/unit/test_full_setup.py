@@ -311,5 +311,13 @@ class TestQuickstartUrl:
     """Verify the URL constant is set."""
 
     def test_url_is_valid(self) -> None:
-        assert "github.io" in QUICKSTART_URL
+        assert QUICKSTART_URL.startswith("https://neuralmemory.theio.vn/")
         assert "quickstart" in QUICKSTART_URL
+
+    def test_url_points_at_a_real_docs_page(self) -> None:
+        """The printed link must map to a page that mkdocs actually builds."""
+        from pathlib import Path
+
+        slug = QUICKSTART_URL.removeprefix("https://neuralmemory.theio.vn/").strip("/")
+        docs_root = Path(__file__).resolve().parents[2] / "docs"
+        assert (docs_root / f"{slug}.md").is_file(), slug

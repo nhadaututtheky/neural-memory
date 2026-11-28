@@ -101,6 +101,9 @@ jobs:
       - name: Check CLI docs are up-to-date
         run: python scripts/gen_cli_docs.py --check
 
+      - name: Check tool count is consistent (README, docs, package metadata)
+        run: python scripts/sync_refs.py --only tool_count
+
   security:
     name: Security Scan
     runs-on: ubuntu-latest

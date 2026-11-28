@@ -5,6 +5,18 @@ repo_url: https://github.com/nhadaututtheky/neural-memory
 repo_name: nhadaututtheky/neural-memory
 edit_uri: edit/main/docs/
 
+# Internal working notes: kept in the repo, but not published or indexed.
+# (promo drafts, audits, plans, the old free/paid packaging draft whose prices
+# and domain are out of date, and the v1.6 landing page that nothing links to.)
+# overrides/ is the theme custom_dir, not content.
+exclude_docs: |
+  promo/
+  audits/
+  plans/
+  packaging-free-paid.md
+  landing/index.html
+  overrides/
+
 theme:
   name: material
   custom_dir: docs/overrides
@@ -38,7 +50,7 @@ theme:
   icon:
     repo: fontawesome/brands/github
   logo: assets/logo.svg
-  favicon: assets/favicon.png
+  favicon: assets/logo.svg
 
 plugins:
   - search

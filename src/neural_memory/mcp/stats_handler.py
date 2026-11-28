@@ -297,7 +297,7 @@ class StatsHandler:
         """Suggest a lighter tool tier if usage data shows few tools are needed.
 
         Compares actual tool usage against tier definitions. If user is on
-        'full' (56 tools) but only uses tools in 'minimal' or 'standard',
+        'full' (all tools) but only uses tools in 'minimal' or 'standard',
         recommend switching to save context tokens.
         """
         from neural_memory.mcp.tool_schemas import TOOL_TIERS

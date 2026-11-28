@@ -52,7 +52,7 @@ Get a fully functional AI memory system in **one command**. No 26-step manual se
 ## What You Get
 
 <div class="qs-stats qs-reveal">
-  <div class="qs-stat"><span class="qs-stat__value">46</span> MCP tools</div>
+  <div class="qs-stat"><span class="qs-stat__value">63</span> MCP tools</div>
   <div class="qs-stat"><span class="qs-stat__value">11</span> diagnostic checks</div>
   <div class="qs-stat"><span class="qs-stat__value">3</span> auto-installed hooks</div>
   <div class="qs-stat">Semantic search via embeddings</div>
@@ -177,4 +177,3 @@ crontab -e
 - **Bugs?** [Open an issue](https://github.com/nhadaututtheky/neural-memory/issues)
 - **Full docs?** You're already here — check the sidebar
 
-<script src="../assets/js/quickstart.js"></script>

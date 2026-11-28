@@ -2,7 +2,7 @@
 
 Brain-inspired persistent memory for AI agents. Stores experiences as interconnected neurons and recalls them through spreading activation, mimicking how the human brain works.
 
-This is the **OpenClaw plugin** for [Neural Memory](https://github.com/nhadaututheky/neural-memory).
+This is the **OpenClaw plugin** for [Neural Memory](https://github.com/nhadaututtheky/neural-memory).
 
 ## Prerequisites
 
@@ -135,9 +135,9 @@ claude mcp add --scope user neural-memory -- nmem-mcp
 
 ## Links
 
-- [Neural Memory on GitHub](https://github.com/nhadaututheky/neural-memory)
+- [Neural Memory on GitHub](https://github.com/nhadaututtheky/neural-memory)
 - [Neural Memory on PyPI](https://pypi.org/project/neural-memory/)
-- [Documentation](https://nhadaututheky.github.io/neural-memory/)
+- [Documentation](https://neuralmemory.theio.vn/)
 
 ## License
 

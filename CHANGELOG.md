@@ -9,6 +9,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Docs links point at the live site, and the dead ones are gone**: the CLI
+  (`nmem doctor`, `nmem init --full`) printed a quickstart URL that 404s; the
+  dashboard, Pro quickstart, plugin skill, sync hub and OpenClaw README linked
+  the old `nhadaututtheky.github.io` host (or a misspelled one); CONTRIBUTING
+  linked a non-existent org; the pricing page had dead `#checkout`/`#contact`
+  buttons, a `polar.sh` URL that 404s, `[TBD]` bank placeholders and a
+  `nmem pro activate` command that does not exist; the docs-chatbot guide
+  linked a HuggingFace Space that does not exist. Every link now resolves.
+  `PRO_LANDING_URL` points at the Pro page itself instead of relying on the
+  docs root redirecting there. The dashboard keeps all docs links in
+  `dashboard/src/lib/docs-links.ts`.
+- **Docs site hygiene**: missing favicon, a broken script path on the
+  quickstart guide and two dead anchors in the MCP setup guide are fixed;
+  `robots.txt` advertises the sitemap; promo drafts, audits, plans, the old
+  packaging draft and the v1.6 landing snapshot are no longer published.
+- **One tool count everywhere**: `pyproject.toml`, `server.json` and the
+  quickstart guide said 60, 57 and 46 tools. `scripts/sync_refs.py` now also
+  checks package metadata and HTML snippets, and CI fails on a stale count.
+
 - **Auto-capture no longer re-encodes its own recall output**: post-tool
   passive capture analyzed the JSON result of `nmem_recall`, `nmem_context`,
   `nmem_recap` and `nmem_explain` and stored fragments of it as new memories

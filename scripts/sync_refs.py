@@ -8,6 +8,7 @@ Usage:
     python scripts/sync_refs.py          # Check mode — report stale references
     python scripts/sync_refs.py --fix    # Fix mode — update stale references in-place
     python scripts/sync_refs.py --json   # Machine-readable output
+    python scripts/sync_refs.py --only tool_count   # Check one reference type (CI)
 
 Designed to be called from pre_ship.py as an automated check.
 """
@@ -29,7 +30,17 @@ SKIP_FILES = {
     "docs/changelog.md",
     "AUDIT-REPORT.md",
     "docs/guides/schema-v21-migration.md",  # Historical migration — references old schema versions
+    "docs/landing/index.html",  # v1.6 landing snapshot, excluded from the docs build
 }
+
+# Non-markdown files that state the tool count to users or registries.
+# (Package metadata and the docs site's HTML snippets; markdown is globbed.)
+EXTRA_FILES = (
+    "pyproject.toml",
+    "npm-package/package.json",
+    "npm-package/server.json",
+)
+EXTRA_GLOBS = ("docs/**/*.html",)
 
 # Paths to skip entirely (not shipped docs)
 SKIP_DIRS = {
@@ -67,7 +78,7 @@ class TruthValues:
     errors: list[str] = field(default_factory=list)
 
 
-def derive_truth() -> TruthValues:
+def derive_truth(*, collect_tests: bool = True) -> TruthValues:
     """Derive truth values from code — no guessing, no config files."""
     truth = TruthValues()
 
@@ -82,6 +93,8 @@ def derive_truth() -> TruthValues:
 
     # 2. Test count — run pytest --co -q (collect only)
     try:
+        if not collect_tests:
+            raise FileNotFoundError("test collection skipped")
         result = subprocess.run(
             [sys.executable, "-m", "pytest", "tests/", "--co", "-q", "--timeout=10"],
             capture_output=True,
@@ -94,8 +107,11 @@ def derive_truth() -> TruthValues:
             raw_count = int(m.group(1))
             # Round down to nearest 100 for "X00+" style
             truth.test_count_approx = (raw_count // 100) * 100
-    except (subprocess.TimeoutExpired, FileNotFoundError):
+    except subprocess.TimeoutExpired:
         truth.errors.append("pytest collection failed or timed out")
+    except FileNotFoundError:
+        if collect_tests:
+            truth.errors.append("pytest collection failed or timed out")
 
     # 3. Schema version — read from sqlite_schema.py
     schema_py = ROOT / "src" / "neural_memory" / "storage" / "sqlite_schema.py"
@@ -153,6 +169,14 @@ def scan_stale_refs(truth: TruthValues) -> list[RefFinding]:
                 str(truth.mcp_tool_count),
             )
         )
+        # HTML stat cards: <span class="...">63</span> MCP tools
+        patterns.append(
+            (
+                re.compile(r"\b(\d+)(</span>\s*(?:MCP\s+)?tools)\b"),
+                "tool_count",
+                str(truth.mcp_tool_count),
+            )
+        )
         # Also match "other N automatically" pattern (quickstart)
         patterns.append(
             (
@@ -184,6 +208,9 @@ def scan_stale_refs(truth: TruthValues) -> list[RefFinding]:
         )
 
     md_files = sorted(ROOT.rglob("*.md"))
+    md_files += [ROOT / rel for rel in EXTRA_FILES if (ROOT / rel).exists()]
+    for pattern_glob in EXTRA_GLOBS:
+        md_files += sorted(ROOT.glob(pattern_glob))
 
     for md_file in md_files:
         if _should_skip(md_file):
@@ -310,11 +337,15 @@ def apply_fixes(findings: list[RefFinding]) -> int:
 def main() -> int:
     fix_mode = "--fix" in sys.argv
     json_mode = "--json" in sys.argv
+    only: str | None = None
+    if "--only" in sys.argv:
+        idx = sys.argv.index("--only")
+        only = sys.argv[idx + 1] if idx + 1 < len(sys.argv) else None
 
     if not json_mode:
         print("Deriving truth from code...")
 
-    truth = derive_truth()
+    truth = derive_truth(collect_tests=only is None or only.startswith("test"))
 
     if truth.errors:
         for err in truth.errors:
@@ -329,6 +360,8 @@ def main() -> int:
         print("Scanning docs for stale references...")
 
     findings = scan_stale_refs(truth)
+    if only:
+        findings = [f for f in findings if f.ref_type.startswith(only)]
 
     if json_mode:
         result = {

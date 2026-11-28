@@ -18,8 +18,9 @@ DEFAULT_HUB_URL = ""
 # Pay-hub for license verification (always available, no sync config needed)
 DEFAULT_PAY_URL = "https://pay.theio.vn"
 
-# Landing page for Pro upgrade
-PRO_LANDING_URL = "https://neuralmemory.theio.vn/"
+# Landing page for Pro upgrade. Point at the page itself, not the site root:
+# the docs homepage is not a redirect to the Pro page.
+PRO_LANDING_URL = "https://neuralmemory.theio.vn/landing/pro-landing.html"
 
 
 def _mask_key(api_key: str) -> str:

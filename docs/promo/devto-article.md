@@ -128,7 +128,7 @@ model = "nomic-embed-text"
 ## Links
 
 - **GitHub**: https://github.com/nhadaututtheky/neural-memory
-- **Docs**: https://nhadaututtheky.github.io/neural-memory/
+- **Docs**: https://neuralmemory.theio.vn/
 - **PyPI**: https://pypi.org/project/neural-memory/
 
 ---

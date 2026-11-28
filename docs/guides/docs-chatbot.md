@@ -2,7 +2,7 @@
 
 NeuralMemory includes a self-answering documentation chatbot powered by spreading activation — no LLM required.
 
-**Try it live:** [HuggingFace Space](https://huggingface.co/spaces/nhadaututtheky/neuralmemory-docs)
+There is no public hosted demo right now. Run it locally or deploy your own copy to a HuggingFace Space (both below).
 
 ## How it works
 

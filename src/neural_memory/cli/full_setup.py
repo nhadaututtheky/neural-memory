@@ -18,7 +18,7 @@ from typing import Any
 
 import typer
 
-QUICKSTART_URL = "https://nhadaututtheky.github.io/neural-memory/guides/quickstart/"
+QUICKSTART_URL = "https://neuralmemory.theio.vn/guides/quickstart-guide/"
 
 
 # ---------------------------------------------------------------------------

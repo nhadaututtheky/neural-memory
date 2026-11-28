@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next"
 import { useIsPro } from "@/api/hooks/useDashboard"
 import { api } from "@/api/client"
 import { X, CaretRight, Key, Check, SpinnerGap } from "@phosphor-icons/react"
+import { docsUrl } from "@/lib/docs-links"
 
 /* ------------------------------------------------------------------ */
 /*  Pricing config                                                     */
@@ -131,10 +132,9 @@ export function UpgradeModal() {
       }
       setOpen(false)
     } catch {
-      // Fallback: open Polar page directly
-      if (selectedPlan !== "vn") {
-        window.open("https://polar.sh/nhadaututtheky", "_blank")
-      }
+      // Fallback: the pay hub is unreachable, so send people to the Pro page,
+      // which has its own checkout. (The old polar.sh/nhadaututtheky URL 404s.)
+      window.open(docsUrl("pro", "upgrade-modal-fallback"), "_blank", "noopener")
       setOpen(false)
     } finally {
       setActivating(false)

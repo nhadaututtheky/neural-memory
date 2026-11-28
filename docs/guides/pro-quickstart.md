@@ -11,7 +11,7 @@ pip install neural-memory
 nmem pro activate YOUR_LICENSE_KEY
 ```
 
-> Don't have a license key? [Purchase here →](https://nhadaututtheky.github.io/neural-memory/landing/pricing/)
+> Don't have a license key? [Purchase here →](../landing/pricing.md)
 
 Verify activation:
 
@@ -156,7 +156,7 @@ Sync your brain across all your machines:
 
 ```bash
 # First time: deploy your sync hub (Cloudflare Workers, free tier)
-# See: https://nhadaututtheky.github.io/neural-memory/guides/cloud-sync/
+# See: https://neuralmemory.theio.vn/guides/cloud-sync/
 
 # Configure sync
 nmem_sync_config(hub_url="https://your-hub.workers.dev", api_key="your-key")
@@ -222,7 +222,7 @@ Your data stays intact. Neural Memory falls back to SQLite + FTS5 automatically.
 
 ## Next steps
 
-- [Full Pro comparison →](https://nhadaututtheky.github.io/neural-memory/landing/pro/)
-- [Cloud Sync setup →](https://nhadaututtheky.github.io/neural-memory/guides/cloud-sync/)
-- [Brain Health guide →](https://nhadaututtheky.github.io/neural-memory/guides/brain-health/)
-- [Pricing & plans →](https://nhadaututtheky.github.io/neural-memory/landing/pricing/)
+- [Full Pro comparison →](../landing/pro.md)
+- [Cloud Sync setup →](cloud-sync.md)
+- [Brain Health guide →](brain-health.md)
+- [Pricing & plans →](../landing/pricing.md)

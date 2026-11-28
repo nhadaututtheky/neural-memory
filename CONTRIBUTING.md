@@ -259,7 +259,7 @@ Include:
 
 ## Questions?
 
-- Open a [Discussion](https://github.com/neural-memory/neural-memory/discussions)
-- Check existing [Issues](https://github.com/neural-memory/neural-memory/issues)
+- Open a [Discussion](https://github.com/nhadaututtheky/neural-memory/discussions)
+- Check existing [Issues](https://github.com/nhadaututtheky/neural-memory/issues)
 
 Thank you for contributing!

@@ -40,7 +40,7 @@ Everything in Free, plus:
 - **Unlimited cloud sync**
 - Priority GitHub issues
 
-<a href="#checkout" class="btn-primary">Get Pro</a>
+<a href="https://neuralmemory.theio.vn/landing/pro-landing.html" class="btn-primary">Get Pro</a>
 
 ---
 
@@ -57,7 +57,7 @@ Everything in Pro, plus:
 - **Self-hosted option** — Docker image included
 - Dedicated support channel
 
-<a href="#contact" class="btn-secondary">Contact Us</a>
+<a href="mailto:enterprise@theio.vn" class="btn-secondary">Contact Us</a>
 
 </div>
 
@@ -86,11 +86,7 @@ Powered by **Polar.sh** — open-source native checkout.
 | GitHub Sponsors | ✅ |
 | PayPal | ✅ (via Polar) |
 
-<!-- Polar.sh checkout embed -->
-<!-- Replace PRODUCT_ID with actual Polar product ID -->
-```
-Checkout URL: https://polar.sh/nhadaututtheky/neural-memory-pro
-```
+Checkout runs on the [Neural Memory Pro page](https://neuralmemory.theio.vn/landing/pro-landing.html): pick a plan there to get a license key.
 
 ### Vietnam Payments
 
@@ -103,26 +99,20 @@ Powered by **Sepay.vn** — local bank transfer + e-wallets.
 | ZaloPay | ✅ |
 | VNPay | ✅ |
 
-<!-- Sepay payment flow -->
-<!-- Replace with actual Sepay merchant config -->
-```
-Merchant: Neural Memory
-Bank: [TBD]
-Account: [TBD]
-Transfer syntax: NMPRO <email>
-```
+Choose the Vietnam option on the [Pro page](https://neuralmemory.theio.vn/landing/pro-landing.html) to get a bank-transfer QR code.
 
 ---
 
 ## How Licensing Works
 
-```
+```bash
 pip install neural-memory
-nmem pro activate <license-key>
+nmem shared activate --key NM-PRO-XXXX-XXXX-XXXX
+nmem shared status   # verify: Pro: Active
 ```
 
 1. **Purchase** via Polar.sh or Sepay → receive license key via email
-2. **Install** the Pro package
+2. **Install** `neural-memory` (Pro features are bundled)
 3. **Activate** with your license key
 4. Pro features unlock immediately — InfinityDB auto-initializes on next startup
 

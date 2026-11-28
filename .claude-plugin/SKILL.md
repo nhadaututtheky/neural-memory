@@ -72,5 +72,5 @@ All tools: `compact=true` saves 60-80% tokens.
 ## Links
 
 - [GitHub](https://github.com/nhadaututtheky/neural-memory)
-- [Documentation](https://nhadaututtheky.github.io/neural-memory)
+- [Documentation](https://neuralmemory.theio.vn)
 - [VS Code Extension](https://marketplace.visualstudio.com/items?itemName=neuralmem.neuralmemory)

@@ -70,7 +70,7 @@ app.get("/", (c) => {
   return c.json({
     name: "Neural Memory Sync Hub",
     version: "1.0.0",
-    docs: "https://nhadaututtheky.github.io/neural-memory",
+    docs: "https://neuralmemory.theio.vn",
   });
 });
 
