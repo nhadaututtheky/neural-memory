@@ -1,3 +1,7 @@
+---
+description: "NeuralMemory vs Mem0, Cognee, Graphiti and others: an honest comparison of what each memory system does well, and where NeuralMemory falls short."
+---
+
 # NeuralMemory vs Mem0, Cognee, Graphiti, and Everyone Else — An Honest Comparison
 
 *What a solo-dev neural graph memory system actually offers against $24M-funded competitors, where it falls short, and when you should (or shouldn't) use it.*

@@ -1,3 +1,7 @@
+---
+description: "Guidelines for what AI agents should store in NeuralMemory, so memory stays useful, auditable and safe."
+---
+
 # Agent Memory Governance
 
 NeuralMemory is most useful when agents store durable context, not every passing detail. Use these guidelines to keep memory useful, auditable, and safe.

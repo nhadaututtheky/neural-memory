@@ -1,3 +1,7 @@
+---
+description: "Reproducible NeuralMemory benchmarks: recall latency, quality and cost, with the scripts to run them yourself."
+---
+
 # Benchmarks
 
 

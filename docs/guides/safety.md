@@ -1,3 +1,7 @@
+---
+description: "NeuralMemory safety and security: known risks, sensitive content detection, encryption and best practices."
+---
+
 # Safety & Security
 
 Best practices and known risks when using NeuralMemory.

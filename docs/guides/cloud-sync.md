@@ -1,3 +1,7 @@
+---
+description: "Sync NeuralMemory across devices with your own Cloudflare Worker: setup, Merkle delta sync, conflict handling, free vs Pro."
+---
+
 # Cloud Sync Setup
 
 Sync your memories across devices using your own Cloudflare Worker. Your data stays on **your** Cloudflare account — Neural Memory never touches it.

@@ -1,3 +1,7 @@
+---
+description: "Why NeuralMemory recalls by association instead of vector search: the problem with session amnesia and the brain-inspired design behind it."
+---
+
 # Why I Built a Brain-Inspired Memory System for AI Agents
 
 *February 2026*

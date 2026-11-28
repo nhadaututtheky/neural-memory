@@ -1,3 +1,7 @@
+---
+description: "Install NeuralMemory with pip or uv (Python 3.11+), plus optional extras for the server, embeddings and Vietnamese NLP."
+---
+
 # Installation
 
 ## Requirements

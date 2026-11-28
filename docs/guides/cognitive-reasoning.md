@@ -1,3 +1,7 @@
+---
+description: "Use NeuralMemory's cognitive reasoning tools: hypotheses, evidence, predictions and Bayesian verification on top of the memory graph."
+---
+
 # Cognitive Reasoning Guide
 
 Neural Memory's Cognitive Reasoning Layer lets agents form hypotheses, gather evidence, make predictions, and verify outcomes — a structured scientific reasoning loop built on top of the memory graph.

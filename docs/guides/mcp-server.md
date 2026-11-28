@@ -1,3 +1,7 @@
+---
+description: "Copy-paste MCP config for NeuralMemory in Claude Code, Cursor, Windsurf, VS Code, Claude Desktop, Cline, Zed, Gemini CLI and more."
+---
+
 # MCP Server Setup — All Editors & Clients
 
 > **Copy-paste the config for your editor and you're done.**

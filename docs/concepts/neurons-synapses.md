@@ -1,3 +1,7 @@
+---
+description: "Neurons, synapses and fibers: the building blocks of a NeuralMemory brain and the 24 explicit relationship types between memories."
+---
+
 # Neurons & Synapses
 
 The fundamental building blocks of NeuralMemory.

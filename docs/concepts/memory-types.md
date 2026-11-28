@@ -1,3 +1,7 @@
+---
+description: "The typed memories in NeuralMemory (fact, decision, error, todo, insight, preference…) and how each type's lifecycle and decay work."
+---
+
 # Memory Types
 
 NeuralMemory supports typed memories for better organization and automatic lifecycle management.

@@ -1,3 +1,7 @@
+---
+description: "Learn NeuralMemory basics in five minutes: store memories, recall them, and use the three MCP tools your agent needs."
+---
+
 # Quick Start
 
 This guide walks you through basic NeuralMemory usage in 5 minutes.

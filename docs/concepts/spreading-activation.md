@@ -1,3 +1,7 @@
+---
+description: "Spreading activation, NeuralMemory's retrieval mechanism: how a query activates anchor neurons and energy flows to related memories."
+---
+
 # Spreading Activation
 
 The core retrieval mechanism in NeuralMemory.

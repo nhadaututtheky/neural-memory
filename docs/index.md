@@ -1,14 +1,23 @@
+---
+description: "Open-source persistent memory for AI agents: an MCP server that stores memories as a neural graph and recalls them by spreading activation. Free, offline, MIT."
+hide:
+  - navigation
+---
+
 # NeuralMemory
 
-<p align="center">
-  <strong>Reflex-based memory system for AI agents</strong><br>
-  <em>Retrieval through activation, not search</em>
-</p>
+<p class="nm-lead"><strong>Your AI agent forgets everything between sessions. NeuralMemory gives it a brain.</strong></p>
 
-<p align="center">
-  <a href="https://neuralmemory.theio.vn/landing/pro-landing.html" target="_blank"><img src="https://img.shields.io/badge/Neural_Memory_Pro-0f766e?style=for-the-badge&logo=lightning&logoColor=white" alt="Neural Memory Pro"></a>
-  <a href="https://buymeacoffee.com/vietnamit"><img src="https://img.shields.io/badge/Buy%20Me%20A%20Coffee-ffdd00?style=for-the-badge&logo=buy-me-a-coffee&logoColor=black" alt="Buy Me A Coffee"></a>
-</p>
+NeuralMemory is an open-source (MIT) memory layer for AI agents. It runs as an
+**MCP server** next to Claude Code, Cursor, Windsurf, Claude Desktop and any
+other MCP client, stores what your agent learns as a graph of neurons and
+synapses, and recalls it by **spreading activation**, the way one thought
+leads to the next. No vector database, no API calls, no embedding bill.
+Everything stays on your machine.
+
+[Start in 2 minutes](guides/quickstart-guide.md){ .md-button .md-button--primary }
+[How it works](concepts/how-it-works.md){ .md-button }
+[What Pro adds](#free-and-pro){ .md-button }
 
 <p align="center">
   <a href="https://github.com/nhadaututtheky/neural-memory/actions"><img src="https://github.com/nhadaututtheky/neural-memory/workflows/CI/badge.svg" alt="CI"></a>
@@ -19,240 +28,225 @@
 
 ---
 
-## What is NeuralMemory?
-
-NeuralMemory stores experiences as interconnected neurons and recalls them through **spreading activation** - mimicking how the human brain works. Instead of searching a database, memories are retrieved through associative recall.
-
-```bash
-# Store a memory
-nmem remember "Fixed auth bug with null check in login.py:42"
-
-# Recall through association
-nmem recall "auth bug fix"
-# → "Fixed auth bug with null check in login.py:42"
-```
-
-## Why Not RAG / Vector Search?
-
-| Aspect | RAG / Vector Search | NeuralMemory |
-|--------|---------------------|--------------|
-| **Model** | Search Engine | Human Brain |
-| **LLM/Embedding** | Required (embedding API calls) | **None** — pure algorithmic graph traversal |
-| **Query** | "Find similar text" | "Recall through association" |
-| **Structure** | Flat chunks + embeddings | Neural graph + synapses |
-| **Relationships** | None (just similarity) | Explicit: `CAUSED_BY`, `LEADS_TO` |
-| **Temporal** | Timestamp filter | Time as first-class neurons |
-| **Multi-hop** | Multiple queries needed | Natural graph traversal |
-| **API Cost** | ~$0.02/1K queries | **$0.00** — fully offline |
-
-!!! example "Example: Causal Query"
-    **Query:** "Why did Tuesday's outage happen?"
-
-    - **RAG**: Returns "JWT caused outage" (missing *why* we used JWT)
-    - **NeuralMemory**: Traces `outage ← CAUSED_BY ← JWT ← SUGGESTED_BY ← Alice` → full causal chain
-
-## The Problem
-
-AI agents face fundamental memory limitations:
-
-| Problem | Impact |
-|---------|--------|
-| **Limited context windows** | Cannot complete large projects across sessions |
-| **Session amnesia** | Forget everything between conversations |
-| **No knowledge sharing** | Cannot share learned patterns with other agents |
-| **Context overflow** | Important early context gets lost |
-
-## The Solution
-
-| Feature | Benefit |
-|---------|---------|
-| **Persistent memory** | Survives across sessions |
-| **Efficient retrieval** | Inject only relevant context, not everything |
-| **Shareable brains** | Export/import patterns like Git repos |
-| **Real-time sharing** | Multi-agent collaboration |
-| **Project-bounded** | Optimize for active project timeframes |
-
-## Quick Start
-
-### Installation
+## Install
 
 ```bash
 pip install neural-memory
+nmem init --full     # config, brain, MCP entry, hooks — then restart your AI tool
 ```
 
-With optional features:
+Or add the MCP server to your client yourself:
 
-```bash
-pip install neural-memory[server]   # FastAPI server + Web UI
-pip install neural-memory[nlp-vi]   # Vietnamese NLP
-pip install neural-memory[all]      # All features
-```
-
-### Basic Usage
-
-=== "CLI"
+=== "Claude Code (plugin)"
 
     ```bash
-    # Store memories
-    nmem remember "Fixed auth bug with null check in login.py:42"
-    nmem remember "We decided to use PostgreSQL" --type decision
-    nmem todo "Review PR #123" --priority 7
-
-    # Query memories
-    nmem recall "auth bug"
-    nmem recall "database decision" --depth 2
-
-    # Get context for AI injection
-    nmem context --limit 10 --json
+    /plugin marketplace add nhadaututtheky/neural-memory
+    /plugin install neural-memory@neural-memory-marketplace
     ```
 
-=== "Python"
+    Installs the MCP server, skills, commands and hooks in one go.
 
-    ```python
-    import asyncio
-    from neural_memory import Brain
-    from neural_memory.storage import InMemoryStorage
-    from neural_memory.engine.encoder import MemoryEncoder
-    from neural_memory.engine.retrieval import ReflexPipeline
+=== "Claude Code (CLI)"
 
-    async def main():
-        storage = InMemoryStorage()
-        brain = Brain.create("my_brain")
-        await storage.save_brain(brain)
-        storage.set_brain(brain.id)
-
-        # Encode memories
-        encoder = MemoryEncoder(storage, brain.config)
-        await encoder.encode("Met Alice to discuss API design")
-
-        # Query through activation
-        pipeline = ReflexPipeline(storage, brain.config)
-        result = await pipeline.query("What did we discuss?")
-        print(result.context)
-
-    asyncio.run(main())
+    ```bash
+    claude mcp add --scope user neural-memory -- nmem-mcp
+    # no pip install? use uvx:
+    claude mcp add --scope user neural-memory -- uvx --from neural-memory nmem-mcp
     ```
 
-=== "MCP Server"
+=== "Cursor"
+
+    `~/.cursor/mcp.json` (global) or `.cursor/mcp.json` (project):
 
     ```json
-    // ~/.claude/mcp_servers.json
     {
-      "neural-memory": {
-        "command": "nmem-mcp"
+      "mcpServers": {
+        "neural-memory": { "command": "nmem-mcp" }
       }
     }
     ```
 
-    Claude will have access to:
+=== "Windsurf"
 
-    - `nmem_remember` - Store memories
-    - `nmem_recall` - Query memories
-    - `nmem_context` - Get recent context
-    - `nmem_todo` - Quick TODO
-    - `nmem_stats` - Brain statistics
-    - `nmem_auto` - Auto-capture memories
-    - `nmem_train_db` - Train brain from database schema
-    - `nmem_alerts` - View and manage brain health alerts
-    - `nmem_sync` - Multi-device sync
+    `~/.codeium/windsurf/mcp_config.json`:
 
-## VS Code Extension
+    ```json
+    {
+      "mcpServers": {
+        "neural-memory": { "command": "nmem-mcp" }
+      }
+    }
+    ```
 
-Install the NeuralMemory extension for a visual brain explorer directly in your editor:
+=== "Claude Desktop"
 
-- **Memory Tree View** — Browse neurons grouped by type in the activity bar
-- **Graph Explorer** — Interactive Cytoscape.js force-directed graph
-- **CodeLens** — Memory counts on functions/classes, comment trigger detection
-- **Encode & Recall** — Store and query memories from the command palette
-- **Real-time Sync** — WebSocket updates for tree, graph, and status bar
+    `claude_desktop_config.json` (macOS: `~/Library/Application Support/Claude/`,
+    Windows: `%APPDATA%\Claude\`):
 
-```bash
-cd vscode-extension && npm run build
-# Install from .vsix or use Extension Developer Host
+    ```json
+    {
+      "mcpServers": {
+        "neural-memory": { "command": "nmem-mcp" }
+      }
+    }
+    ```
+
+=== "Other clients"
+
+    VS Code, Cline, Zed, JetBrains, Gemini CLI, Amazon Q, Neovim, Warp, Docker…
+    every config is in the [MCP server setup guide](guides/mcp-server.md).
+
+Restart the client and the server initializes itself on first use. Check
+everything with `nmem doctor`.
+
+---
+
+## Three tools are all your agent needs
+
+63 MCP tools are available, but day to day your agent uses three:
+
+| Tool | What it does |
+|------|-------------|
+| `nmem_remember` | Store a memory. Type, tags and connections are detected automatically |
+| `nmem_recall` | Recall by association. Related memories surface even without matching keywords |
+| `nmem_health` | A–F brain health grade with concrete fixes |
+
+Sessions, context loading, consolidation and habit tracking run in the
+background. [All 63 tools →](api/mcp-tools.md)
+
+---
+
+## Why a graph instead of search
+
+When you ask *"why did Tuesday's outage happen?"*, a vector store returns the
+most similar sentence. NeuralMemory follows the chain:
+
+```text
+outage ← CAUSED_BY ← JWT expiry ← SUGGESTED_BY ← Alice's review
 ```
 
-## Web UI Visualization
+| | Search-based memory (RAG) | NeuralMemory |
+|--|---------------------|--------------|
+| Retrieval | Similarity score | Graph traversal (spreading activation) |
+| Relationships | None | 24 explicit types: `CAUSED_BY`, `LEADS_TO`, `RESOLVED_BY`… |
+| LLM / embeddings | Required | Not required. Fully offline |
+| Multi-hop questions | Several queries | One traversal |
+| Lifecycle | Static | Decay, reinforcement, consolidation |
+| Cost per 1K queries | ~$0.02 | $0.00 |
 
-Start the server and access the interactive brain visualization:
+Not sure it fits? Read the [honest comparison](compare/index.md), including
+where NeuralMemory is the wrong choice.
 
-```bash
-pip install neural-memory[server]
-nmem serve
-# Open http://localhost:8000/ui
-```
+---
 
-## Features
-
-- **Reflex Activation** - Trail-based retrieval through fiber pathways with conductivity (v0.6.0+)
-- **Co-Activation** - Hebbian binding detects neurons activated by multiple sources (v0.6.0+)
-- **Time-First Anchoring** - Time neurons as primary anchors for temporally-aware recall (v0.6.0+)
-- **Spreading Activation** - Neural graph-based retrieval (classic mode)
-- **Multi-language** - English + Vietnamese support
-- **Typed Memories** - fact, decision, todo, insight, etc.
-- **Priority System** - 0-10 priority levels
-- **Expiry/TTL** - Auto-expire temporary memories
-- **Project Scoping** - Organize memories by project
-- **Sensitive Content Detection** - Auto-detect secrets, PII
-- **Memory Decay** - Ebbinghaus forgetting curve
-- **Brain Sharing** - Export, import, merge brains
-- **DB-to-Brain Training** - Teach brains to understand database schemas (v1.6.0+)
-- **AI Agent Skills** - Composable memory-intake, memory-audit, memory-evolution workflows (v1.6.0+)
-- **Smart Context Optimizer** - 5-factor composite scoring + SimHash dedup + token budgeting (v2.6.0+)
-- **Proactive Alerts** - Persistent brain health alerts with lifecycle management (v2.6.0+)
-- **Recall Pattern Learning** - Topic co-occurrence mining + follow-up suggestions (v2.6.0+)
-- **Adaptive Recall** - Bayesian depth priors that learn optimal retrieval depth per entity (v2.8.0+)
-- **Tiered Memory Compression** - Age-based compression preserving entity graph structure (v2.8.0+)
-- **Multi-Device Sync** - Hub-and-spoke incremental sync with neural-aware conflict resolution (v2.8.0+)
-
-## Next Steps
+## What people use it for
 
 <div class="grid cards" markdown>
 
--   :material-download:{ .lg .middle } **Installation**
+-   :material-code-braces:{ .lg .middle } **Coding agents that remember**
 
     ---
 
-    Install NeuralMemory and get started in minutes
+    Decisions, fixes and project conventions survive across sessions in Claude
+    Code, Cursor and Windsurf.
 
-    [:octicons-arrow-right-24: Install](getting-started/installation.md)
+    [:octicons-arrow-right-24: Coding agent memory](use-cases/coding-agent-memory.md)
 
--   :material-rocket-launch:{ .lg .middle } **Quick Start**
+-   :material-source-branch:{ .lg .middle } **"Why did we do that?"**
 
     ---
 
-    Learn the basics with a hands-on tutorial
+    Keep a causal decision and incident log your agent can trace back
+    through.
 
-    [:octicons-arrow-right-24: Quick Start](getting-started/quickstart.md)
+    [:octicons-arrow-right-24: Decision & incident log](use-cases/decision-log.md)
+
+-   :material-file-document-multiple:{ .lg .middle } **A brain from your documents**
+
+    ---
+
+    Train a brain from PDFs, DOCX, Markdown and more, then recall by
+    association.
+
+    [:octicons-arrow-right-24: Knowledge from documents](use-cases/document-knowledge.md)
+
+</div>
+
+---
+
+## Free and Pro
+
+The free core is complete: all 63 tools, unlimited memories, fully offline, MIT
+licensed. **You never have to pay.** Pro is for brains that grow large, when
+keyword recall starts missing related memories and consolidation slows down.
+
+| | Free (SQLite) | Pro (InfinityDB) |
+|--|:---:|:---:|
+| Recall | Keyword match (FTS5) + spreading activation | Semantic similarity (HNSW) + spreading activation |
+| Scale tested | ~50K neurons | 2M+ neurons |
+| Compression | Text-level trimming | 5-tier vector compression |
+| Consolidation | O(N²) | O(N×k) Smart Merge |
+| Cloud sync | Manual push/pull | Merkle delta, automatic |
+| Extra MCP tools | — | `cone_query`, `tier_info`, `pro_merge` |
+
+30-day money-back guarantee. Downgrade any time and keep your data.
+
+[See what Pro adds](https://neuralmemory.theio.vn/landing/pro-landing.html?utm_source=docs&utm_medium=home){ .md-button .md-button--primary }
+[Pricing](landing/pricing.md){ .md-button }
+[Pro quickstart](guides/pro-quickstart.md){ .md-button }
+
+---
+
+## Next steps
+
+<div class="grid cards" markdown>
+
+-   :material-rocket-launch:{ .lg .middle } **Quickstart**
+
+    ---
+
+    Install, connect your agent and store the first memory.
+
+    [:octicons-arrow-right-24: Quickstart guide](guides/quickstart-guide.md)
 
 -   :material-brain:{ .lg .middle } **Concepts**
 
     ---
 
-    Understand how NeuralMemory works
+    Neurons, synapses, fibers and spreading activation in plain words.
 
-    [:octicons-arrow-right-24: Concepts](concepts/how-it-works.md)
-
--   :material-connection:{ .lg .middle } **Integration**
-
-    ---
-
-    Integrate with Claude, Cursor, and other tools
-
-    [:octicons-arrow-right-24: Integration](guides/integration.md)
+    [:octicons-arrow-right-24: How it works](concepts/how-it-works.md)
 
 -   :material-frequently-asked-questions:{ .lg .middle } **FAQ**
 
     ---
 
-    Common questions, architecture, and honest limitations
+    Setup problems, per-project brains, sync, NeuralMemory vs RAG.
 
     [:octicons-arrow-right-24: FAQ](FAQ.md)
+
+-   :material-monitor-dashboard:{ .lg .middle } **Dashboard**
+
+    ---
+
+    `pip install "neural-memory[server]"`, then `nmem serve` and open
+    `http://localhost:8000/ui`.
+
+    [:octicons-arrow-right-24: Server API](api/server.md)
+
+-   :material-microsoft-visual-studio-code:{ .lg .middle } **VS Code extension**
+
+    ---
+
+    Memory tree, graph explorer and CodeLens inside your editor.
+
+    [:octicons-arrow-right-24: Marketplace](https://marketplace.visualstudio.com/items?itemName=neuralmem.neuralmemory)
 
 -   :material-chart-bar:{ .lg .middle } **Benchmarks**
 
     ---
 
-    Reproducible performance measurements
+    Reproducible measurements, with the scripts to run them.
 
     [:octicons-arrow-right-24: Benchmarks](benchmarks.md)
 

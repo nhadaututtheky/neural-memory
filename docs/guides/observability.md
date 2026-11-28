@@ -1,3 +1,7 @@
+---
+description: "Monitor NeuralMemory with the /metrics endpoint: write queue, encoding guard and auto-capture counters."
+---
+
 # Observability
 
 `GET /metrics` reports the silent failures fixed by the SQLite write queue,

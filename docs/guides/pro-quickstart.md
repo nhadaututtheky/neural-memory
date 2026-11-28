@@ -1,3 +1,7 @@
+---
+description: "Activate Neural Memory Pro and get value in five minutes: InfinityDB, cone queries, smart merge and compression tiers."
+---
+
 # Pro Quickstart
 
 You installed Pro. Here's how to make it work for you in 5 minutes.

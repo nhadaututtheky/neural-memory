@@ -1,3 +1,7 @@
+---
+description: "What schema v21 changed in NeuralMemory (the cognitive reasoning tables) and how the automatic migration works."
+---
+
 # Schema v21 Migration Guide
 
 Schema version 21 adds the **Cognitive Reasoning Layer** — three new tables that enable hypothesis tracking, prediction verification, and knowledge gap detection.

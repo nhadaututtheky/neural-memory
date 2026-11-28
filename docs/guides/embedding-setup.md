@@ -1,3 +1,7 @@
+---
+description: "Optional embeddings for NeuralMemory: when you need them, which providers work, and how to enable cross-language semantic recall."
+---
+
 # Embedding Setup Guide
 
 NeuralMemory works **without embeddings** — its core retrieval uses spreading activation on a neural graph. Embeddings are an **optional enhancement** that adds cross-language recall and semantic discovery between unrelated memories.

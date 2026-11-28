@@ -1,6 +1,16 @@
 ---
 title: Quickstart Guide
 description: Get Neural Memory running in under 2 minutes with a single command.
+howto_time: PT2M
+howto:
+  - name: Install
+    text: "Run pip install neural-memory (Python 3.11+, Windows, Linux or macOS)."
+  - name: Set up everything
+    text: "Run nmem init --full to create the config and brain, register the MCP server, install hooks and check embeddings."
+  - name: Restart your AI tool
+    text: "Restart Claude Code, Cursor or your MCP client. The memory tools are now available to the agent."
+  - name: Verify
+    text: "Run nmem doctor to check the setup; nmem doctor --fix repairs common problems."
 ---
 
 # Quickstart Guide

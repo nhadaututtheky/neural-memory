@@ -24,6 +24,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   links the Pro page; locked Pro pages say "See what Pro adds". Pro users see
   a plain "Pro" badge and none of the hints.
 
+- **Docs site: a real homepage, findable by search engines and agents**: the
+  docs root no longer redirects to the Pro page; it is a homepage with install
+  tabs per client, the three tools that matter, free vs Pro, use cases and
+  next steps. Every page has a meta description and Open Graph / Twitter
+  cards; the home page carries `SoftwareApplication` JSON-LD, the FAQ
+  `FAQPage` and the quickstart `HowTo` (built by `mkdocs_hooks/seo.py`).
+  `llms.txt`, `llms-full.txt` and a Markdown copy of every page are generated
+  by `mkdocs-llmstxt` (added to the `docs` extra). New pages: three honest
+  comparisons (vs Mem0, vs Graphiti/Zep, vs vector RAG) and three use cases
+  (coding agent memory, decision log, knowledge from documents).
+- **Docs site: Pro is visible, not pushy**: a dismissible announcement bar,
+  a free vs Pro section on the homepage and a Pro section in the FAQ, all
+  pointing at the existing Pro page.
+
 ### Fixed
 
 - **Docs links point at the live site, and the dead ones are gone**: the CLI

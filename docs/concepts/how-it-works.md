@@ -1,3 +1,7 @@
+---
+description: "How NeuralMemory works: memories become neurons and synapses, and recall spreads activation through the graph instead of searching text."
+---
+
 # How NeuralMemory Works
 
 NeuralMemory uses a fundamentally different approach to memory retrieval than traditional search or RAG systems.
