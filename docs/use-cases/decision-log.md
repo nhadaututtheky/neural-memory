@@ -31,6 +31,9 @@ because of the token format mismatch."*
 
 ## Ask why, and what happened next
 
+`nmem_explain` and `nmem_causal` are in the **full** tool tier; turn it on with
+`nmem config tier full` ([tool tiers](../guides/mcp-server.md#tool-tiers)).
+
 - `nmem_recall("why did Tuesday's outage happen")`: associative recall
   returns the incident with its connected causes and fixes.
 - `nmem_explain(from_entity="outage", to_entity="JWT")`: the shortest path

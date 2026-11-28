@@ -509,7 +509,7 @@
       "vector": "Engine InfinityDB: HNSW vector search cho brain lớn",
       "cone": "Cone query: gọi lại theo ý nghĩa, không chỉ từ khóa",
       "compression": "Smart Merge và nén vector 5 tầng",
-      "sync": "Đồng bộ đám mây không giới hạn, ưu tiên xử lý issue trên GitHub"
+      "sync": "Đồng bộ Merkle delta (hub tự host) và ưu tiên xử lý issue trên GitHub"
     },
     "refund": "Hoàn tiền trong 30 ngày.",
     "seeAll": "Xem đầy đủ tính năng Pro"
@@ -532,7 +532,7 @@
     "checklist": "Danh sách bắt đầu",
     "reportIssue": "Báo lỗi hoặc đặt câu hỏi",
     "pro": "Neural Memory Pro",
-    "proHint": "Vector search, cone query, đồng bộ không giới hạn",
+    "proHint": "Vector search, cone query, Smart Merge",
     "proQuickstart": "Bắt đầu với Pro",
     "upgrade": "Nâng cấp Pro",
     "upgradeTitle": "Xem Neural Memory Pro có thêm gì",
@@ -545,7 +545,7 @@
     "dismiss": "Ẩn",
     "proGateCta": "Xem Pro có thêm gì",
     "proHints": {
-      "sync": "Bản Pro có đồng bộ đám mây không giới hạn giữa các thiết bị.",
+      "sync": "Bản Pro thêm đồng bộ Merkle delta: chỉ gửi phần thay đổi (với hub nmem serve tự host).",
       "storage": "Engine InfinityDB của bản Pro thêm HNSW vector search và nén vector 5 tầng cho brain lớn."
     },
     "onboarding": {

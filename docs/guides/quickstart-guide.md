@@ -144,7 +144,7 @@ Use it like this from now on:
 - At the start of a session, call nmem_recap. Before answering from memory, call nmem_recall with the project name and topic.
 - After each finished task, store 2-5 short memories with nmem_remember: decisions (with the reason), bug root causes and fixes, my preferences and project conventions. Use causal wording such as "chose X over Y because Z".
 - Do not store secrets, routine file reads, or anything that is obvious from the code or git history.
-Now call nmem_health and tell me the brain's grade and the top suggestion.
+Now call nmem_recap and tell me what you can see, so I know the memory server is connected.
 ```
 
 </div>
@@ -251,9 +251,9 @@ nmem_verify("prediction_id", outcome="correct")
 
 Sync your brain across devices:
 
-```bash
-nmem sync push    # Upload to sync hub
-nmem sync pull    # Download from sync hub
+```python
+nmem_sync(action="push")   # Upload changes to your sync hub
+nmem_sync(action="pull")   # Download changes from your sync hub
 ```
 
 ### Background Maintenance

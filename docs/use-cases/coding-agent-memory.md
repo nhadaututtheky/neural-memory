@@ -57,7 +57,7 @@ nmem recall "database choice"
 - **Typed memories** (decision, error, preference, todo, fact…) decay at
   different speeds, so a fix stays while a passing note fades.
   ([Memory types](../concepts/memory-types.md))
-- **Health you can see:** `nmem_health` grades the brain A–F and says what to
+- **Health you can see:** `nmem health` grades the brain A–F and says what to
   fix; the web dashboard (`nmem serve`, then `/ui`) shows the graph.
 - **Local and free.** One SQLite file, no API keys, works offline.
 

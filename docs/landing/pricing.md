@@ -1,5 +1,5 @@
 ---
-description: "NeuralMemory pricing: the free core keeps every feature; Pro adds InfinityDB vector search, cone queries and unlimited sync."
+description: "NeuralMemory pricing: the free core keeps every feature; Pro adds InfinityDB vector search, cone queries and Merkle delta sync."
 ---
 
 # Pricing
@@ -22,7 +22,7 @@ description: "NeuralMemory pricing: the free core keeps every feature; Pro adds 
 - FTS5 keyword search
 - 14 consolidation strategies
 - 5-tier text compression
-- Cloud sync (100 neurons)
+- Cloud sync (change-log push/pull, your own hub)
 - Community support
 
 **No credit card required.**
@@ -41,7 +41,7 @@ Everything in Free, plus:
 - **Directional Compression** — multi-axis semantic preservation
 - **5-tier vector compression** — auto lifecycle, up to 97% savings
 - **3 Pro MCP tools** — cone_query, tier_info, pro_merge
-- **Unlimited cloud sync**
+- **Merkle delta sync** (with a self-hosted `nmem serve` hub)
 - Priority GitHub issues
 
 <a href="https://neuralmemory.theio.vn/landing/pro-landing.html" class="btn-primary">Get Pro</a>
@@ -157,7 +157,7 @@ Pro license is per-machine. Use Team plan for multi-machine or multi-developer s
 Yes. Active open-source contributors and students get 50% off Pro. Email us with proof.
 
 **Is there a free tier for cloud sync?**
-Yes — free plan includes 100 neurons synced via Cloudflare hub. Pro unlocks unlimited sync.
+Yes. Cloud sync is free with no size limit: you deploy the hub to your own Cloudflare account (or run `nmem serve`). Pro adds Merkle delta sync, which only works against a self-hosted `nmem serve` hub for now.
 
 **Can I pay via crypto?**
 Not currently. If there's demand, we'll add USDT/USDC via a future payment provider.

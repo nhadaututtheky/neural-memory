@@ -596,13 +596,13 @@ Device C (SQLite) ──┘
 **Concurrent writes**: Each device tracks a vector clock. When two devices modify the same neuron, the configured strategy resolves the conflict automatically. No manual merge required.
 
 ```bash
-# Configure sync
-nmem sync config set --hub-url https://your-hub:8000 --strategy prefer_recent
+# Configure sync (MCP tool)
+nmem_sync_config(action="set", hub_url="https://your-hub:8000", conflict_strategy="prefer_recent")
 
-# Manual sync
-nmem sync push    # Send local changes
-nmem sync pull    # Get remote changes
-nmem sync full    # Bidirectional
+# Sync
+nmem_sync(action="push")   # Send local changes
+nmem_sync(action="pull")   # Get remote changes
+nmem_sync(action="full")   # Bidirectional
 ```
 
 ### Q: Is NeuralMemory production-ready?
@@ -664,8 +664,8 @@ Pro is for brains that grow large. It swaps the SQLite engine for
 - **Cone queries**: narrow the cone for precision, widen it for exploration
 - **Smart Merge**: consolidation that scales (O(N×k) instead of O(N²))
 - **Directional compression** and **5-tier vector compression** for storage
-- 3 extra MCP tools (`cone_query`, `tier_info`, `pro_merge`), unlimited cloud
-  sync and priority GitHub issues
+- 3 extra MCP tools (`cone_query`, `tier_info`, `pro_merge`), Merkle delta
+  sync with a self-hosted `nmem serve` hub, and priority GitHub issues
 
 See [What Pro adds](https://neuralmemory.theio.vn/landing/pro-landing.html?utm_source=docs&utm_medium=faq),
 the [full comparison](landing/pro.md) and [pricing](landing/pricing.md).
