@@ -20,6 +20,7 @@ import {
 } from "@phosphor-icons/react"
 import { useTierAnalytics, useTierHistory, type TierChangeEvent } from "./useTierAnalytics"
 import { TIER_COLORS } from "@/lib/neuron-colors"
+import { HelpLink, DocsLink } from "@/components/common/HelpLink"
 
 
 function VelocityCard({
@@ -114,6 +115,7 @@ export default function TierAnalyticsPage() {
         <h1 className="font-display text-2xl font-bold">
           {t("tierAnalytics.title", "Tier Analytics")}
         </h1>
+        <HelpLink topic="memoryTypes" label={t("tierAnalytics.title", "Tier Analytics")} />
       </div>
 
       {/* Velocity KPI Cards */}
@@ -148,6 +150,9 @@ export default function TierAnalyticsPage() {
           ) : chartData.length === 0 ? (
             <p className="text-center text-sm text-muted-foreground py-8">
               {t("tierAnalytics.noData", "No typed memories yet")}
+              <span className="mt-2 block">
+                <DocsLink topic="memoryTypes">{t("help.emptyMemoryTypes")}</DocsLink>
+              </span>
             </p>
           ) : (
             <ResponsiveContainer width="100%" height={280}>

@@ -39,6 +39,9 @@ const PRICING = {
   },
 } as const
 
+/** i18n keys under upgrade.features — real Pro features (docs/landing/pricing.md). */
+const PRO_FEATURE_KEYS = ["vector", "cone", "compression", "sync"] as const
+
 /* ------------------------------------------------------------------ */
 /*  Context: shared open state                                         */
 /* ------------------------------------------------------------------ */
@@ -176,7 +179,7 @@ export function UpgradeModal() {
       className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 backdrop-blur-sm"
       onClick={(e) => { if (e.target === e.currentTarget) setOpen(false) }}
     >
-      <div className="w-full max-w-md rounded-2xl border border-border bg-card shadow-lg overflow-hidden">
+      <div className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl border border-border bg-card shadow-lg">
         {/* Header */}
         <div className="flex items-center justify-between px-6 pt-6 pb-2">
           <div>
@@ -202,6 +205,27 @@ export function UpgradeModal() {
         <div className="px-6 pb-6 pt-4 space-y-3">
           {view === "choose" && (
             <>
+              {/* What Pro adds — same list as the Pro page / pricing.md */}
+              <ul className="space-y-1.5 rounded-xl bg-muted/50 px-4 py-3 text-sm" data-testid="upgrade-features">
+                {PRO_FEATURE_KEYS.map((key) => (
+                  <li key={key} className="flex items-start gap-2">
+                    <Check className="mt-0.5 size-4 shrink-0 text-primary" weight="bold" aria-hidden="true" />
+                    <span>{t(`upgrade.features.${key}`)}</span>
+                  </li>
+                ))}
+                <li className="pt-1 text-xs text-muted-foreground">
+                  {t("upgrade.refund")}{" "}
+                  <a
+                    href={docsUrl("pro", "upgrade-modal")}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-medium text-primary underline-offset-4 hover:underline"
+                  >
+                    {t("upgrade.seeAll")}
+                  </a>
+                </li>
+              </ul>
+
               {/* Monthly — featured */}
               <button
                 onClick={() => handleSelectPlan("monthly")}

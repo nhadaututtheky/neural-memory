@@ -18,6 +18,7 @@ import { StoreFilters } from "./StoreFilters"
 import { BrainCard } from "./BrainCard"
 import { BrainPreviewDialog } from "./BrainPreviewDialog"
 import { ExportDialog } from "./ExportDialog"
+import { HelpLink } from "@/components/common/HelpLink"
 
 export default function StorePage() {
   const { t } = useTranslation()
@@ -62,6 +63,7 @@ export default function StorePage() {
           <h1 className="font-display text-2xl font-bold text-foreground inline-flex items-center gap-2.5">
             <Storefront className="size-7" aria-hidden="true" />
             {t("store.title")}
+            <HelpLink topic="brainSharing" label={t("store.title")} />
           </h1>
           <p className="mt-1 text-sm text-muted-foreground max-w-lg">
             {t("store.subtitle")}

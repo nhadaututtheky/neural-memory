@@ -12,6 +12,7 @@ import {
   Cell,
 } from "recharts"
 import { useTranslation } from "react-i18next"
+import { HelpLink } from "@/components/common/HelpLink"
 
 const STAGE_COLORS: Record<string, string> = {
   short_term: "var(--color-chart-4)",
@@ -54,7 +55,10 @@ export default function EvolutionPage() {
   return (
     <ProGate label={t("license.pro_feature", "Pro Feature")}>
     <div className="space-y-6 p-6">
-      <h1 className="font-display text-2xl font-bold">{t("evolution.title")}</h1>
+      <h1 className="font-display text-2xl font-bold inline-flex items-center gap-2">
+        {t("evolution.title")}
+        <HelpLink topic="learningHabits" label={t("evolution.title")} />
+      </h1>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         {/* Metrics */}

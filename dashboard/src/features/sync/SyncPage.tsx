@@ -14,6 +14,8 @@ import {
   Shield,
   WifiHigh,
 } from "@phosphor-icons/react"
+import { HelpLink } from "@/components/common/HelpLink"
+import { ProHint } from "@/components/common/ProHint"
 
 // No shared hub — users deploy their own Cloudflare Worker
 const DEFAULT_HUB_URL = ""
@@ -102,7 +104,10 @@ export default function SyncPage() {
   return (
     <div className="space-y-6 p-6">
       <div className="flex items-center justify-between">
-        <h1 className="font-display text-2xl font-bold">{t("sync.title")}</h1>
+        <h1 className="font-display text-2xl font-bold inline-flex items-center gap-2">
+          {t("sync.title")}
+          <HelpLink topic="cloudSync" label={t("sync.title")} />
+        </h1>
         <Button
           variant="outline"
           size="sm"
@@ -113,6 +118,8 @@ export default function SyncPage() {
           {t("sync.refresh")}
         </Button>
       </div>
+
+      <ProHint id="sync" message={t("help.proHints.sync")} />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         {/* Connection Status */}

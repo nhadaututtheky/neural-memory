@@ -25,6 +25,7 @@ import {
 } from "recharts"
 import { useTranslation } from "react-i18next"
 import type { PenaltyFactor } from "@/api/types"
+import { HelpLink } from "@/components/common/HelpLink"
 
 const ENRICHMENT_ICONS = [Brain, Lightbulb, Lightning, BookOpen] as const
 const ENRICHMENT_COLORS = ["#6366f1", "#f59e0b", "#059669", "#06b6d4"] as const
@@ -65,7 +66,10 @@ export default function HealthPage() {
   return (
     <div className="space-y-6 p-6">
       <div className="flex items-center gap-4">
-        <h1 className="font-display text-2xl font-bold">{t("health.title")}</h1>
+        <h1 className="font-display text-2xl font-bold inline-flex items-center gap-2">
+          {t("health.title")}
+          <HelpLink topic="brainHealth" label={t("health.title")} />
+        </h1>
         {health && (
           <Badge
             variant={gradeConfig.variant}

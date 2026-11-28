@@ -504,6 +504,61 @@
     "activate": "Activate",
     "activated": "Pro activated!",
     "activationFailed": "Activation failed. Check your key.",
-    "back": "Back"
+    "back": "Back",
+    "features": {
+      "vector": "InfinityDB engine: HNSW vector search for large brains",
+      "cone": "Cone queries: recall by meaning, not keywords",
+      "compression": "Smart Merge and 5-tier vector compression",
+      "sync": "Unlimited cloud sync and priority GitHub issues"
+    },
+    "refund": "30-day money-back guarantee.",
+    "seeAll": "See everything in Pro"
+  },
+  "help": {
+    "menu": "Help & docs",
+    "docs": "Docs",
+    "quickstart": "Quickstart",
+    "quickstartHint": "Install and connect your agent in one command",
+    "guide": "How it works",
+    "guideHint": "Neurons, synapses and spreading activation in 5 minutes",
+    "faq": "FAQ",
+    "faqHint": "Common questions, answered",
+    "troubleshooting": "Troubleshooting",
+    "troubleshootingHint": "Fixes for the usual setup problems",
+    "mcpTools": "MCP tools reference",
+    "mcpToolsHint": "Every tool your agent can call",
+    "changelog": "What's new",
+    "changelogHint": "Changelog for every release",
+    "checklist": "Getting-started checklist",
+    "reportIssue": "Report a bug or ask a question",
+    "pro": "Neural Memory Pro",
+    "proHint": "Vector search, cone queries, unlimited sync",
+    "proQuickstart": "Pro quickstart",
+    "upgrade": "Get Pro",
+    "upgradeTitle": "See what Neural Memory Pro adds",
+    "proActive": "Pro is active — thank you!",
+    "learnAbout": "Guide: {{topic}}",
+    "emptyConnect": "Connect your agent to start",
+    "emptyMemoryTypes": "Learn the memory types",
+    "emptyFirstMemory": "Store your first memory",
+    "proHintLink": "What Pro adds",
+    "dismiss": "Dismiss",
+    "proGateCta": "See what Pro adds",
+    "proHints": {
+      "sync": "Pro includes unlimited cloud sync across your devices.",
+      "storage": "Pro's InfinityDB engine adds HNSW vector search and 5-tier vector compression for large brains."
+    },
+    "onboarding": {
+      "title": "Get started with Neural Memory",
+      "allDone": "You're all set",
+      "progress": "{{done}} of {{total}} done",
+      "connect": "Connect an AI agent",
+      "store": "Store your first memory",
+      "recall": "Recall it from your agent",
+      "health": "Check your brain's health",
+      "done": "(done)",
+      "todo": "(not done yet)",
+      "dismiss": "Hide checklist"
+    }
   }
 }

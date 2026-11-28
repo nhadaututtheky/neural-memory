@@ -504,6 +504,61 @@
     "activate": "Kích hoạt",
     "activated": "Đã kích hoạt Pro!",
     "activationFailed": "Kích hoạt thất bại. Kiểm tra lại key.",
-    "back": "Quay lại"
+    "back": "Quay lại",
+    "features": {
+      "vector": "Engine InfinityDB: HNSW vector search cho brain lớn",
+      "cone": "Cone query: gọi lại theo ý nghĩa, không chỉ từ khóa",
+      "compression": "Smart Merge và nén vector 5 tầng",
+      "sync": "Đồng bộ đám mây không giới hạn, ưu tiên xử lý issue trên GitHub"
+    },
+    "refund": "Hoàn tiền trong 30 ngày.",
+    "seeAll": "Xem đầy đủ tính năng Pro"
+  },
+  "help": {
+    "menu": "Trợ giúp & tài liệu",
+    "docs": "Tài liệu",
+    "quickstart": "Bắt đầu nhanh",
+    "quickstartHint": "Cài đặt và kết nối agent bằng một lệnh",
+    "guide": "Cách hoạt động",
+    "guideHint": "Neuron, synapse và spreading activation trong 5 phút",
+    "faq": "Câu hỏi thường gặp",
+    "faqHint": "Giải đáp những thắc mắc phổ biến",
+    "troubleshooting": "Khắc phục sự cố",
+    "troubleshootingHint": "Cách sửa các lỗi cài đặt thường gặp",
+    "mcpTools": "Tra cứu MCP tools",
+    "mcpToolsHint": "Mọi tool mà agent của bạn có thể gọi",
+    "changelog": "Có gì mới",
+    "changelogHint": "Nhật ký thay đổi của từng phiên bản",
+    "checklist": "Danh sách bắt đầu",
+    "reportIssue": "Báo lỗi hoặc đặt câu hỏi",
+    "pro": "Neural Memory Pro",
+    "proHint": "Vector search, cone query, đồng bộ không giới hạn",
+    "proQuickstart": "Bắt đầu với Pro",
+    "upgrade": "Nâng cấp Pro",
+    "upgradeTitle": "Xem Neural Memory Pro có thêm gì",
+    "proActive": "Pro đang hoạt động — cảm ơn bạn!",
+    "learnAbout": "Hướng dẫn: {{topic}}",
+    "emptyConnect": "Kết nối agent để bắt đầu",
+    "emptyMemoryTypes": "Tìm hiểu các loại ký ức",
+    "emptyFirstMemory": "Lưu ký ức đầu tiên",
+    "proHintLink": "Pro có thêm gì",
+    "dismiss": "Ẩn",
+    "proGateCta": "Xem Pro có thêm gì",
+    "proHints": {
+      "sync": "Bản Pro có đồng bộ đám mây không giới hạn giữa các thiết bị.",
+      "storage": "Engine InfinityDB của bản Pro thêm HNSW vector search và nén vector 5 tầng cho brain lớn."
+    },
+    "onboarding": {
+      "title": "Bắt đầu với Neural Memory",
+      "allDone": "Bạn đã sẵn sàng",
+      "progress": "Xong {{done}}/{{total}}",
+      "connect": "Kết nối một AI agent",
+      "store": "Lưu ký ức đầu tiên",
+      "recall": "Gọi lại ký ức từ agent",
+      "health": "Kiểm tra sức khỏe brain",
+      "done": "(đã xong)",
+      "todo": "(chưa xong)",
+      "dismiss": "Ẩn danh sách"
+    }
   }
 }

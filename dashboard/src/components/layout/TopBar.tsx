@@ -1,11 +1,12 @@
-import { SidebarSimple, Sun, Moon, Monitor, Globe, Question } from "@phosphor-icons/react"
+import { SidebarSimple, Sun, Moon, Monitor, Globe, Sparkle } from "@phosphor-icons/react"
 import { Button } from "@/components/ui/button"
 import { useLayoutStore } from "@/stores/useLayoutStore"
-import { useStats, useHealthCheck } from "@/api/hooks/useDashboard"
+import { useStats, useHealthCheck, useLicense } from "@/api/hooks/useDashboard"
 import { Badge } from "@/components/ui/badge"
 import { useTranslation } from "react-i18next"
 import { CommandPalette } from "@/components/common/CommandPalette"
-import { docsUrl } from "@/lib/docs-links"
+import { HelpMenu } from "@/components/common/HelpMenu"
+import { openUpgradeModal } from "@/components/common/UpgradeModal"
 
 const themeIcons = {
   light: Sun,
@@ -23,6 +24,7 @@ export function TopBar() {
   const { sidebarOpen, toggleSidebar, theme, cycleTheme } = useLayoutStore()
   const { data: stats } = useStats()
   const { data: healthCheck } = useHealthCheck()
+  const { data: license } = useLicense()
   const { t, i18n } = useTranslation()
 
   const ThemeIcon = themeIcons[theme]
@@ -65,22 +67,29 @@ export function TopBar() {
       {/* Spacer */}
       <div className="flex-1" />
 
-      {/* Help / Guide link */}
-      <Button
-        variant="ghost"
-        size="icon"
-        asChild
-        aria-label="Quickstart Guide"
-        title="Quickstart Guide"
-      >
-        <a
-          href={docsUrl("quickstart", "topbar")}
-          target="_blank"
-          rel="noopener noreferrer"
+      {/* Pro: a quiet chip for free users, a plain badge once activated */}
+      {license && !license.is_pro && (
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={openUpgradeModal}
+          className="h-7 gap-1.5 border-primary/30 px-2 text-xs font-medium text-primary hover:bg-primary/10"
+          title={t("help.upgradeTitle")}
+          data-testid="topbar-upgrade"
         >
-          <Question className="size-4" />
-        </a>
-      </Button>
+          <Sparkle className="size-3.5" weight="fill" aria-hidden="true" />
+          <span>{t("help.upgrade")}</span>
+        </Button>
+      )}
+      {license?.is_pro && (
+        <Badge variant="secondary" className="gap-1 text-xs" title={t("help.proActive")}>
+          <Sparkle className="size-3" weight="fill" aria-hidden="true" />
+          {license.tier === "team" ? t("license.team") : t("license.pro")}
+        </Badge>
+      )}
+
+      {/* Help menu: docs, FAQ, changelog, checklist, Pro */}
+      <HelpMenu />
 
       {/* Language toggle */}
       <Button

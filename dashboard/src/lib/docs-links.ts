@@ -29,6 +29,8 @@ export const DOCS_PATHS = {
   multiBrain: "/guides/multi-brain-setup/",
   mcpServer: "/guides/mcp-server/",
   mcpTools: "/api/mcp-tools/",
+  temporalRecipes: "/guides/temporal-recipes/",
+  learningHabits: "/guides/learning-habits/",
   changelog: "/changelog/",
   proQuickstart: "/guides/pro-quickstart/",
   pro: PRO_PAGE_PATH,

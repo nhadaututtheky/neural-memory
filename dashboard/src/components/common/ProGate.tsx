@@ -33,12 +33,17 @@ export function ProGate({ children, label }: ProGateProps) {
         className="absolute inset-0 flex items-center justify-center cursor-pointer group"
         aria-label={t("upgrade.title", "Get Neural Memory Pro")}
       >
-        <Badge
-          variant="default"
-          className="bg-primary/90 text-primary-foreground px-3 py-1 text-sm shadow-lg group-hover:bg-primary transition-colors"
-        >
-          {label ?? t("license.pro_badge", "PRO")}
-        </Badge>
+        <span className="flex flex-col items-center gap-2">
+          <Badge
+            variant="default"
+            className="bg-primary/90 text-primary-foreground px-3 py-1 text-sm shadow-lg group-hover:bg-primary transition-colors"
+          >
+            {label ?? t("license.pro_badge", "PRO")}
+          </Badge>
+          <span className="rounded-md bg-background/90 px-2 py-0.5 text-xs font-medium text-foreground shadow-sm">
+            {t("help.proGateCta")}
+          </span>
+        </span>
       </button>
     </div>
   )

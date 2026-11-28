@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Dashboard: help and docs everywhere you need them**: the TopBar "?" is now
+  a Help menu (quickstart, how it works, FAQ, troubleshooting, MCP tools
+  reference, changelog, issue link, getting-started checklist); the command
+  palette has a Docs group; page titles have a "?" that opens the matching
+  guide; empty graphs, charts and tool stats link to the step that fills
+  them. The Overview "Quickstart Guide" card became a getting-started
+  checklist ticked from real data (agent connected, first memory stored,
+  first recall). All links carry UTM params; nothing is tracked in the app.
+- **Dashboard: Pro is discoverable without nagging**: free users get a small
+  "Get Pro" chip in the TopBar, one Pro line in the Help menu, and a
+  dismissible one-line hint on the Sync and Storage pages, where Pro features
+  apply. The upgrade dialog lists what Pro adds (from the pricing page) and
+  links the Pro page; locked Pro pages say "See what Pro adds". Pro users see
+  a plain "Pro" badge and none of the hints.
+
 ### Fixed
 
 - **Docs links point at the live site, and the dead ones are gone**: the CLI
