@@ -59,6 +59,101 @@ Get a fully functional AI memory system in **one command**. No 26-step manual se
   </div>
 </div>
 
+## Prefer to add the MCP server by hand?
+
+`nmem init --full` writes the MCP entry for you. If you would rather do it
+yourself, pick your client (every block has a copy button):
+
+=== "Claude Code"
+
+    ```bash
+    claude mcp add --scope user neural-memory -- nmem-mcp
+    ```
+
+    Or install the plugin, which also adds skills, commands and hooks:
+
+    ```bash
+    /plugin marketplace add nhadaututtheky/neural-memory
+    /plugin install neural-memory@neural-memory-marketplace
+    ```
+
+=== "Cursor"
+
+    `~/.cursor/mcp.json` (global) or `.cursor/mcp.json` (project):
+
+    ```json
+    {
+      "mcpServers": {
+        "neural-memory": { "command": "nmem-mcp" }
+      }
+    }
+    ```
+
+=== "Windsurf"
+
+    `~/.codeium/windsurf/mcp_config.json`:
+
+    ```json
+    {
+      "mcpServers": {
+        "neural-memory": { "command": "nmem-mcp" }
+      }
+    }
+    ```
+
+=== "Claude Desktop"
+
+    `claude_desktop_config.json`:
+
+    ```json
+    {
+      "mcpServers": {
+        "neural-memory": { "command": "nmem-mcp" }
+      }
+    }
+    ```
+
+=== "No pip install (uvx)"
+
+    ```json
+    {
+      "mcpServers": {
+        "neural-memory": {
+          "command": "uvx",
+          "args": ["--from", "neural-memory", "nmem-mcp"]
+        }
+      }
+    }
+    ```
+
+=== "Everything else"
+
+    VS Code, Cline, Zed, JetBrains, Gemini CLI, Amazon Q, Neovim, Warp, Docker:
+    see the [MCP server setup guide](mcp-server.md).
+
+## Paste this to your agent
+
+Once the client is restarted, paste this into the chat. It tells the agent
+how to use its new memory and checks that everything is connected:
+
+<div class="nm-prompt" markdown>
+
+```text
+You now have long-term memory through the NeuralMemory MCP server (tools start with nmem_).
+Use it like this from now on:
+- At the start of a session, call nmem_recap. Before answering from memory, call nmem_recall with the project name and topic.
+- After each finished task, store 2-5 short memories with nmem_remember: decisions (with the reason), bug root causes and fixes, my preferences and project conventions. Use causal wording such as "chose X over Y because Z".
+- Do not store secrets, routine file reads, or anything that is obvious from the code or git history.
+Now call nmem_recap and tell me what you can see, so I know the memory server is connected.
+```
+
+</div>
+
+Want it permanent? Put the
+[agent instructions template](../agent-instructions/CLAUDE.md) in your
+`CLAUDE.md` (or read [NeuralMemory or CLAUDE.md?](neuralmemory-or-claude-md.md)
+first).
+
 ## What You Get
 
 <div class="qs-stats qs-reveal">
@@ -156,9 +251,9 @@ nmem_verify("prediction_id", outcome="correct")
 
 Sync your brain across devices:
 
-```bash
-nmem sync push    # Upload to sync hub
-nmem sync pull    # Download from sync hub
+```python
+nmem_sync(action="push")   # Upload changes to your sync hub
+nmem_sync(action="pull")   # Download changes from your sync hub
 ```
 
 ### Background Maintenance

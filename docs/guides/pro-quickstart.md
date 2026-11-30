@@ -165,15 +165,17 @@ Sync your brain across all your machines:
 # Configure sync
 nmem_sync_config(hub_url="https://your-hub.workers.dev", api_key="your-key")
 
-# Initial seed (uploads full brain)
-nmem sync --seed
+# Initial seed (prepares existing memories for sync)
+nmem_sync(action="seed")
 
-# After that: incremental sync
-nmem sync              # manual
-nmem sync --auto       # auto after every remember/recall
+# After that: sync when you want to
+nmem_sync(action="full")
 ```
 
-Pro sync uses **Merkle delta** — only changes are transmitted. A brain with 100K neurons syncs in under 2 seconds.
+With Pro, `pull` and `full` first try **Merkle delta** sync: one round trip that
+compares bucket hashes and transfers only the entities that differ. It needs a
+self-hosted `nmem serve` hub with a Pro license; against the Cloudflare Worker
+hub (no Merkle endpoint yet) sync falls back to the regular change-log sync.
 
 ---
 

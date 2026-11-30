@@ -109,10 +109,13 @@ everything with `nmem doctor`.
 |------|-------------|
 | `nmem_remember` | Store a memory. Type, tags and connections are detected automatically |
 | `nmem_recall` | Recall by association. Related memories surface even without matching keywords |
-| `nmem_health` | A–F brain health grade with concrete fixes |
+| `nmem_recap` | Resume where you left off at the start of a session |
 
 Sessions, context loading, consolidation and habit tracking run in the
-background. [All 63 tools →](api/mcp-tools.md)
+background. A fresh install lists the **standard** set of 10 tools to keep
+token use low; `nmem config tier full` lists all 63
+([tool tiers](guides/mcp-server.md#tool-tiers)). Check brain health with
+`nmem health` or the dashboard. [All 63 tools →](api/mcp-tools.md)
 
 ---
 
@@ -186,7 +189,7 @@ keyword recall starts missing related memories and consolidation slows down.
 | Scale tested | ~50K neurons | 2M+ neurons |
 | Compression | Text-level trimming | 5-tier vector compression |
 | Consolidation | O(N²) | O(N×k) Smart Merge |
-| Cloud sync | Manual push/pull | Merkle delta, automatic |
+| Cloud sync | Change-log push/pull | + Merkle delta sync (self-hosted `nmem serve` hub) |
 | Extra MCP tools | — | `cone_query`, `tier_info`, `pro_merge` |
 
 30-day money-back guarantee. Downgrade any time and keep your data.

@@ -45,7 +45,9 @@ Restart your AI tool. Your agent now remembers — no `init` needed, the MCP ser
 |------|-------------|
 | `nmem_remember` | Store a memory — auto-detects type, tags, and connections |
 | `nmem_recall` | Recall through spreading activation — related memories surface naturally |
-| `nmem_health` | Brain health score (A–F) with actionable fix suggestions |
+| `nmem_recap` | Resume where you left off at the start of a session |
+
+Fresh installs list the **standard** set of 10 tools to keep token use low; `nmem config tier full` lists all 63. Check brain health (A–F with fixes) with `nmem health` or the dashboard.
 
 Everything else — sessions, context loading, habit tracking, maintenance — works transparently in the background.
 
@@ -88,12 +90,14 @@ Laptop ←→ Your Cloudflare Worker ←→ Desktop
 
 You deploy the sync hub to **your own Cloudflare account** (free tier). Your D1 database, your encryption key, your data. We provide the code — you own the infrastructure.
 
-```bash
-nmem sync              # push/pull changes
-nmem sync --auto       # auto-sync after every remember/recall
+Sync runs through the `nmem_sync` MCP tool (ask your agent, or call it directly):
+
+```python
+nmem_sync(action="seed")   # first time: prepare existing memories
+nmem_sync(action="full")   # push and pull changes since the last sync
 ```
 
-Sync uses **Merkle delta** — only diffs travel, not the full brain. Fast, efficient, private.
+Only changes since the last sync travel, not the full brain. Pro adds Merkle delta sync (one round trip, only differing entities) when you sync against a self-hosted `nmem serve` hub.
 
 > [Cloud Sync setup guide →](https://neuralmemory.theio.vn/guides/cloud-sync/)
 
@@ -145,8 +149,8 @@ nmem recall "database decision" --depth 2
 nmem brain list && nmem brain health
 nmem brain export -o backup.json
 
-# Sync across devices
-nmem sync --full
+# Sync across devices: ask your agent, or call the MCP tool
+#   nmem_sync(action="full")
 
 # Web dashboard
 nmem serve    # http://localhost:8000/dashboard
@@ -203,7 +207,7 @@ Pro  (HNSW):  7 results — includes "JWT rotation", "session hardening", "OAuth
 | **Compression** | Text-level trimming | 5-tier vector compression (97% savings) |
 | **Consolidation** | O(N²) brute-force | O(N×k) HNSW clustering |
 | **Storage per 1M** | ~5 GB | **~1 GB** |
-| **Cloud sync** | Manual push/pull | Merkle delta (auto, diffs only) |
+| **Cloud sync** | Change-log push/pull | + Merkle delta (self-hosted `nmem serve` hub) |
 
 ### Pro-exclusive features
 

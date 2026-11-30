@@ -301,7 +301,7 @@ To enable InfinityDB (semantic search engine), set `storage_backend = "infinityd
 
 ### Free — $0 forever
 
-Everything you have today. 63 MCP tools, SQLite storage, spreading activation, 14 consolidation strategies, FTS5 search, cloud sync (100 neurons). **No features removed, ever.**
+Everything you have today. 63 MCP tools, SQLite storage, spreading activation, 14 consolidation strategies, FTS5 search, cloud sync through your own hub. **No features removed, ever.**
 
 ### Pro — $9/month (219,000 VND)
 
@@ -313,7 +313,7 @@ All free features plus:
 - Directional Compression (multi-axis)
 - 5-tier vector compression (auto lifecycle)
 - 3 Pro MCP tools
-- Unlimited cloud sync
+- Merkle delta sync (with a self-hosted `nmem serve` hub)
 - Priority support
 
 ### Team — $29/month per seat (719,000 VND)

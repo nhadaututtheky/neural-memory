@@ -38,8 +38,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   a free vs Pro section on the homepage and a Pro section in the FAQ, all
   pointing at the existing Pro page.
 
+- **Docs: a guide that is easier to take in**: Mermaid diagrams replace the
+  ASCII art in "How it works" (with a one-sentence mental model); the
+  quickstart has a tab per client and a "paste this to your agent" prompt;
+  the FAQ opens with intent cards (setting up, something broken, organizing,
+  is it right for me, Pro); new pages "NeuralMemory or CLAUDE.md?" and a
+  glossary.
+
 ### Fixed
 
+- **Docs: cloud sync and Pro claims now match the code**: free sync is
+  change-log push/pull through `nmem_sync` with all four conflict strategies
+  and no size cap; Pro adds Merkle delta sync for `pull`/`full`, which needs a
+  self-hosted `nmem serve` hub with a Pro license (the Cloudflare Worker hub
+  has no Merkle endpoint yet, so it uses change-log sync). Removed claims of
+  automatic sync (the `auto_sync` flag is not wired to anything yet), "100
+  neurons" free sync and "unlimited sync", and replaced the non-existent
+  `nmem sync push/pull/--auto/--full` commands with `nmem_sync(...)` calls in
+  the README, homepage, pricing, Pro pages, FAQ, guides and dashboard hints.
+- **Docs: tool tier default**: new installs list the `standard` tier (10
+  tools), not all 63; the tool tier table and quickstarts now say so and point
+  to `nmem config tier full`. Quickstarts use `nmem_recap` and `nmem health`
+  instead of `nmem_health`, which the standard tier does not list.
+- **Sync hub**: dropped the dead `https://neuralmemory.dev` CORS origin and
+  made the free-tier hint accurate about where Merkle sync works. The Oracle
+  share image watermark now shows neuralmemory.theio.vn.
 - **Docs links point at the live site, and the dead ones are gone**: the CLI
   (`nmem doctor`, `nmem init --full`) printed a quickstart URL that 404s; the
   dashboard, Pro quickstart, plugin skill, sync hub and OpenClaw README linked

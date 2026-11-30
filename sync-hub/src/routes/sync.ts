@@ -102,7 +102,7 @@ sync.post("/", async (c) => {
     const totalChanges = changes.length + unseen.length;
     if ((!license || license.tier === "free") && totalChanges > 50) {
       response.hints = [
-        `Synced ${totalChanges} changes via full changelist. Pro users get Merkle delta sync (~95% faster).`,
+        `Synced ${totalChanges} changes via change-log sync. Pro adds Merkle delta sync (only differing entities, one round) with a self-hosted nmem serve hub.`,
       ];
     }
 

@@ -7,7 +7,7 @@ description: "Learn NeuralMemory basics in five minutes: store memories, recall 
 This guide walks you through basic NeuralMemory usage in 5 minutes.
 
 !!! tip "3 tools you need"
-    NeuralMemory has 63 tools, but you only need three: **`nmem_remember`**, **`nmem_recall`**, and **`nmem_health`**. The agent handles the other 60 automatically. See [all tools](../guides/mcp-server.md#available-tools).
+    NeuralMemory has 63 tools, but you only need three: **`nmem_remember`**, **`nmem_recall`**, and **`nmem_recap`**. A fresh install lists the standard set of 10 tools; `nmem config tier full` lists all 63 ([tool tiers](../guides/mcp-server.md#tool-tiers)).
 
 ## 0. Setup
 
@@ -75,9 +75,11 @@ If you're using Neural Memory through an AI agent (Claude Code, Cursor, etc.), h
 >
 > "What was that auth bug about?"
 
-**Minute 4** — Check brain health:
+**Minute 4** — Check brain health in your terminal:
 
-> "Run nmem_health and show me the report"
+```bash
+nmem health
+```
 
 **Minute 5** — That's it. The agent handles sessions, context loading, and maintenance in the background. Keep building — memories accumulate and get smarter over time.
 

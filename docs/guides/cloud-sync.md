@@ -1,5 +1,5 @@
 ---
-description: "Sync NeuralMemory across devices with your own Cloudflare Worker: setup, Merkle delta sync, conflict handling, free vs Pro."
+description: "Sync NeuralMemory across devices with your own Cloudflare Worker or a self-hosted hub: setup, conflict strategies, and what Pro adds (Merkle delta sync)."
 ---
 
 # Cloud Sync Setup
@@ -8,17 +8,20 @@ Sync your memories across devices using your own Cloudflare Worker. Your data st
 
 ## Free vs Pro Sync
 
-Cloud sync works on both tiers. Pro makes it faster and automatic.
+Cloud sync works on both tiers, with no size limit on either.
 
 | | Free | Pro |
 |--|------|-----|
-| **Sync method** | Manual push/pull | **Merkle delta** (only diffs travel) |
-| **Auto-sync** | No | Yes — after every remember/recall |
-| **Sync speed (10K neurons)** | ~5s (full snapshot) | **<1s** (incremental diff) |
-| **Conflict resolution** | `prefer_recent` only | 4 strategies (recent, local, remote, stronger) |
+| **How sync runs** | You (or your agent) call `nmem_sync` | Same — there is no automatic background sync yet |
+| **Sync method** | Change-log sync: push/pull of changes since the last sync | Merkle delta sync for `pull`/`full` (one round, only differing entities), falling back to change-log sync |
+| **Where Merkle works** | — | Self-hosted Python hub (`nmem serve`) with a Pro license. The Cloudflare Worker hub has no Merkle endpoint yet, so Pro uses change-log sync there |
+| **Conflict strategies** | All 4: `prefer_recent`, `prefer_local`, `prefer_remote`, `prefer_stronger` | All 4 |
 | **Multi-device** | Yes | Yes |
 
-All users get the same privacy model — your data, your infrastructure, your encryption keys. Pro just makes the sync smarter.
+The `auto_sync` option of `nmem_sync_config` is stored in your config, but
+nothing triggers a sync on its own yet; run `nmem_sync` when you want to sync.
+
+All users get the same privacy model — your data, your infrastructure, your encryption keys.
 
 > **Upgrading?** See the [Pro Quickstart →](pro-quickstart.md)
 

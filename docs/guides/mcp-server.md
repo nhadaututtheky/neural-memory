@@ -701,7 +701,7 @@ These tools fire automatically via MCP instructions and hooks — you don't need
 
 ## Tool Tiers
 
-By default all 63 tools are exposed on every API turn. If you want to reduce token overhead, configure a **tool tier** in `~/.neuralmemory/config.toml`:
+Fresh installs expose the **standard** tier (10 tools) to keep token overhead low. Configs created before tool tiers existed (no `[tool_tier]` section) keep **full** for compatibility. Hidden tools still work when called by name; the tier only controls which schemas are listed. Change it in `~/.neuralmemory/config.toml`:
 
 ```toml
 [tool_tier]
@@ -716,16 +716,18 @@ nmem config tier standard     # set to standard
 nmem config tier full         # reset to full
 ```
 
-| Tier | Tools | Est. Tokens | Savings |
-|------|-------|-------------|---------|
-| `full` (default) | 26 | ~3,800 | — |
-| `standard` | 8 | ~1,400 | ~63% |
-| `minimal` | 4 | ~700 | ~82% |
+| Tier | Tools | Approx. schema size* |
+|------|-------|-------------|
+| `minimal` | 4 | ~6.5K tokens |
+| `standard` (default for new installs) | 10 | ~9.3K tokens |
+| `full` | 63 | ~36K tokens |
+
+\* JSON schema characters ÷ 4, measured on v4.63.
 
 **Tier contents:**
 
 - **minimal** — `remember`, `recall`, `context`, `recap`
-- **standard** — minimal + `todo`, `session`, `auto`, `eternal`
+- **standard** — minimal + `remember_batch`, `todo`, `session`, `situation`, `auto`, `eternal`
 - **full** — all 63 tools
 
 > Hidden tools remain callable — only the schema listing changes. If the AI model already knows a tool name, it can still call it even when the tool is not exposed in `tools/list`.

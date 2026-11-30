@@ -4,8 +4,56 @@ description: "Answers about installing NeuralMemory, troubleshooting, per-projec
 
 # NeuralMemory FAQ
 
-!!! tip "Looking for something specific?"
-    Use the search box (shortcut: `/` or `s`). Questions about the paid edition are under [Neural Memory Pro](#neural-memory-pro).
+Pick what you are trying to do, or use the search box (shortcut: `/` or `s`).
+Every question has its own link: hover it and click the ¶ to copy.
+
+<div class="grid cards" markdown>
+
+-   :material-rocket-launch:{ .lg .middle } **I'm setting up**
+
+    ---
+
+    [Installation](#installation) · [VS Code extension](#vs-code-extension) ·
+    [Quickstart guide](guides/quickstart-guide.md)
+
+-   :material-wrench:{ .lg .middle } **Something isn't working**
+
+    ---
+
+    [Troubleshooting](#troubleshooting): start with `nmem doctor`, then the
+    common fixes.
+
+-   :material-folder-multiple:{ .lg .middle } **Organizing my memories**
+
+    ---
+
+    [Per-project setup](#per-project-configuration) ·
+    [Sharing between tools and devices](#data-multi-tool-sharing) ·
+    [Database training](#database-training) · [Agent skills](#ai-agent-skills)
+
+-   :material-scale-balance:{ .lg .middle } **Is it right for me?**
+
+    ---
+
+    [NeuralMemory vs RAG](#neuralmemory-vs-rag) ·
+    [Technical & architecture](#technical-architecture) ·
+    [Honest comparisons](compare/index.md) ·
+    [NeuralMemory or CLAUDE.md?](guides/neuralmemory-or-claude-md.md)
+
+-   :material-lightning-bolt:{ .lg .middle } **Thinking about Pro**
+
+    ---
+
+    [What Pro adds, when it is worth it, refunds](#neural-memory-pro)
+
+-   :material-book-alphabet:{ .lg .middle } **What does that word mean?**
+
+    ---
+
+    [Glossary](concepts/glossary.md): neurons, fibers, anchors,
+    consolidation and more.
+
+</div>
 
 ## Installation
 
@@ -548,13 +596,13 @@ Device C (SQLite) ──┘
 **Concurrent writes**: Each device tracks a vector clock. When two devices modify the same neuron, the configured strategy resolves the conflict automatically. No manual merge required.
 
 ```bash
-# Configure sync
-nmem sync config set --hub-url https://your-hub:8000 --strategy prefer_recent
+# Configure sync (MCP tool)
+nmem_sync_config(action="set", hub_url="https://your-hub:8000", conflict_strategy="prefer_recent")
 
-# Manual sync
-nmem sync push    # Send local changes
-nmem sync pull    # Get remote changes
-nmem sync full    # Bidirectional
+# Sync
+nmem_sync(action="push")   # Send local changes
+nmem_sync(action="pull")   # Get remote changes
+nmem_sync(action="full")   # Bidirectional
 ```
 
 ### Q: Is NeuralMemory production-ready?
@@ -616,8 +664,8 @@ Pro is for brains that grow large. It swaps the SQLite engine for
 - **Cone queries**: narrow the cone for precision, widen it for exploration
 - **Smart Merge**: consolidation that scales (O(N×k) instead of O(N²))
 - **Directional compression** and **5-tier vector compression** for storage
-- 3 extra MCP tools (`cone_query`, `tier_info`, `pro_merge`), unlimited cloud
-  sync and priority GitHub issues
+- 3 extra MCP tools (`cone_query`, `tier_info`, `pro_merge`), Merkle delta
+  sync with a self-hosted `nmem serve` hub, and priority GitHub issues
 
 See [What Pro adds](https://neuralmemory.theio.vn/landing/pro-landing.html?utm_source=docs&utm_medium=faq),
 the [full comparison](landing/pro.md) and [pricing](landing/pricing.md).

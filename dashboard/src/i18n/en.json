@@ -509,7 +509,7 @@
       "vector": "InfinityDB engine: HNSW vector search for large brains",
       "cone": "Cone queries: recall by meaning, not keywords",
       "compression": "Smart Merge and 5-tier vector compression",
-      "sync": "Unlimited cloud sync and priority GitHub issues"
+      "sync": "Merkle delta sync (self-hosted hub) and priority GitHub issues"
     },
     "refund": "30-day money-back guarantee.",
     "seeAll": "See everything in Pro"
@@ -532,7 +532,7 @@
     "checklist": "Getting-started checklist",
     "reportIssue": "Report a bug or ask a question",
     "pro": "Neural Memory Pro",
-    "proHint": "Vector search, cone queries, unlimited sync",
+    "proHint": "Vector search, cone queries, Smart Merge",
     "proQuickstart": "Pro quickstart",
     "upgrade": "Get Pro",
     "upgradeTitle": "See what Neural Memory Pro adds",
@@ -545,7 +545,7 @@
     "dismiss": "Dismiss",
     "proGateCta": "See what Pro adds",
     "proHints": {
-      "sync": "Pro includes unlimited cloud sync across your devices.",
+      "sync": "Pro adds Merkle delta sync: only what changed is sent (with a self-hosted nmem serve hub).",
       "storage": "Pro's InfinityDB engine adds HNSW vector search and 5-tier vector compression for large brains."
     },
     "onboarding": {
