@@ -1,3 +1,7 @@
+---
+description: "NeuralMemory pricing: the free core keeps every feature; Pro adds InfinityDB vector search, cone queries and unlimited sync."
+---
+
 # Pricing
 
 > Free users keep everything. Pro users get a better brain.

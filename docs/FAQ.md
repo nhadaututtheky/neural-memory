@@ -1,4 +1,11 @@
+---
+description: "Answers about installing NeuralMemory, troubleshooting, per-project brains, cloud sync, NeuralMemory vs RAG, performance, and what the Pro edition adds."
+---
+
 # NeuralMemory FAQ
+
+!!! tip "Looking for something specific?"
+    Use the search box (shortcut: `/` or `s`). Questions about the paid edition are under [Neural Memory Pro](#neural-memory-pro).
 
 ## Installation
 
@@ -589,3 +596,43 @@ SQLite with WAL (Write-Ahead Logging) mode enables:
 For multi-agent write scenarios, NeuralMemory uses a **deferred write queue** — non-critical writes (Hebbian weight updates, conductivity changes) are batched and flushed after the response, reducing lock contention.
 
 If you need true multi-writer concurrency across processes, use the [FastAPI server](api/server.md) as a central write coordinator.
+
+---
+
+## Neural Memory Pro
+
+### Q: Is NeuralMemory free? Do I have to pay for anything?
+
+Yes, it is free and MIT licensed: all 63 MCP tools, unlimited memories,
+cloud sync through your own Cloudflare Worker, fully offline. **You never have
+to pay**, and nothing in the free core gets removed.
+
+### Q: What does Pro add?
+
+Pro is for brains that grow large. It swaps the SQLite engine for
+**InfinityDB** and adds:
+
+- **HNSW vector search**: recall by meaning, not only by matching words
+- **Cone queries**: narrow the cone for precision, widen it for exploration
+- **Smart Merge**: consolidation that scales (O(N×k) instead of O(N²))
+- **Directional compression** and **5-tier vector compression** for storage
+- 3 extra MCP tools (`cone_query`, `tier_info`, `pro_merge`), unlimited cloud
+  sync and priority GitHub issues
+
+See [What Pro adds](https://neuralmemory.theio.vn/landing/pro-landing.html?utm_source=docs&utm_medium=faq),
+the [full comparison](landing/pro.md) and [pricing](landing/pricing.md).
+
+### Q: When is Pro worth it?
+
+When the brain passes roughly 10K memories and you notice missed recalls
+(related memories that use different words), slow consolidation or growing
+storage. Below that, the free core is usually all you need.
+
+### Q: How do I activate Pro, and what if it does not work out?
+
+Pro features ship inside the normal `neural-memory` package. After you get a
+key, run `nmem shared activate --key NM-PRO-XXXX-XXXX-XXXX` and check with
+`nmem shared status`; the dashboard also has an activation dialog. There is a
+30-day money-back guarantee, and if you downgrade, your data stays and all free
+tools keep working. Details: [Pro quickstart](guides/pro-quickstart.md).
+

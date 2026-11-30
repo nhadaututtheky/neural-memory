@@ -1,3 +1,7 @@
+---
+description: "Async Python API for NeuralMemory: create a brain, encode memories and query them through the ReflexPipeline."
+---
+
 # Python API
 
 NeuralMemory provides a comprehensive async Python API.

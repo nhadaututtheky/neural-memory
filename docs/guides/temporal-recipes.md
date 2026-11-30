@@ -1,3 +1,7 @@
+---
+description: "Ask your agent when things happened: recipes for NeuralMemory's temporal_range and temporal_neighborhood recall."
+---
+
 # Temporal Recall Recipes
 
 The `nmem_causal` MCP tool exposes two temporal actions — `temporal_range` and `temporal_neighborhood` — that let agents reason about *when* things happened, not just *what* happened. This guide shows the patterns most agents actually need.

@@ -1,3 +1,7 @@
+---
+description: "Vì sao OpenClaw quên sạch khi context đầy, và cách Neural Memory dùng neural graph để agent giữ trí nhớ qua các phiên."
+---
+
 # OpenClaw Mất Trí Nhớ Sau 45 Giờ — Neural Memory Giải Quyết Thế Nào
 
 *Tại sao AI agent mạnh nhất thế giới lại quên sạch mọi thứ mỗi khi context window đầy, và cách một bộ nhớ neural graph thay đổi hoàn toàn cuộc chơi.*

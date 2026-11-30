@@ -1,3 +1,7 @@
+---
+description: "Guide to the nmem command line: remembering, recalling, todos, brains, health checks and everyday workflows with examples."
+---
+
 # CLI Guide
 
 Guide to using the NeuralMemory CLI with examples and common workflows.

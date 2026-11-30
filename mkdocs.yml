@@ -1,5 +1,5 @@
 site_name: NeuralMemory
-site_description: Reflex-based memory system for AI agents - retrieval through activation, not search
+site_description: Persistent memory for AI agents. An open-source MCP server that stores memories as a neural graph and recalls them by spreading activation, offline and with no LLM calls.
 site_url: https://neuralmemory.theio.vn
 repo_url: https://github.com/nhadaututtheky/neural-memory
 repo_name: nhadaututtheky/neural-memory
@@ -47,10 +47,14 @@ theme:
     - content.code.copy
     - content.code.annotate
     - content.tabs.link
+    - announce.dismiss
   icon:
     repo: fontawesome/brands/github
   logo: assets/logo.svg
   favicon: assets/logo.svg
+
+hooks:
+  - mkdocs_hooks/seo.py
 
 plugins:
   - search
@@ -61,6 +65,58 @@ plugins:
             show_source: true
             show_root_heading: true
             heading_level: 2
+  - llmstxt:
+      full_output: llms-full.txt
+      markdown_description: |
+        NeuralMemory (`pip install neural-memory`; CLI `nmem`; MCP server `nmem-mcp`)
+        is an open-source (MIT) persistent memory system for AI agents. It runs as an
+        MCP server for Claude Code, Cursor, Windsurf, Claude Desktop and other MCP
+        clients, stores memories as a graph of neurons and typed synapses in one local
+        SQLite file, and recalls them by spreading activation. It needs no LLM or
+        embedding API calls, works offline and costs nothing to run. The paid Pro
+        edition adds InfinityDB (HNSW vector search), cone queries, Smart Merge and
+        5-tier vector compression for large brains:
+        https://neuralmemory.theio.vn/landing/pro-landing.html
+      sections:
+        Start here:
+          - index.md: What NeuralMemory is, install commands per client, free vs Pro
+          - guides/quickstart-guide.md: Install and connect an agent in two minutes
+          - guides/mcp-server.md: MCP config for every supported client
+          - getting-started/*.md
+        Concepts:
+          - concepts/*.md
+        Use cases and comparisons:
+          - use-cases/index.md: Use cases overview
+          - use-cases/coding-agent-memory.md
+          - use-cases/decision-log.md
+          - use-cases/document-knowledge.md
+          - compare/index.md: Which agent memory to choose, and when NeuralMemory is the wrong choice
+          - compare/neuralmemory-vs-mem0.md
+          - compare/neuralmemory-vs-graphiti.md
+          - compare/neuralmemory-vs-vector-rag.md
+        Guides:
+          - guides/integration.md
+          - guides/embedding-setup.md
+          - guides/cloud-sync.md
+          - guides/brain-sharing.md
+          - guides/multi-brain-setup.md
+          - guides/brain-health.md
+          - guides/agent-memory-governance.md
+          - guides/openclaw-plugin.md
+          - guides/cognitive-reasoning.md
+          - guides/temporal-recipes.md
+          - guides/learning-habits.md
+          - guides/memory-layer-unification.md
+          - guides/safety.md
+          - guides/observability.md
+        Reference:
+          - api/mcp-tools.md: Every MCP tool with parameters
+          - api/server.md
+          - FAQ.md: Frequently asked questions, including NeuralMemory vs RAG and Pro
+        Pro:
+          - landing/pro.md: What Neural Memory Pro adds
+          - landing/pricing.md
+          - guides/pro-quickstart.md
 
 markdown_extensions:
   - pymdownx.highlight:
@@ -112,6 +168,7 @@ nav:
     - Brain Health Guide: guides/brain-health.md
     - Agent Memory Governance: guides/agent-memory-governance.md
     - OpenClaw Plugin: guides/openclaw-plugin.md
+    - Memory Layer Unification: guides/memory-layer-unification.md
     - Cognitive Reasoning: guides/cognitive-reasoning.md
     - Temporal Recall Recipes: guides/temporal-recipes.md
     - Schema v21 Migration: guides/schema-v21-migration.md
@@ -127,6 +184,16 @@ nav:
   - Architecture:
     - Overview: architecture/overview.md
     - Scalability: architecture/scalability.md
+  - Use Cases:
+    - Overview: use-cases/index.md
+    - Coding Agent Memory: use-cases/coding-agent-memory.md
+    - Decision & Incident Log: use-cases/decision-log.md
+    - Knowledge from Documents: use-cases/document-knowledge.md
+  - Compare:
+    - Overview: compare/index.md
+    - NeuralMemory vs Mem0: compare/neuralmemory-vs-mem0.md
+    - NeuralMemory vs Graphiti / Zep: compare/neuralmemory-vs-graphiti.md
+    - NeuralMemory vs Vector RAG: compare/neuralmemory-vs-vector-rag.md
   - Benchmarks: benchmarks.md
   - FAQ: FAQ.md
   - Contributing: contributing.md
@@ -142,6 +209,7 @@ nav:
 
 extra_css:
   - assets/css/quickstart.css
+  - assets/css/site.css
 
 extra_javascript:
   - assets/js/quickstart.js
@@ -152,7 +220,5 @@ extra:
       link: https://github.com/nhadaututtheky/neural-memory
     - icon: fontawesome/brands/python
       link: https://pypi.org/project/neural-memory/
-  version:
-    provider: mike
 
 copyright: Copyright &copy; 2024-2026 NeuralMemory Contributors

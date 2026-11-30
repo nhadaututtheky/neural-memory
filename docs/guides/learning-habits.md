@@ -1,3 +1,7 @@
+---
+description: "How NeuralMemory detects repeated workflows from tool usage and turns them into learned habits, and how to tune it."
+---
+
 # Learning Habits Guide
 
 Neural Memory automatically detects repetitive workflow patterns from your tool usage and materializes them as learned habits. This guide explains how habit detection works, what the output looks like, and how to tune it.

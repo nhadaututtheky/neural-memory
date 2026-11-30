@@ -1,3 +1,7 @@
+---
+description: "Add a new language to NeuralMemory's auto-capture: the pattern files, tests and checks a capture language needs."
+---
+
 # Adding a capture language
 
 Auto-capture stores decisions, errors, todos, facts, insights, and

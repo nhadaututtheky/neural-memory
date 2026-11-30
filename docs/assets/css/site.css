@@ -1,0 +1,11 @@
+/* Site-wide tweaks (homepage lead, announcement bar). */
+.nm-lead {
+  font-size: 1.3em;
+  line-height: 1.45;
+  margin-top: -0.4em;
+}
+.nm-announce a {
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

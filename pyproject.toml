@@ -31,6 +31,13 @@ keywords = [
     "neuroscience",
     "consolidation",
     "recall",
+    "mcp-server",
+    "claude-code",
+    "cursor",
+    "agent-memory",
+    "long-term-memory",
+    "ai-agents",
+    "offline",
 ]
 classifiers = [
     "Development Status :: 5 - Production/Stable",
@@ -167,6 +174,7 @@ docs = [
     "mkdocs-material>=9.5",
     "mkdocstrings[python]>=0.24",
     "mike>=2.0",
+    "mkdocs-llmstxt>=0.5",
 ]
 
 [project.urls]

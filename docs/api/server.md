@@ -1,3 +1,7 @@
+---
+description: "NeuralMemory's FastAPI REST server: endpoints for remembering, recalling, brains and the web dashboard."
+---
+
 # Server API
 
 NeuralMemory provides a FastAPI-based REST API server.

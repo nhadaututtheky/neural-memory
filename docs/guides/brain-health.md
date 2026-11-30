@@ -1,3 +1,7 @@
+---
+description: "Understand NeuralMemory's A–F brain health grade, what each metric means, and the exact steps to improve it."
+---
+
 # Brain Health Guide
 
 Your brain's health grade (A through F) reflects how well-connected, diverse, and active your memory network is. This guide explains each metric, what affects it, and exactly how to improve it.

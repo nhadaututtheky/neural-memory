@@ -1,3 +1,7 @@
+---
+description: "Replace OpenClaw's built-in memory with NeuralMemory: install the plugin and keep memory across context compaction."
+---
+
 # OpenClaw Plugin Setup
 
 NeuralMemory replaces OpenClaw's built-in memory system (`memory-core`) with a

@@ -1,3 +1,7 @@
+---
+description: "How to contribute to NeuralMemory: dev setup, tests, code style and the pull request process."
+---
+
 # Contributing
 
 Thank you for your interest in contributing to NeuralMemory!

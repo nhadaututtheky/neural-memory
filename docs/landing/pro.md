@@ -1,3 +1,7 @@
+---
+description: "What Neural Memory Pro adds to the free core: HNSW vector search, cone queries, smart merge and 5-tier vector compression."
+---
+
 # Neural Memory Pro
 
 > Your agent's brain, upgraded. From keyword search to semantic understanding.

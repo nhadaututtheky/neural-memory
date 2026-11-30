@@ -1,3 +1,7 @@
+---
+description: "NeuralMemory performance characteristics and the paths for scaling a brain to larger memory counts."
+---
+
 # Scalability
 
 Current performance characteristics and future scaling paths.

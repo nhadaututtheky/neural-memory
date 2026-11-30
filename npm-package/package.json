@@ -22,7 +22,14 @@
     "spreading-activation",
     "knowledge-graph",
     "persistent-memory",
-    "neuroscience"
+    "neuroscience",
+    "mcp-server",
+    "claude-code",
+    "cursor",
+    "windsurf",
+    "agent-memory",
+    "long-term-memory",
+    "ai-memory"
   ],
   "license": "MIT",
   "files": [

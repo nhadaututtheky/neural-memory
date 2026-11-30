@@ -1,3 +1,7 @@
+---
+description: "Integrate NeuralMemory with Claude Code, Cursor, other AI assistants and IDEs, and your own tools."
+---
+
 # Integration Guide
 
 Integrate NeuralMemory with AI assistants, IDEs, and development tools.

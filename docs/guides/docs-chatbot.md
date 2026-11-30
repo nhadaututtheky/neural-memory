@@ -1,3 +1,7 @@
+---
+description: "Run NeuralMemory's documentation chatbot, which answers from the docs with spreading activation and no LLM."
+---
+
 # Documentation Chatbot
 
 NeuralMemory includes a self-answering documentation chatbot powered by spreading activation — no LLM required.

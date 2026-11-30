@@ -1,3 +1,7 @@
+---
+description: "Import memories from Mem0, Cognee, Graphiti, ChromaDB and LlamaIndex into one NeuralMemory graph."
+---
+
 # Memory Layer Unification
 
 NeuralMemory acts as a **unification layer** that imports, normalizes, and connects memories from multiple external memory systems into a single neural graph. Instead of managing fragmented knowledge across Mem0, Cognee, ChromaDB, Graphiti, LlamaIndex, and AWF separately, NeuralMemory brings them together — preserving relationships, embeddings, and provenance while enabling cross-system recall via spreading activation.

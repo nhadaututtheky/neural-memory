@@ -1,3 +1,7 @@
+---
+description: "Share NeuralMemory brains between agents and teammates: export, import, merge, and sharing through a server."
+---
+
 # Brain Sharing
 
 Share knowledge between agents and team members.

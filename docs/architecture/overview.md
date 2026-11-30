@@ -1,3 +1,7 @@
+---
+description: "How NeuralMemory is layered: MCP and CLI front ends, the encoder and retrieval engine, consolidation, and SQLite storage."
+---
+
 # Architecture Overview
 
 NeuralMemory's layered architecture for memory management.
