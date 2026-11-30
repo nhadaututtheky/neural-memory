@@ -525,6 +525,29 @@ def create_mcp_server() -> MCPServer:
     return MCPServer()
 
 
+# MCP protocol revisions this server speaks, newest first. All of them share
+# the initialize handshake and the tools/resources surface NeuralMemory uses.
+SUPPORTED_PROTOCOL_VERSIONS: tuple[str, ...] = (
+    "2025-11-25",
+    "2025-06-18",
+    "2025-03-26",
+    "2024-11-05",
+)
+LATEST_PROTOCOL_VERSION = SUPPORTED_PROTOCOL_VERSIONS[0]
+
+
+def negotiate_protocol_version(requested: Any) -> str:
+    """Pick the protocol version for an ``initialize`` response.
+
+    Per the MCP lifecycle spec: echo the client's version when we support it,
+    otherwise answer with the latest version we support and let the client
+    decide whether to continue.
+    """
+    if isinstance(requested, str) and requested in SUPPORTED_PROTOCOL_VERSIONS:
+        return requested
+    return LATEST_PROTOCOL_VERSION
+
+
 async def handle_message(server: MCPServer, message: dict[str, Any]) -> dict[str, Any]:
     """Handle a single MCP message."""
     method = message.get("method", "")
@@ -548,12 +571,29 @@ async def handle_message(server: MCPServer, message: dict[str, Any]) -> dict[str
             "jsonrpc": "2.0",
             "id": msg_id,
             "result": {
-                "protocolVersion": "2024-11-05",
+                "protocolVersion": negotiate_protocol_version(params.get("protocolVersion")),
                 "serverInfo": {"name": "neural-memory", "version": __version__},
                 "capabilities": {"tools": {}, "resources": {}},
                 "instructions": instructions,
             },
         }
+
+    elif method == "server/discover":
+        # MCP 2026-07-28 discovery probe. We advertise the stateful revisions
+        # we implement so a newer client negotiates down to one of them.
+        return {
+            "jsonrpc": "2.0",
+            "id": msg_id,
+            "result": {
+                "supportedVersions": list(SUPPORTED_PROTOCOL_VERSIONS),
+                "serverInfo": {"name": "neural-memory", "version": __version__},
+                "capabilities": {"tools": {}, "resources": {}},
+                "instructions": get_mcp_instructions(),
+            },
+        }
+
+    elif method == "ping":
+        return {"jsonrpc": "2.0", "id": msg_id, "result": {}}
 
     elif method == "tools/list":
         return {"jsonrpc": "2.0", "id": msg_id, "result": {"tools": server.get_tools()}}
@@ -1000,14 +1040,45 @@ def main() -> None:
         metavar="PORT",
         help="Run HTTP transport on PORT (default: 8765) instead of stdio",
     )
+    parser.add_argument(
+        "--host",
+        default="127.0.0.1",
+        help="HTTP bind address (default: 127.0.0.1). Non-loopback hosts require a token.",
+    )
+    parser.add_argument(
+        "--token",
+        default=None,
+        help="Bearer token HTTP clients must send (prefer the NMEM_MCP_TOKEN env var)",
+    )
+    parser.add_argument(
+        "--allow-origin",
+        action="append",
+        default=[],
+        metavar="ORIGIN",
+        help="Extra browser Origin allowed to call the HTTP endpoint (repeatable)",
+    )
     args = parser.parse_args()
 
     if args.http is not None:
+        from neural_memory.mcp.http_transport import resolve_http_settings, run_http_server
+
+        try:
+            resolve_http_settings(args.host, args.token, args.allow_origin)
+        except ValueError as exc:
+            print(f"nmem-mcp: {exc}", file=sys.stderr)
+            raise SystemExit(2) from exc
+
         # Probe before binding the socket so HTTP clients aren't left
         # connecting to a server that will hang on first storage call.
         _check_sandbox_or_exit()
-        from neural_memory.mcp.http_transport import run_http_server
 
-        asyncio.run(run_http_server(port=args.http))
+        asyncio.run(
+            run_http_server(
+                port=args.http,
+                host=args.host,
+                token=args.token,
+                allowed_origins=args.allow_origin,
+            )
+        )
     else:
         asyncio.run(run_mcp_server())

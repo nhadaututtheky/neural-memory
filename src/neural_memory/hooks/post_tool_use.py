@@ -111,7 +111,12 @@ def _format_event(hook_input: dict[str, Any]) -> dict[str, Any]:
     duration_ms = hook_input.get("duration_ms", 0)
     if not isinstance(duration_ms, (int, float)):
         duration_ms = 0
-    session_id = os.environ.get("CLAUDE_SESSION_ID", os.environ.get("CODEX_SESSION_ID", ""))
+    session_id = (
+        os.environ.get("CLAUDE_SESSION_ID")
+        or os.environ.get("CODEX_SESSION_ID")
+        or os.environ.get("GEMINI_SESSION_ID")
+        or str(hook_input.get("session_id") or hook_input.get("conversation_id") or "")
+    )
     return {
         "tool_name": tool_name,
         "server_name": str(hook_input.get("server_name", "")),

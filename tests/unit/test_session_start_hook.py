@@ -16,7 +16,7 @@ from unittest.mock import patch
 
 from neural_memory.hooks.session_start import (
     _DEFAULT_BUDGET_CHARS,
-    _emit_system_message,
+    _emit_context,
     _find_global_surface,
     _find_surface_for_cwd,
     _is_enabled,
@@ -130,21 +130,35 @@ class TestLoadSurfaceText:
             assert _load_surface_text(str(proj)) is None
 
 
-class TestEmitSystemMessage:
-    def test_emits_full_message(self) -> None:
+def _ctx(out: dict) -> str:
+    return out["hookSpecificOutput"]["additionalContext"]
+
+
+class TestEmitContext:
+    def test_emits_model_visible_context(self) -> None:
+        """systemMessage is only shown to the user; the model reads additionalContext."""
         stdout = StringIO()
         with patch.object(sys, "stdout", stdout):
-            _emit_system_message("hello world", budget_chars=1000)
+            _emit_context("hello world", budget_chars=1000)
         out = json.loads(stdout.getvalue().strip())
-        assert out["systemMessage"] == "hello world"
+        assert "systemMessage" not in out
+        assert out["hookSpecificOutput"]["hookEventName"] == "SessionStart"
+        assert _ctx(out) == "hello world"
 
     def test_truncates_to_budget(self) -> None:
         stdout = StringIO()
         with patch.object(sys, "stdout", stdout):
-            _emit_system_message("a" * 100, budget_chars=20)
+            _emit_context("a" * 100, budget_chars=20)
         out = json.loads(stdout.getvalue().strip())
-        assert len(out["systemMessage"]) <= 60  # 20 + truncation note
-        assert "truncated" in out["systemMessage"]
+        assert len(_ctx(out)) <= 60  # 20 + truncation note
+        assert "truncated" in _ctx(out)
+
+    def test_cursor_uses_flat_additional_context(self) -> None:
+        stdout = StringIO()
+        with patch.object(sys, "stdout", stdout):
+            _emit_context("hi there", budget_chars=1000, client="cursor")
+        out = json.loads(stdout.getvalue().strip())
+        assert out == {"additional_context": "hi there"}
 
 
 class TestReadStdin:
@@ -245,9 +259,8 @@ class TestMain:
             os.environ.pop("NEURALMEMORY_DISABLE_HOOKS", None)
             main()
         out = json.loads(stdout.getvalue().strip())
-        assert "systemMessage" in out
-        assert "my-concept" in out["systemMessage"]
-        assert "Neural Memory surface" in out["systemMessage"]
+        assert "my-concept" in _ctx(out)
+        assert "Neural Memory surface" in _ctx(out)
 
     def test_default_budget_in_use(self) -> None:
         assert _DEFAULT_BUDGET_CHARS > 0

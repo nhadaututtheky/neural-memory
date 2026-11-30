@@ -1,28 +1,34 @@
 {
-  "hooks": [
-    {
-      "event": "SessionStart",
-      "command": "nmem-hook-session-start",
-      "description": "Inject brain surface context at session start",
-      "timeout": 30
-    },
-    {
-      "event": "PreCompact",
-      "command": "nmem-hook-pre-compact",
-      "description": "Flush conversation memories before context compaction",
-      "timeout": 30
-    },
-    {
-      "event": "Stop",
-      "command": "nmem-hook-stop",
-      "description": "Capture session memories when the session ends normally",
-      "timeout": 30
-    },
-    {
-      "event": "PostToolUse",
-      "command": "nmem-hook-post-tool-use",
-      "description": "Track tool usage patterns for tool memory learning",
-      "timeout": 10
-    }
-  ]
+  "description": "Neural Memory lifecycle hooks: inject the brain surface at session start, flush memories before compaction and at the end of each turn, and record tool usage. Requires `pip install neural-memory` so the nmem-hook-* commands are on PATH.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|clear|compact",
+        "hooks": [
+          { "type": "command", "command": "nmem-hook-session-start", "timeout": 30 }
+        ]
+      }
+    ],
+    "PreCompact": [
+      {
+        "hooks": [
+          { "type": "command", "command": "nmem-hook-pre-compact", "timeout": 30 }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          { "type": "command", "command": "nmem-hook-stop", "timeout": 30 }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          { "type": "command", "command": "nmem-hook-post-tool-use", "timeout": 10 }
+        ]
+      }
+    ]
+  }
 }

@@ -82,6 +82,8 @@ plugins:
           - index.md: What NeuralMemory is, install commands per client, free vs Pro
           - guides/quickstart-guide.md: Install and connect an agent in two minutes
           - guides/mcp-server.md: MCP config for every supported client
+          - guides/clients.md: Per-agent setup matrix (config file, hooks, rules) generated from the client registry
+          - guides/grok-bot.md: Grok Bot connector setup and instruction
           - getting-started/*.md
         Concepts:
           - concepts/*.md
@@ -165,6 +167,8 @@ nav:
     - NeuralMemory or CLAUDE.md?: guides/neuralmemory-or-claude-md.md
     - Integration: guides/integration.md
     - MCP Server: guides/mcp-server.md
+    - Agent Clients: guides/clients.md
+    - Grok Bot: guides/grok-bot.md
     - Embedding Setup: guides/embedding-setup.md
     - Cloud Sync: guides/cloud-sync.md
     - Brain Sharing: guides/brain-sharing.md

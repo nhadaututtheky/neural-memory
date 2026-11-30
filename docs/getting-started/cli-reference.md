@@ -563,7 +563,7 @@ enable dedup, and generate a maintenance script.
 
 ### `nmem setup`
 
-Set up optional components.
+Set up optional components and connect agent clients.
 
 ```
 nmem setup [OPTIONS]
@@ -572,8 +572,10 @@ nmem setup [OPTIONS]
 | Option | Type | Required | Default | Description |
 |--------|------|----------|---------|-------------|
 | `component` | text | No | `` | (positional argument) |
-| `--ide` | text | No | `` | Target IDE for rules: cursor, windsurf, cline, gemini, agents |
-| `--all` | boolean | No | `False` | Generate rules for all supported IDEs |
+| `--client / -c` | text | No | `` | Agent client for mcp/hooks (see `nmem setup clients`), or 'all' for detected ones |
+| `--print` | boolean | No | `False` | Print the config snippet instead of writing it |
+| `--ide` | text | No | `` | Rules target: agents, claude, codex, gemini, copilot, cursor, windsurf, cline, kiro |
+| `--all` | boolean | No | `False` | Generate rules for all supported targets |
 | `--force / -f` | boolean | No | `False` | Overwrite existing files |
 
 ### `nmem mcp-config`

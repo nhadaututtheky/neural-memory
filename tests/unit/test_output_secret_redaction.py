@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 import pytest
 
-from neural_memory.hooks.session_start import _emit_system_message
+from neural_memory.hooks.session_start import _emit_context
 from neural_memory.safety.sensitive import check_sensitive_content, redact_payload, redact_text
 
 # ── Provider-prefixed key detection (root cause of the leak) ──────
@@ -87,8 +87,8 @@ def test_redact_respects_min_severity() -> None:
 def test_session_start_hook_masks_surface(tmp_path: Path) -> None:
     buf = StringIO()
     with patch.dict(os.environ, {"NEURALMEMORY_DIR": str(tmp_path)}), patch("sys.stdout", buf):
-        _emit_system_message("! API key for staging is sk-test-not-real-1234", 10_000)
-    message = json.loads(buf.getvalue())["systemMessage"]
+        _emit_context("! API key for staging is sk-test-not-real-1234", 10_000)
+    message = json.loads(buf.getvalue())["hookSpecificOutput"]["additionalContext"]
     assert "sk-test-not-real-1234" not in message
     assert "[REDACTED]" in message
 
@@ -97,5 +97,8 @@ def test_session_start_hook_respects_opt_out(tmp_path: Path) -> None:
     (tmp_path / "config.toml").write_text("[safety]\nredact_output = false\n")
     buf = StringIO()
     with patch.dict(os.environ, {"NEURALMEMORY_DIR": str(tmp_path)}), patch("sys.stdout", buf):
-        _emit_system_message("key sk-test-not-real-1234", 10_000)
-    assert "sk-test-not-real-1234" in json.loads(buf.getvalue())["systemMessage"]
+        _emit_context("key sk-test-not-real-1234", 10_000)
+    assert (
+        "sk-test-not-real-1234"
+        in json.loads(buf.getvalue())["hookSpecificOutput"]["additionalContext"]
+    )
