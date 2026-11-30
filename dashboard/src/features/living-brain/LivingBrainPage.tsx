@@ -23,6 +23,7 @@ import { ShareBrain } from "./components/ShareBrain"
 import { useLivingBrainStore } from "./stores/livingBrainStore"
 import { useBrainSettings } from "./stores/brainSettingsStore"
 import type { BrainLayout, PositionedNeuron } from "./engine/types"
+import { DocsLink } from "@/components/common/HelpLink"
 
 const LIVING_BRAIN_NODE_LIMIT = 500
 const MODE_STORAGE_KEY = "nm.graph.mode"
@@ -219,9 +220,12 @@ function LivingBrainStage({
             </CanvasErrorBoundary>
           ) : (
             <div className="flex h-full items-center justify-center">
-              <p className="text-sm text-muted-foreground">
-                {t("livingBrain.empty")}
-              </p>
+              <div className="space-y-2 text-center">
+                <p className="text-sm text-muted-foreground">
+                  {t("livingBrain.empty")}
+                </p>
+                <DocsLink topic="quickstart">{t("help.emptyFirstMemory")}</DocsLink>
+              </div>
             </div>
           )}
         </CardContent>

@@ -10,8 +10,9 @@ import type { Icon } from "@phosphor-icons/react"
 import { toast } from "sonner"
 import { useTranslation } from "react-i18next"
 import QuickActionsCard from "./QuickActionsCard"
-import GuideCard from "./GuideCard"
+import OnboardingChecklist from "./OnboardingChecklist"
 import { ExportDialog } from "@/features/store/ExportDialog"
+import { HelpLink } from "@/components/common/HelpLink"
 
 function KpiCard({
   label,
@@ -77,10 +78,13 @@ export default function OverviewPage() {
 
   return (
     <div className="space-y-6 p-6">
-      <h1 className="font-display text-2xl font-bold">{t("overview.title")}</h1>
+      <h1 className="font-display text-2xl font-bold inline-flex items-center gap-2">
+        {t("overview.title")}
+        <HelpLink topic="concepts" label={t("help.guide")} />
+      </h1>
 
       {/* Guide card for new users */}
-      <GuideCard />
+      <OnboardingChecklist />
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">

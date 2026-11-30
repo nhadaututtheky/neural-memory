@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button"
 import { toast } from "sonner"
 import { useTranslation } from "react-i18next"
 import { ProGate } from "@/components/common/ProGate"
+import { HelpLink } from "@/components/common/HelpLink"
 
 const PROVIDERS = [
   { value: "sentence_transformer", label: "Sentence Transformer (Local)" },
@@ -112,7 +113,10 @@ export default function EmbeddingConfig() {
     <ProGate label={t("settings.proFeature")}>
         <Card>
           <CardHeader>
-            <CardTitle>{t("settings.embeddingConfig")}</CardTitle>
+            <CardTitle className="inline-flex items-center gap-2">
+              {t("settings.embeddingConfig")}
+              <HelpLink topic="embeddingSetup" label={t("settings.embeddingConfig")} />
+            </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4 text-sm">
             {/* Enable toggle */}

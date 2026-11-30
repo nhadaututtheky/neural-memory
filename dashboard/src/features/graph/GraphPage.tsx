@@ -9,6 +9,8 @@ import { NetworkGraph } from "./NetworkGraph"
 import { ModeToggle, type GraphMode } from "@/features/living-brain/components/ModeToggle"
 import { NEURON_TYPE_COLORS, colorForNeuronType } from "@/lib/neuron-colors"
 import { useTranslation } from "react-i18next"
+import { HelpLink } from "@/components/common/HelpLink"
+import { DocsLink } from "@/components/common/HelpLink"
 
 const MODE_STORAGE_KEY = "nm.graph.mode"
 
@@ -58,7 +60,10 @@ export default function GraphPage() {
     <div className="flex h-[calc(100vh-3.5rem)] flex-col gap-4 p-4">
       {/* Header row */}
       <div className="flex items-center justify-between shrink-0">
-        <h1 className="font-display text-2xl font-bold">{t("graph.title")}</h1>
+        <h1 className="font-display text-2xl font-bold inline-flex items-center gap-2">
+          {t("graph.title")}
+          <HelpLink topic="neuronsSynapses" label={t("graph.title")} />
+        </h1>
         <div className="flex items-center gap-2">
           <ModeToggle mode={mode} onChange={handleModeChange} />
           <span className="text-sm text-muted-foreground">{t("graph.nodes")}</span>
@@ -114,10 +119,11 @@ export default function GraphPage() {
               onNodeClick={handleNodeClick}
             />
           ) : (
-            <div className="flex h-full items-center justify-center rounded-lg border border-border bg-muted/30">
+            <div className="flex h-full flex-col items-center justify-center gap-2 rounded-lg border border-border bg-muted/30">
               <p className="text-sm text-muted-foreground">
                 {t("graph.noNeurons")}
               </p>
+              <DocsLink topic="quickstart">{t("help.emptyFirstMemory")}</DocsLink>
             </div>
           )}
         </CardContent>

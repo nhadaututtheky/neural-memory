@@ -19,6 +19,8 @@ import {
 import { useTranslation } from "react-i18next"
 
 import { chartSeriesColor } from "@/lib/neuron-colors"
+import { HelpLink } from "@/components/common/HelpLink"
+import { DocsLink } from "@/components/common/HelpLink"
 
 const RANGE_OPTIONS = [7, 14, 30, 90] as const
 
@@ -83,7 +85,10 @@ export default function ToolStatsPage() {
     <div className="space-y-6 p-6">
       {/* Header */}
       <div className="flex items-center justify-between">
-        <h1 className="font-display text-2xl font-bold">{t("toolStats.title")}</h1>
+        <h1 className="font-display text-2xl font-bold inline-flex items-center gap-2">
+          {t("toolStats.title")}
+          <HelpLink topic="mcpTools" label={t("toolStats.title")} />
+        </h1>
         <div className="flex gap-1">
           {RANGE_OPTIONS.map((d) => (
             <Button
@@ -166,6 +171,9 @@ export default function ToolStatsPage() {
             ) : topTools.length === 0 ? (
               <p className="py-12 text-center text-sm text-muted-foreground">
                 {t("toolStats.noData")}
+                <span className="mt-2 block">
+                  <DocsLink topic="mcpServer">{t("help.emptyConnect")}</DocsLink>
+                </span>
               </p>
             ) : (
               <ResponsiveContainer width="100%" height={Math.max(topTools.length * 36, 200)}>

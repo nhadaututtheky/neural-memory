@@ -18,6 +18,7 @@ import {
 import { useTranslation } from "react-i18next"
 import { Brain, Stack, Lightning, CalendarBlank } from "@phosphor-icons/react"
 import type { Icon } from "@phosphor-icons/react"
+import { HelpLink } from "@/components/common/HelpLink"
 
 const RANGE_OPTIONS = [
   { days: 7, key: "range7d" },
@@ -114,7 +115,10 @@ export default function TimelinePage() {
   return (
     <div className="space-y-6 p-6">
       <div className="flex items-center justify-between">
-        <h1 className="font-display text-2xl font-bold">{t("timeline.title")}</h1>
+        <h1 className="font-display text-2xl font-bold inline-flex items-center gap-2">
+          {t("timeline.title")}
+          <HelpLink topic="temporalRecipes" label={t("timeline.title")} />
+        </h1>
 
         {/* Range Picker */}
         <div className="flex gap-1 rounded-lg border border-border p-1">

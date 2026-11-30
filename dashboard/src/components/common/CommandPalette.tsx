@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { Command } from "cmdk"
 import { useNavigate } from "react-router-dom"
-import { useFibers } from "@/api/hooks/useDashboard"
+import { useFibers, useIsPro } from "@/api/hooks/useDashboard"
 import { api } from "@/api/client"
 import { useTranslation } from "react-i18next"
 import {
@@ -11,11 +11,16 @@ import {
   Stack,
   Brain,
   Lock,
+  BookOpen,
+  Sparkle,
   Command as CommandIcon,
 } from "@phosphor-icons/react"
 import { openUpgradeModal } from "@/components/common/UpgradeModal"
 import { navItems } from "@/components/layout/nav-items"
 import { colorForMemoryType } from "@/lib/neuron-colors"
+import { docsUrl } from "@/lib/docs-links"
+import type { DocsKey } from "@/lib/docs-links"
+import { HELP_ENTRIES } from "@/lib/help-links"
 
 /* ------------------------------------------------------------------ */
 /*  Types                                                              */
@@ -58,6 +63,7 @@ export function CommandPalette() {
   const [searching, setSearching] = useState(false)
   const debounceRef = useRef<ReturnType<typeof setTimeout>>(null)
   const navigate = useNavigate()
+  const isPro = useIsPro()
   const { data: fiberList } = useFibers()
   const { t } = useTranslation()
 
@@ -114,12 +120,25 @@ export function CommandPalette() {
     setOpen(false)
   }
 
+  const openDocs = (key: DocsKey) => {
+    window.open(docsUrl(key, "palette"), "_blank", "noopener,noreferrer")
+    setOpen(false)
+  }
+
   const fibers = fiberList?.fibers ?? []
   const filteredFibers = query.length > 0
     ? fibers.filter((f) =>
         f.summary.toLowerCase().includes(query.toLowerCase()),
       )
     : fibers.slice(0, 5)
+
+  const q = query.trim().toLowerCase()
+  const matches = (...texts: string[]) =>
+    q.length === 0 || texts.some((s) => s.toLowerCase().includes(q))
+  const docsEntries = HELP_ENTRIES.filter(({ labelKey, hintKey }) =>
+    matches(t(labelKey), t(hintKey), "docs", "help", "guide"),
+  )
+  const showProDocs = !isPro && matches(t("help.pro"), t("help.proHint"), "pro", "upgrade", "pricing")
 
   return (
     <>
@@ -250,37 +269,74 @@ export function CommandPalette() {
                 </Command.Group>
               )}
 
-              {/* Pro upsell hints — click opens upgrade modal */}
-              <Command.Group
-                heading={
-                  <span className="px-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                    Pro
-                  </span>
-                }
-              >
-                <Command.Item
-                  value="pro-semantic-search"
-                  onSelect={() => { setOpen(false); openUpgradeModal() }}
-                  className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm opacity-60 cursor-pointer aria-selected:bg-accent aria-selected:opacity-100"
+              {/* Docs — opens the guide in a new tab */}
+              {(docsEntries.length > 0 || showProDocs) && (
+                <Command.Group
+                  heading={
+                    <span className="px-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                      {t("help.docs")}
+                    </span>
+                  }
                 >
-                  <Lock className="size-4 text-muted-foreground" aria-hidden="true" />
-                  <span className="flex-1">{t("commandPalette.semanticSearch")}</span>
-                  <span className="rounded-md bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
-                    PRO
-                  </span>
-                </Command.Item>
-                <Command.Item
-                  value="pro-cross-brain-search"
-                  onSelect={() => { setOpen(false); openUpgradeModal() }}
-                  className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm opacity-60 cursor-pointer aria-selected:bg-accent aria-selected:opacity-100"
+                  {docsEntries.map(({ key, labelKey, hintKey }) => (
+                    <Command.Item
+                      key={key}
+                      value={`docs-${key}`}
+                      onSelect={() => openDocs(key)}
+                      className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm cursor-pointer aria-selected:bg-accent"
+                    >
+                      <BookOpen className="size-4 text-muted-foreground" aria-hidden="true" />
+                      <span className="flex-1">{t(labelKey)}</span>
+                      <span className="truncate text-xs text-muted-foreground">{t(hintKey)}</span>
+                    </Command.Item>
+                  ))}
+                  {showProDocs && (
+                    <Command.Item
+                      value="docs-pro"
+                      onSelect={() => openDocs("pro")}
+                      className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm cursor-pointer aria-selected:bg-accent"
+                    >
+                      <Sparkle className="size-4 text-primary" weight="fill" aria-hidden="true" />
+                      <span className="flex-1">{t("help.pro")}</span>
+                      <span className="truncate text-xs text-muted-foreground">{t("help.proHint")}</span>
+                    </Command.Item>
+                  )}
+                </Command.Group>
+              )}
+
+              {/* Pro upsell hints — click opens upgrade modal (free users only) */}
+              {!isPro && (
+                <Command.Group
+                  heading={
+                    <span className="px-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                      Pro
+                    </span>
+                  }
                 >
-                  <Lock className="size-4 text-muted-foreground" aria-hidden="true" />
-                  <span className="flex-1">{t("commandPalette.crossBrainSearch")}</span>
-                  <span className="rounded-md bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
-                    PRO
-                  </span>
-                </Command.Item>
-              </Command.Group>
+                  <Command.Item
+                    value="pro-semantic-search"
+                    onSelect={() => { setOpen(false); openUpgradeModal() }}
+                    className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm opacity-60 cursor-pointer aria-selected:bg-accent aria-selected:opacity-100"
+                  >
+                    <Lock className="size-4 text-muted-foreground" aria-hidden="true" />
+                    <span className="flex-1">{t("commandPalette.semanticSearch")}</span>
+                    <span className="rounded-md bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
+                      PRO
+                    </span>
+                  </Command.Item>
+                  <Command.Item
+                    value="pro-cross-brain-search"
+                    onSelect={() => { setOpen(false); openUpgradeModal() }}
+                    className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm opacity-60 cursor-pointer aria-selected:bg-accent aria-selected:opacity-100"
+                  >
+                    <Lock className="size-4 text-muted-foreground" aria-hidden="true" />
+                    <span className="flex-1">{t("commandPalette.crossBrainSearch")}</span>
+                    <span className="rounded-md bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
+                      PRO
+                    </span>
+                  </Command.Item>
+                </Command.Group>
+              )}
             </Command.List>
 
             {/* Footer hint */}
