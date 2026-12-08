@@ -191,10 +191,25 @@ jobs:
             # v4.59.1 sitting as a draft — published to PyPI/npm/ClawHub with no visible
             # GitHub release — so publish it explicitly here.
             echo "Release ${{ github.ref_name }} already exists — uploading assets and publishing."
+            # release-drafter keeps one draft and renames it to the next version,
+            # so files attached to an older draft (e.g. 4.34.0) can end up on this
+            # release. Drop every asset whose name doesn't carry this version.
+            VERSION="${GITHUB_REF#refs/tags/v}"
+            gh release view '${{ github.ref_name }}' --repo '${{ github.repository }}' \
+              --json assets --jq '.assets[].name' | while IFS= read -r asset; do
+              case "$asset" in
+                *"$VERSION"*) ;;
+                *)
+                  echo "Removing stale release asset: $asset"
+                  gh release delete-asset '${{ github.ref_name }}' "$asset" \
+                    --repo '${{ github.repository }}' --yes
+                  ;;
+              esac
+            done
             gh release upload '${{ github.ref_name }}' \
               --repo '${{ github.repository }}' \
               --clobber \
-              dist/* || true
+              dist/*"$VERSION"* || true
             gh release edit '${{ github.ref_name }}' \
               --repo '${{ github.repository }}' \
               --draft=false \
@@ -204,7 +219,7 @@ jobs:
               --repo '${{ github.repository }}' \
               --title '${{ github.ref_name }}' \
               --generate-notes \
-              dist/*
+              dist/*"${GITHUB_REF#refs/tags/v}"*
           fi
 
   # ── Publish npm (OpenClaw plugin) ──────────────────────────────

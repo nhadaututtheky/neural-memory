@@ -165,6 +165,13 @@ Multi-agent release: `nmem setup` for 15+ agents, hooks beyond Claude Code, MCP 
   projects are never merged together.
 - `nmem list --project/--type/--min-priority` with no matches returned every
   raw fiber in the brain instead of an empty list.
+- **Chinese queries are no longer discarded before recall**:
+  `extract_keywords()` tokenized with a Latin-only character class, so every
+  Han character was skipped and recall answered "No relevant memories found"
+  for Chinese queries, even when the memories were stored and indexed.
+  Keyword extraction now keeps Han runs that fit the word-length window
+  (up to 5 characters), so the CJK FTS path from #207 can match (#228).
+  Contributed by @SparkofSpike.
 
 ### Security
 
