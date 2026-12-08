@@ -8,6 +8,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://opensource.org/licenses/MIT)
 [![VS Code](https://img.shields.io/visual-studio-marketplace/v/neuralmem.neuralmemory?label=VS%20Code)](https://marketplace.visualstudio.com/items?itemName=neuralmem.neuralmemory)
 [![OpenClaw Plugin](https://img.shields.io/npm/v/neuralmemory?label=OpenClaw)](https://www.npmjs.com/package/neuralmemory)
+[![Glama MCP server](https://glama.ai/mcp/servers/nhadaututtheky/neural-memory/badges/score.svg)](https://glama.ai/mcp/servers/nhadaututtheky/neural-memory)
 
 **Your AI agent forgets everything between sessions. Neural Memory gives it a brain.**
 
