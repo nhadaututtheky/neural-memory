@@ -318,6 +318,7 @@ def init(
             results["Skills"] = ", ".join(parts) if parts else "none found"
 
     print_summary(results)
+    _hint_other_clients()
 
     typer.echo("  Restart your AI tool to activate memory.")
     typer.echo("  For extended setup (embeddings, dedup): nmem init --full")
@@ -961,28 +962,46 @@ def doctor(
 def setup(
     component: Annotated[
         str,
-        typer.Argument(help="Component to set up: embeddings, rules"),
+        typer.Argument(help="Component to set up: mcp, hooks, rules, clients, embeddings"),
     ] = "",
+    client: Annotated[
+        str,
+        typer.Option(
+            "--client",
+            "-c",
+            help="Agent client for mcp/hooks (see `nmem setup clients`), or 'all' for detected ones",
+        ),
+    ] = "",
+    print_only: Annotated[
+        bool,
+        typer.Option("--print", help="Print the config snippet instead of writing it"),
+    ] = False,
     ide: Annotated[
         str,
-        typer.Option("--ide", help="Target IDE for rules: cursor, windsurf, cline, gemini, agents"),
+        typer.Option(
+            "--ide",
+            help="Rules target: agents, claude, codex, gemini, copilot, cursor, windsurf, cline, kiro",
+        ),
     ] = "",
     all_ides: Annotated[
         bool,
-        typer.Option("--all", help="Generate rules for all supported IDEs"),
+        typer.Option("--all", help="Generate rules for all supported targets"),
     ] = False,
     force: Annotated[
         bool,
         typer.Option("--force", "-f", help="Overwrite existing files"),
     ] = False,
 ) -> None:
-    """Set up optional components.
+    """Set up optional components and connect agent clients.
 
     Examples:
-        nmem setup embeddings        # Configure embedding provider
-        nmem setup rules             # Interactive IDE rules setup
-        nmem setup rules --all       # Generate for all IDEs
-        nmem setup rules --ide cursor  # Cursor only
+        nmem setup clients                 # Which agents are detected + what NM supports
+        nmem setup mcp --client all        # Register nmem-mcp with every detected agent
+        nmem setup mcp --client codex      # One agent
+        nmem setup mcp --client grok-bot --print   # Show the snippet to paste
+        nmem setup hooks --client gemini   # Lifecycle hooks (claude, codex, gemini, cursor)
+        nmem setup rules --ide agents      # AGENTS.md memory instructions
+        nmem setup embeddings              # Configure embedding provider
     """
     if component == "embeddings":
         from neural_memory.cli.embedding_setup import run_embedding_setup
@@ -996,19 +1015,144 @@ def setup(
             all_ides=all_ides,
             force=force,
         )
+    elif component == "clients":
+        _setup_list_clients()
+    elif component == "mcp":
+        _setup_mcp_clients(client, print_only=print_only)
+    elif component == "hooks":
+        _setup_hook_clients(client)
     elif not component:
         typer.echo("Available components:")
+        typer.echo("  clients     — List supported agent clients and which are detected")
+        typer.echo("  mcp         — Register the MCP server with an agent (--client X|all)")
+        typer.echo(
+            "  hooks       — Install lifecycle hooks (--client claude|codex|gemini|cursor|all)"
+        )
+        typer.echo("  rules       — Write agent instructions (AGENTS.md, Cursor/Kiro rules, ...)")
         typer.echo("  embeddings  — Configure embedding provider for semantic search")
-        typer.echo("  rules       — Generate IDE rules files (.cursorrules, AGENTS.md, etc.)")
         typer.echo()
         typer.echo("Usage: nmem setup <component>")
     else:
         typer.secho(
-            f"Unknown component: {component}. Available: embeddings, rules",
+            f"Unknown component: {component}. Available: clients, mcp, hooks, rules, embeddings",
             fg=typer.colors.RED,
             err=True,
         )
         raise typer.Exit(1)
+
+
+def _hint_other_clients() -> None:
+    """After ``nmem init``, point at other detected agents (never auto-written)."""
+    try:
+        from neural_memory.cli.clients import CLIENTS, detect_installed
+
+        others = [k for k in detect_installed() if k not in ("claude", "cursor")]
+    except Exception:
+        return
+    if others:
+        names = ", ".join(CLIENTS[k].name for k in others)
+        typer.echo(f"\n  Also detected: {names}")
+        typer.echo("  Connect them with: nmem setup mcp --client all")
+
+
+def _resolve_client_keys(client: str, *, allowed: tuple[str, ...] | None = None) -> list[str]:
+    from neural_memory.cli.clients import CLIENTS, detect_installed
+
+    pool = allowed if allowed is not None else tuple(CLIENTS)
+    if not client:
+        typer.secho(
+            f"Pass --client <name> or --client all. Choices: {', '.join(pool)}",
+            fg=typer.colors.RED,
+            err=True,
+        )
+        raise typer.Exit(1)
+    if client == "all":
+        keys = [k for k in detect_installed() if k in pool]
+        if not keys:
+            typer.secho("No supported agent clients detected.", fg=typer.colors.YELLOW)
+        return keys
+    keys = [k.strip() for k in client.split(",") if k.strip()]
+    unknown = [k for k in keys if k not in pool]
+    if unknown:
+        typer.secho(
+            f"Unknown client: {', '.join(unknown)}. Choices: {', '.join(pool)}",
+            fg=typer.colors.RED,
+            err=True,
+        )
+        raise typer.Exit(1)
+    return keys
+
+
+def _setup_list_clients() -> None:
+    from neural_memory.cli.clients import CLIENTS, detect_installed
+
+    detected = set(detect_installed())
+    typer.secho("Agent clients Neural Memory can connect to:\n", bold=True)
+    typer.echo(f"  {'key':15s} {'client':38s} {'detected':9s} hooks")
+    for key, spec in CLIENTS.items():
+        mark = "yes" if key in detected else ("n/a" if spec.fmt == "print" else "-")
+        hooks = "yes" if spec.hooks else "rules only"
+        typer.echo(f"  {key:15s} {spec.name:38s} {mark:9s} {hooks}")
+    typer.echo()
+    typer.echo("  nmem setup mcp --client <key>    register the MCP server")
+    typer.echo("  nmem setup hooks --client <key>  automatic capture (where supported)")
+    typer.echo("  nmem setup rules --ide agents    AGENTS.md instructions for hookless agents")
+
+
+def _setup_mcp_clients(client: str, *, print_only: bool) -> None:
+    from neural_memory.cli.clients import (
+        ADDED,
+        CLIENTS,
+        EXISTS,
+        MANUAL,
+        NOT_FOUND,
+        render_snippet,
+        setup_mcp_client,
+    )
+
+    for key in _resolve_client_keys(client):
+        spec = CLIENTS[key]
+        if print_only or spec.fmt == "print":
+            typer.secho(f"# {spec.name} — {spec.config_doc}", bold=True)
+            typer.echo(render_snippet(spec))
+            typer.echo()
+            continue
+        status, detail = setup_mcp_client(key)
+        if status == ADDED:
+            typer.secho(f"  [+] {spec.name}: added to {detail}", fg=typer.colors.GREEN)
+        elif status == EXISTS:
+            typer.secho(f"  [=] {spec.name}: already configured ({detail})", fg=typer.colors.YELLOW)
+        elif status == NOT_FOUND:
+            typer.echo(f"  [-] {spec.name}: not detected — use --print for the snippet")
+        elif status == MANUAL:
+            typer.secho(f"  [!] {spec.name}: {detail}", fg=typer.colors.YELLOW)
+        else:
+            typer.secho(f"  [x] {spec.name}: failed ({detail})", fg=typer.colors.RED)
+    typer.echo("\n  Restart the agent to load the server.")
+
+
+def _setup_hook_clients(client: str) -> None:
+    from neural_memory.cli.clients import CLIENTS, HOOK_CLIENTS, setup_hooks_client
+
+    labels = {
+        "added": ("installed", typer.colors.GREEN),
+        "repaired": ("repaired existing install", typer.colors.GREEN),
+        "exists": ("already installed", typer.colors.YELLOW),
+        "via-claude": (
+            "skipped — Cursor already runs the Claude Code hooks in ~/.claude/settings.json",
+            typer.colors.YELLOW,
+        ),
+        "not_found": ("not detected", None),
+        "manual": ("config file can't be edited safely — see the clients guide", typer.colors.RED),
+        "failed": ("failed to write config", typer.colors.RED),
+    }
+    for key in _resolve_client_keys(client, allowed=HOOK_CLIENTS):
+        spec = CLIENTS[key]
+        status = setup_hooks_client(key)
+        text, color = labels.get(status, (status, None))
+        typer.secho(f"  {spec.name}: {', '.join(spec.hooks)} — {text}", fg=color)
+    if "codex" in client or client == "all":
+        typer.echo("\n  Codex: open /hooks once to trust the new hooks.")
 
 
 def lifecycle(

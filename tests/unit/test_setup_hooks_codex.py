@@ -14,6 +14,7 @@ from neural_memory.cli.setup import (
     _codex_load_toml,
     _render_codex_hook_entry,
     _toml_escape,
+    migrate_codex_flat_hooks,
     repair_codex_legacy_matcher,
     setup_hooks_codex,
 )
@@ -38,21 +39,29 @@ class TestRenderEntry:
         text = _render_codex_hook_entry("PostToolUse", "^Bash$", "nmem-hook-post-tool-use", 5)
         assert "[[hooks.PostToolUse]]" in text
         assert 'matcher = "^Bash$"' in text
+        assert "[[hooks.PostToolUse.hooks]]" in text
+        assert 'type = "command"' in text
         assert 'command = "nmem-hook-post-tool-use"' in text
-        assert "timeout_secs = 5" in text
+        assert "timeout = 5" in text
+        assert "timeout_secs" not in text
 
     def test_without_matcher(self) -> None:
         text = _render_codex_hook_entry("Stop", None, "nmem-hook-stop", 30)
         assert "[[hooks.Stop]]" in text
         assert "matcher" not in text
         assert 'command = "nmem-hook-stop"' in text
-        assert "timeout_secs = 30" in text
+        assert "timeout = 30" in text
 
     def test_renders_valid_toml(self) -> None:
         text = _render_codex_hook_entry("PostToolUse", "^Bash$", "nmem-hook-post-tool-use", 5)
         # Round-trip via tomllib
         parsed = tomllib.loads(text)
-        assert parsed["hooks"]["PostToolUse"][0]["matcher"] == "^Bash$"
+        group = parsed["hooks"]["PostToolUse"][0]
+        assert group["matcher"] == "^Bash$"
+        # Codex's three-level shape: event -> matcher group -> handlers
+        assert group["hooks"] == [
+            {"type": "command", "command": "nmem-hook-post-tool-use", "timeout": 5}
+        ]
 
 
 class TestCommandIsNmem:
@@ -81,6 +90,10 @@ class TestEventHasNmemHook:
         cfg = {"hooks": {"PostToolUse": [{"command": "nmem-hook-post-tool-use"}]}}
         assert _codex_event_has_nmem_hook(cfg, "PostToolUse") is True
 
+    def test_nested_nmem_handler_detected(self) -> None:
+        cfg = {"hooks": {"Stop": [{"hooks": [{"type": "command", "command": "nmem-hook-stop"}]}]}}
+        assert _codex_event_has_nmem_hook(cfg, "Stop") is True
+
     def test_user_custom_hook_not_detected_as_nmem(self) -> None:
         cfg = {"hooks": {"PostToolUse": [{"command": "/path/to/my-custom-hook"}]}}
         assert _codex_event_has_nmem_hook(cfg, "PostToolUse") is False
@@ -100,10 +113,11 @@ class TestSetupHooksCodex:
         cfg = codex_dir / "config.toml"
         assert cfg.exists()
         parsed = tomllib.loads(cfg.read_text(encoding="utf-8"))
-        # All 3 events present
-        assert "SessionStart" in parsed["hooks"]
-        assert "PostToolUse" in parsed["hooks"]
-        assert "Stop" in parsed["hooks"]
+        for event in ("SessionStart", "PostToolUse", "PreCompact", "Stop"):
+            assert event in parsed["hooks"], event
+            handler = parsed["hooks"][event][0]["hooks"][0]
+            assert handler["type"] == "command"
+            assert "timeout" in handler
 
     def test_appends_to_existing_config(self, tmp_path: Path) -> None:
         codex_dir = tmp_path / ".codex"
@@ -212,12 +226,15 @@ class TestRepairLegacyMatcher:
         with patch("neural_memory.cli.setup.Path.home", return_value=tmp_path):
             result = setup_hooks_codex()
         text = config.read_text(encoding="utf-8")
-        assert result == "repaired"
+        # PreCompact is new since that install, so it is appended too.
+        assert result == "added"
         assert "(?!" not in text
         assert "# user comment kept" in text, "raw-text repair must preserve comments"
         # No duplicate hook entries were appended.
         parsed = tomllib.loads(text)
         assert len(parsed["hooks"]["PostToolUse"]) == 1
+        # The flat legacy handlers were migrated to the nested shape.
+        assert parsed["hooks"]["Stop"][0]["hooks"][0]["command"] == "nmem-hook-stop"
 
     def test_repair_is_idempotent(self, tmp_path: Path) -> None:
         codex_dir = tmp_path / ".codex"
@@ -240,3 +257,45 @@ class TestLoadToml:
         p = tmp_path / "c.toml"
         p.write_text("not valid =", encoding="utf-8")
         assert _codex_load_toml(p) == {}
+
+
+class TestMigrateFlatHooks:
+    def test_migrates_flat_nm_block(self) -> None:
+        text = '# keep me\n[[hooks.Stop]]\ncommand = "nmem-hook-stop"\ntimeout_secs = 30\n'
+        fixed, changed = migrate_codex_flat_hooks(text)
+        assert changed is True
+        assert "# keep me" in fixed
+        parsed = tomllib.loads(fixed)
+        assert parsed["hooks"]["Stop"][0]["hooks"][0] == {
+            "type": "command",
+            "command": "nmem-hook-stop",
+            "timeout": 30,
+        }
+
+    def test_leaves_user_flat_block_alone(self) -> None:
+        text = '[[hooks.Stop]]\ncommand = "/usr/local/bin/mine"\ntimeout_secs = 5\n'
+        fixed, changed = migrate_codex_flat_hooks(text)
+        assert changed is False
+        assert fixed == text
+
+    def test_rerun_on_flat_install_reports_repaired(self, tmp_path: Path) -> None:
+        codex_dir = tmp_path / ".codex"
+        codex_dir.mkdir()
+        config = codex_dir / "config.toml"
+        blocks = [
+            ("SessionStart", 'matcher = "startup|resume"\n', "nmem-hook-session-start"),
+            ("PostToolUse", 'matcher = ".+"\n', "nmem-hook-post-tool-use"),
+            ("PreCompact", "", "nmem-hook-pre-compact"),
+            ("Stop", "", "nmem-hook-stop"),
+        ]
+        config.write_text(
+            "\n".join(
+                f'[[hooks.{ev}]]\n{m}command = "{cmd}"\ntimeout_secs = 5\n' for ev, m, cmd in blocks
+            ),
+            encoding="utf-8",
+        )
+        with patch("neural_memory.cli.setup.Path.home", return_value=tmp_path):
+            assert setup_hooks_codex() == "repaired"
+            assert setup_hooks_codex() == "exists"
+        parsed = tomllib.loads(config.read_text(encoding="utf-8"))
+        assert all("hooks" in parsed["hooks"][ev][0] for ev, _, _ in blocks)

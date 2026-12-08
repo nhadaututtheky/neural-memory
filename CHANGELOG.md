@@ -9,6 +9,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **One-command setup for every agent**: `nmem setup mcp --client <name|all>`
+  registers `nmem-mcp` with Claude Code, Claude Desktop, Cursor, Codex CLI,
+  Gemini CLI, VS Code (Copilot), Copilot CLI, Devin Desktop/Windsurf, Cline,
+  Kiro, OpenCode, Goose, Zed, Antigravity and Amp (`--print` for Continue,
+  Grok Bot or any file it can't edit safely; JSONC and odd YAML are never
+  rewritten). `nmem setup clients` lists what's detected; `nmem init` only
+  hints at other detected agents.
+- **Hooks beyond Claude Code**: `nmem setup hooks --client codex|gemini|cursor`
+  installs SessionStart / PreCompact / Stop / PostToolUse equivalents; the hook
+  scripts detect the client, read Codex, Gemini and Cursor transcripts, and
+  return context in each client's format.
+- **Rules for every agent**: `nmem setup rules --ide agents|claude|codex|gemini|copilot|cursor|windsurf|cline|kiro`
+  writes AGENTS.md / CLAUDE.md / GEMINI.md sections between
+  `<!-- neural-memory:start/end -->` markers, or dedicated `.cursor/rules`,
+  `.windsurf/rules`, `.clinerules` and `.kiro/steering` files.
+- **Streamable HTTP that follows the MCP spec**: `nmem-mcp --http` validates
+  `Origin`, answers notifications with 202 and GET with 405, checks
+  `MCP-Protocol-Version`, negotiates 2024-11-05 → 2025-11-25, adds `ping` and
+  `server/discover`, and supports bearer auth (`--token` / `NMEM_MCP_TOKEN`).
+  Binding a non-loopback `--host` requires a token.
+- **Docs**: a generated per-agent [setup matrix](docs/guides/clients.md) and a
+  [Grok Bot guide](docs/guides/grok-bot.md).
+
 - **Dashboard: help and docs everywhere you need them**: the TopBar "?" is now
   a Help menu (quickstart, how it works, FAQ, troubleshooting, MCP tools
   reference, changelog, issue link, getting-started checklist); the command
@@ -46,6 +69,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   glossary.
 
 ### Fixed
+
+- Claude Code SessionStart hook context now reaches the model
+  (`hookSpecificOutput.additionalContext`; `systemMessage` was only shown to
+  the user), and the hook skips `resume`/`fork`.
+- The PostToolUse matcher `tool != "TodoRead" && ...` matched nothing; new
+  installs use no matcher and `nmem setup hooks` repairs old ones.
+- The Claude Code plugin's `hooks/hooks.json` now uses the documented schema
+  and is referenced from `plugin.json`, so plugin installs get hooks.
+- Codex hooks are written in the nested `[[hooks.Event.hooks]]` shape Codex
+  reads (legacy flat blocks are migrated; `nmem doctor` warns), now including
+  PreCompact, and honour `CODEX_HOME`.
+- `nmem setup` no longer overwrites a Cursor `mcp.json` it can't parse.
+- Stop / PreCompact hooks accept transcripts from Codex, Gemini and Cursor
+  homes instead of only `~/.claude`.
+- Docs: Zed uses `context_servers`, VS Code uses `mcp.json` `servers`,
+  Continue uses `.continue/mcpServers/`, Windsurf is now Devin Desktop, and
+  Cursor/Windsurf rules use the current rules directories.
 
 - **Docs: cloud sync and Pro claims now match the code**: free sync is
   change-log push/pull through `nmem_sync` with all four conflict strategies

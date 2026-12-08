@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -30,56 +29,10 @@ def mock_server():
 
 @pytest.fixture()
 def app(mock_server):
-    """Create Starlette test app using mocked server."""
-    from starlette.applications import Starlette
-    from starlette.responses import JSONResponse, PlainTextResponse
-    from starlette.routing import Route
+    """The real Starlette app from http_transport, backed by a mocked server."""
+    from neural_memory.mcp.http_transport import build_app
 
-    from neural_memory.mcp.server import handle_message
-
-    async def mcp_endpoint(request):
-        if request.method == "GET":
-            return JSONResponse(
-                {
-                    "status": "ok",
-                    "server": "neural-memory-mcp",
-                    "transport": "streamable-http",
-                }
-            )
-
-        body = await request.body()
-        if len(body) > 10 * 1024 * 1024:
-            return JSONResponse(
-                {
-                    "jsonrpc": "2.0",
-                    "id": None,
-                    "error": {"code": -32000, "message": "Message too large"},
-                },
-                status_code=413,
-            )
-
-        try:
-            message = json.loads(body)
-        except (json.JSONDecodeError, ValueError):
-            return JSONResponse(
-                {"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "Parse error"}},
-                status_code=400,
-            )
-
-        response = await handle_message(mock_server, message)
-        if response is None:
-            return PlainTextResponse("", status_code=204)
-        return JSONResponse(response)
-
-    async def health_endpoint(request):
-        return JSONResponse({"status": "ok"})
-
-    return Starlette(
-        routes=[
-            Route("/mcp", mcp_endpoint, methods=["GET", "POST"]),
-            Route("/health", health_endpoint, methods=["GET"]),
-        ]
-    )
+    return build_app(mock_server)
 
 
 @pytest.fixture()
@@ -98,12 +51,16 @@ class TestHTTPTransport:
         assert resp.status_code == 200
         assert resp.json()["status"] == "ok"
 
-    def test_mcp_get_info(self, client):
-        resp = client.get("/mcp")
-        assert resp.status_code == 200
-        data = resp.json()
+    def test_health_reports_transport(self, client):
+        data = client.get("/health").json()
         assert data["transport"] == "streamable-http"
         assert data["server"] == "neural-memory-mcp"
+        assert data["auth"] == "none"
+
+    def test_get_and_delete_on_mcp_are_405(self, client):
+        """No standalone SSE stream and no sessions (both optional in the spec)."""
+        assert client.get("/mcp").status_code == 405
+        assert client.delete("/mcp").status_code == 405
 
     def test_initialize(self, client):
         resp = client.post(
@@ -119,7 +76,20 @@ class TestHTTPTransport:
         data = resp.json()
         assert data["id"] == 1
         assert data["result"]["serverInfo"]["name"] == "neural-memory"
-        assert data["result"]["protocolVersion"] == "2024-11-05"
+        # No version requested -> latest supported revision
+        assert data["result"]["protocolVersion"] == "2025-11-25"
+
+    def test_initialize_echoes_supported_version(self, client):
+        resp = client.post(
+            "/mcp",
+            json={
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "initialize",
+                "params": {"protocolVersion": "2025-06-18"},
+            },
+        )
+        assert resp.json()["result"]["protocolVersion"] == "2025-06-18"
 
     def test_tools_list(self, client, mock_server):
         resp = client.post(
@@ -136,7 +106,7 @@ class TestHTTPTransport:
         assert "tools" in data["result"]
         mock_server.get_tools.assert_called()
 
-    def test_notification_returns_204(self, client):
+    def test_notification_returns_202(self, client):
         resp = client.post(
             "/mcp",
             json={
@@ -145,7 +115,61 @@ class TestHTTPTransport:
                 "params": {},
             },
         )
-        assert resp.status_code == 204
+        assert resp.status_code == 202
+        assert resp.content == b""
+
+    def test_client_response_returns_202(self, client):
+        resp = client.post("/mcp", json={"jsonrpc": "2.0", "id": 9, "result": {}})
+        assert resp.status_code == 202
+
+    def test_batch_rejected(self, client):
+        resp = client.post("/mcp", json=[{"jsonrpc": "2.0", "id": 1, "method": "ping"}])
+        assert resp.status_code == 400
+        assert resp.json()["error"]["code"] == -32600
+
+    def test_ping(self, client):
+        resp = client.post("/mcp", json={"jsonrpc": "2.0", "id": 3, "method": "ping"})
+        assert resp.json() == {"jsonrpc": "2.0", "id": 3, "result": {}}
+
+    def test_server_discover(self, client):
+        resp = client.post("/mcp", json={"jsonrpc": "2.0", "id": 4, "method": "server/discover"})
+        result = resp.json()["result"]
+        assert "2025-11-25" in result["supportedVersions"]
+        assert result["serverInfo"]["name"] == "neural-memory"
+
+    def test_unsupported_protocol_header_rejected(self, client):
+        resp = client.post(
+            "/mcp",
+            json={"jsonrpc": "2.0", "id": 1, "method": "ping"},
+            headers={"MCP-Protocol-Version": "1999-01-01"},
+        )
+        assert resp.status_code == 400
+
+    def test_supported_protocol_header_accepted(self, client):
+        resp = client.post(
+            "/mcp",
+            json={"jsonrpc": "2.0", "id": 1, "method": "ping"},
+            headers={"MCP-Protocol-Version": "2025-11-25"},
+        )
+        assert resp.status_code == 200
+
+    @pytest.mark.parametrize(
+        "origin",
+        ["http://localhost:3000", "http://127.0.0.1:8765", "http://[::1]:8765"],
+    )
+    def test_loopback_origin_allowed(self, client, origin):
+        resp = client.post(
+            "/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "ping"}, headers={"Origin": origin}
+        )
+        assert resp.status_code == 200
+
+    @pytest.mark.parametrize("origin", ["https://evil.example", "null"])
+    def test_foreign_origin_forbidden(self, client, origin):
+        """DNS-rebinding protection: browsers on other sites can't reach the brain."""
+        resp = client.post(
+            "/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "ping"}, headers={"Origin": origin}
+        )
+        assert resp.status_code == 403
 
     def test_invalid_json_returns_400(self, client):
         resp = client.post(
@@ -201,3 +225,82 @@ class TestHTTPTransport:
                 main()
             finally:
                 sys.argv = old_argv
+
+
+class TestHTTPAuthAndOrigins:
+    @pytest.fixture()
+    def secured(self, mock_server):
+        from starlette.testclient import TestClient
+
+        from neural_memory.mcp.http_transport import build_app
+
+        return TestClient(
+            build_app(mock_server, token="s3cret", allowed_origins=["https://app.example"])  # noqa: S106
+        )
+
+    def test_missing_token_is_401(self, secured):
+        resp = secured.post("/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "ping"})
+        assert resp.status_code == 401
+        assert "Bearer" in resp.headers["www-authenticate"]
+
+    def test_wrong_token_is_401(self, secured):
+        resp = secured.post(
+            "/mcp",
+            json={"jsonrpc": "2.0", "id": 1, "method": "ping"},
+            headers={"Authorization": "Bearer nope"},
+        )
+        assert resp.status_code == 401
+
+    def test_valid_token_passes(self, secured):
+        resp = secured.post(
+            "/mcp",
+            json={"jsonrpc": "2.0", "id": 1, "method": "ping"},
+            headers={"Authorization": "Bearer s3cret"},
+        )
+        assert resp.status_code == 200
+
+    def test_allowlisted_origin_passes(self, secured):
+        resp = secured.post(
+            "/mcp",
+            json={"jsonrpc": "2.0", "id": 1, "method": "ping"},
+            headers={"Authorization": "Bearer s3cret", "Origin": "https://app.example"},
+        )
+        assert resp.status_code == 200
+
+    def test_health_reports_bearer(self, secured):
+        assert secured.get("/health").json()["auth"] == "bearer"
+
+
+class TestResolveHttpSettings:
+    def test_loopback_without_token_ok(self, monkeypatch):
+        from neural_memory.mcp.http_transport import resolve_http_settings
+
+        monkeypatch.delenv("NMEM_MCP_TOKEN", raising=False)
+        assert resolve_http_settings("127.0.0.1", None, None) == (None, ())
+
+    def test_remote_without_token_refused(self, monkeypatch):
+        from neural_memory.mcp.http_transport import resolve_http_settings
+
+        monkeypatch.delenv("NMEM_MCP_TOKEN", raising=False)
+        with pytest.raises(ValueError, match="without auth"):
+            resolve_http_settings("0.0.0.0", None, None)  # noqa: S104
+
+    def test_env_token_and_origins(self, monkeypatch):
+        from neural_memory.mcp.http_transport import resolve_http_settings
+
+        monkeypatch.setenv("NMEM_MCP_TOKEN", "abc")
+        monkeypatch.setenv("NMEM_MCP_ALLOWED_ORIGINS", "https://a.example, https://b.example")
+        token, origins = resolve_http_settings("0.0.0.0", None, ["https://c.example"])  # noqa: S104
+        assert token == "abc"  # noqa: S105
+        assert origins == ("https://c.example", "https://a.example", "https://b.example")
+
+    def test_main_refuses_remote_bind_without_token(self, monkeypatch):
+        import sys
+
+        monkeypatch.delenv("NMEM_MCP_TOKEN", raising=False)
+        monkeypatch.setattr(sys, "argv", ["nmem-mcp", "--http", "--host", "0.0.0.0"])  # noqa: S104
+        from neural_memory.mcp.server import main
+
+        with pytest.raises(SystemExit) as exc:
+            main()
+        assert exc.value.code == 2

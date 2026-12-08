@@ -59,9 +59,41 @@ class TestPluginManifest:
 class TestPluginHooksManifest:
     """Pin .claude-plugin/hooks/hooks.json invariants (issue #167)."""
 
+    def _commands(self, manifest: dict, event: str) -> list[str]:
+        return [
+            handler["command"]
+            for group in manifest["hooks"].get(event, [])
+            for handler in group["hooks"]
+        ]
+
+    def test_uses_claude_code_hooks_schema(self) -> None:
+        """Claude Code wants {"hooks": {Event: [{"hooks": [{type, command}]}]}}.
+
+        The flat list shape shipped up to 4.63 was silently ignored, so plugin
+        installs got no lifecycle hooks at all.
+        """
+        manifest = json.loads((_PLUGIN_DIR / "hooks" / "hooks.json").read_text())
+        assert isinstance(manifest["hooks"], dict)
+        for event, groups in manifest["hooks"].items():
+            assert isinstance(groups, list), event
+            for group in groups:
+                for handler in group["hooks"]:
+                    assert handler["type"] == "command"
+                    assert handler["command"].startswith("nmem-hook-")
+
+    def test_plugin_manifest_points_at_hooks_file(self) -> None:
+        """Hooks auto-load only from <plugin-root>/hooks/hooks.json, so ours
+        under .claude-plugin/ must be referenced from plugin.json."""
+        manifest = json.loads((_PLUGIN_DIR / "plugin.json").read_text())
+        hooks_rel = manifest.get("hooks")
+        assert isinstance(hooks_rel, str)
+        assert (_PLUGIN_DIR.parent / hooks_rel).resolve() == (
+            _PLUGIN_DIR / "hooks" / "hooks.json"
+        ).resolve()
+
     def test_all_four_lifecycle_hooks_registered(self) -> None:
         manifest = json.loads((_PLUGIN_DIR / "hooks" / "hooks.json").read_text())
-        events = {h["event"] for h in manifest.get("hooks", [])}
+        events = set(manifest.get("hooks", {}))
         # SessionStart was missing in 4.56.0 — issue #167. Pin all four so
         # the plugin install delivers the full lifecycle.
         assert events >= {"SessionStart", "PreCompact", "Stop", "PostToolUse"}, (
@@ -70,12 +102,8 @@ class TestPluginHooksManifest:
 
     def test_session_start_uses_correct_binary(self) -> None:
         manifest = json.loads((_PLUGIN_DIR / "hooks" / "hooks.json").read_text())
-        session_start = next(
-            (h for h in manifest["hooks"] if h["event"] == "SessionStart"),
-            None,
-        )
-        assert session_start is not None
-        assert session_start["command"] == "nmem-hook-session-start", (
+        commands = self._commands(manifest, "SessionStart")
+        assert commands == ["nmem-hook-session-start"], (
             "SessionStart hook must invoke the dedicated binary shipped by "
             "pip install neural-memory; renaming it silently breaks every "
             "plugin install."

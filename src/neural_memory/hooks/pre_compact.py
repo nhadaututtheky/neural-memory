@@ -20,7 +20,6 @@ import asyncio
 import json
 import logging
 import sys
-from pathlib import Path
 from typing import Any
 
 logger = logging.getLogger(__name__)
@@ -36,7 +35,7 @@ PRIORITY_BOOST = 2
 
 
 def read_hook_input() -> dict[str, Any]:
-    """Read Claude Code hook JSON from stdin."""
+    """Read the hook JSON payload from stdin (Claude Code, Codex, Gemini, Cursor)."""
     try:
         raw = sys.stdin.read()
         if not raw.strip():
@@ -55,29 +54,15 @@ def read_transcript_tail(transcript_path: str, max_lines: int = MAX_TRANSCRIPT_L
     - {"role": "...", "content": [{"type": "text", "text": "..."}]}
     - {"type": "human|assistant", "message": {"content": [...]}}
     """
-    path = Path(transcript_path)
-    if not path.exists() or not path.is_file():
-        return ""
+    from neural_memory.hooks._clients import is_injected_text, load_transcript_entries
 
     lines: list[str] = []
-    try:
-        with open(path, encoding="utf-8", errors="replace") as f:
-            all_lines = f.readlines()
-        tail = all_lines[-max_lines:]
-
-        for raw_line in tail:
-            raw_line = raw_line.strip()
-            if not raw_line:
-                continue
-            try:
-                entry = json.loads(raw_line)
-                text = _extract_text(entry)
-                if text and len(text) > 20:  # Skip trivial entries
-                    lines.append(text)
-            except json.JSONDecodeError:
-                continue
-    except OSError:
-        return ""
+    for entry in load_transcript_entries(transcript_path, max_lines):
+        if entry.get("role") == "tool":
+            continue
+        text = _extract_text(entry)
+        if text and len(text) > 20 and not is_injected_text(text):  # Skip trivial entries
+            lines.append(text)
 
     joined = "\n\n".join(lines)
     # Truncate to max flush size
@@ -248,6 +233,11 @@ def main() -> None:
         action="store_true",
         help="Enable debug logging",
     )
+    parser.add_argument(
+        "--client",
+        choices=["claude", "codex", "gemini", "cursor"],
+        help="Agent client that invoked the hook (auto-detected when omitted)",
+    )
 
     args = parser.parse_args()
 
@@ -269,12 +259,10 @@ def main() -> None:
         hook_input = read_hook_input()
         transcript_path = hook_input.get("transcript_path", "")
         if transcript_path:
-            # Validate stdin transcript path is within Claude data directory
-            from pathlib import Path
+            # Only read transcripts that live in a known client data directory
+            from neural_memory.hooks._clients import is_allowed_transcript
 
-            resolved = Path(transcript_path).resolve()
-            allowed_dir = Path.home().resolve() / ".claude"
-            if not resolved.is_relative_to(allowed_dir):
+            if not is_allowed_transcript(transcript_path):
                 print("Transcript path outside allowed directory, skipping", file=sys.stderr)
                 sys.exit(0)
             text = read_transcript_tail(transcript_path)

@@ -7,6 +7,8 @@ Called by `nmem init` to set up everything in one command.
 from __future__ import annotations
 
 import json
+import os
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -187,38 +189,16 @@ def setup_mcp_claude() -> str:
 def setup_mcp_cursor() -> str:
     """Auto-configure MCP in Cursor (~/.cursor/mcp.json).
 
+    Delegates to the shared client registry writer, which never overwrites a
+    config file it can't parse (older versions replaced a corrupt mcp.json
+    with a fresh one, dropping the user's other servers).
+
     Returns status string: "added", "exists", "failed", or "not_found".
     """
-    cursor_dir = Path.home() / ".cursor"
-    if not cursor_dir.exists():
-        return "not_found"
+    from neural_memory.cli.clients import MANUAL, setup_mcp_client
 
-    config_path = cursor_dir / "mcp.json"
-    mcp_entry = find_nmem_command()
-
-    existing: dict[str, Any] = {}
-    if config_path.exists():
-        try:
-            raw = config_path.read_text(encoding="utf-8").strip()
-            if raw:
-                existing = json.loads(raw)
-        except (json.JSONDecodeError, OSError):
-            existing = {}
-
-    servers = existing.get("mcpServers", {})
-    if "neural-memory" in servers:
-        return "exists"
-
-    try:
-        servers["neural-memory"] = mcp_entry
-        existing["mcpServers"] = servers
-        config_path.write_text(
-            json.dumps(existing, indent=2) + "\n",
-            encoding="utf-8",
-        )
-        return "added"
-    except OSError:
-        return "failed"
+    status, _detail = setup_mcp_client("cursor")
+    return "failed" if status == MANUAL else status
 
 
 def _normalize_path(path: str) -> str:
@@ -280,6 +260,28 @@ def _is_nmem_hook_present(entries: list[dict[str, Any]]) -> bool:
     return False
 
 
+# Matcher written by NeuralMemory <= 4.63 for Claude Code PostToolUse. Claude
+# Code compares matchers against the tool name, so this never matched anything.
+_CLAUDE_LEGACY_POSTTOOL_MATCHER = 'tool != "TodoRead" && tool != "TodoWrite" && tool != "TaskList"'
+
+
+def _repair_claude_post_tool_matcher(hooks_section: dict[str, Any]) -> bool:
+    """Drop the legacy never-matching PostToolUse matcher from NM entries."""
+    repaired = False
+    entries = hooks_section.get("PostToolUse")
+    if not isinstance(entries, list):
+        return False
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        if entry.get("matcher") == _CLAUDE_LEGACY_POSTTOOL_MATCHER and _is_nmem_hook_present(
+            [entry]
+        ):
+            del entry["matcher"]
+            repaired = True
+    return repaired
+
+
 def _load_settings(settings_path: Path) -> dict[str, Any]:
     if not settings_path.exists():
         return {}
@@ -322,9 +324,11 @@ def setup_hooks_claude() -> str:
         ("PostToolUse", _find_post_tool_use_command(), 5),
     ]
 
-    # Matcher for PostToolUse: skip internal/noisy tools.
-    # The hook script also filters these defensively (see _NOISE_TOOLS).
-    post_tool_matcher = 'tool != "TodoRead" && tool != "TodoWrite" && tool != "TaskList"'
+    # PostToolUse has no matcher: Claude Code matchers are tool-name patterns,
+    # so it matches every tool and the hook script filters noisy tools itself
+    # (see post_tool_use._NOISE_TOOLS). Older installs wrote a pseudo-expression
+    # matcher that matched no tool at all — repair it in place.
+    repaired = _repair_claude_post_tool_matcher(hooks_section)
 
     for event, cmd_str, timeout in hook_specs:
         entries: list[dict[str, Any]] = hooks_section.setdefault(event, [])
@@ -333,12 +337,10 @@ def setup_hooks_claude() -> str:
         entry: dict[str, Any] = {
             "hooks": [{"type": "command", "command": cmd_str, "timeout": timeout}],
         }
-        if event == "PostToolUse":
-            entry["matcher"] = post_tool_matcher
         entries.append(entry)
         added += 1
 
-    if added == 0:
+    if added == 0 and not repaired:
         return "exists"
 
     try:
@@ -378,11 +380,14 @@ def _codex_hook_specs() -> list[tuple[str, str | None, str, int]]:
     """Return ``(event, matcher, command, timeout_secs)`` for Codex events.
 
     Matcher is ``None`` for events where Codex ignores the field
-    (UserPromptSubmit, Stop) or where we want to match every fire.
+    (PreCompact, Stop) or where we want to match every fire. SessionStart
+    matches ``startup|clear|compact`` so context is re-injected after a
+    compaction; ``resume`` already carries the earlier context.
     """
     return [
-        ("SessionStart", "startup|resume", _find_session_start_command(), 10),
+        ("SessionStart", "startup|clear|compact", _find_session_start_command(), 10),
         ("PostToolUse", _CODEX_POSTTOOL_REGEX, _find_post_tool_use_command(), 5),
+        ("PreCompact", None, _find_pre_compact_command(), 30),
         ("Stop", None, _find_stop_command(), 30),
     ]
 
@@ -392,7 +397,11 @@ def _codex_command_is_nmem(cmd: str) -> bool:
 
 
 def _codex_event_has_nmem_hook(config: dict[str, Any], event: str) -> bool:
-    """Check if the Codex ``[[hooks.<event>]]`` array already has a NM entry."""
+    """Check if the Codex ``[[hooks.<event>]]`` array already has a NM entry.
+
+    Recognises both the current nested shape (``[[hooks.<event>.hooks]]``
+    handlers) and the flat legacy shape written by NeuralMemory <= 4.63.
+    """
     hooks_root = config.get("hooks", {})
     if not isinstance(hooks_root, dict):
         return False
@@ -400,11 +409,30 @@ def _codex_event_has_nmem_hook(config: dict[str, Any], event: str) -> bool:
     if not isinstance(entries, list):
         return False
     for entry in entries:
-        if isinstance(entry, dict):
-            cmd = str(entry.get("command", ""))
-            if _codex_command_is_nmem(cmd):
-                return True
+        if not isinstance(entry, dict):
+            continue
+        if _codex_command_is_nmem(str(entry.get("command", ""))):
+            return True
+        handlers = entry.get("hooks", [])
+        if isinstance(handlers, list):
+            for handler in handlers:
+                if isinstance(handler, dict) and _codex_command_is_nmem(
+                    str(handler.get("command", ""))
+                ):
+                    return True
     return False
+
+
+def _codex_hook_is_flat(config: dict[str, Any], event: str) -> bool:
+    """True when the NM entry for ``event`` uses the legacy flat shape."""
+    hooks_root = config.get("hooks", {})
+    entries = hooks_root.get(event, []) if isinstance(hooks_root, dict) else []
+    if not isinstance(entries, list):
+        return False
+    return any(
+        isinstance(entry, dict) and _codex_command_is_nmem(str(entry.get("command", "")))
+        for entry in entries
+    )
 
 
 def _codex_load_toml(path: Path) -> dict[str, Any]:
@@ -434,13 +462,66 @@ def _toml_escape(value: str) -> str:
 def _render_codex_hook_entry(
     event: str, matcher: str | None, command: str, timeout_secs: int
 ) -> str:
-    """Render one ``[[hooks.<event>]]`` block as TOML text."""
+    """Render one matcher group with one command handler as TOML text.
+
+    Codex hooks have three levels: event → matcher group → handlers::
+
+        [[hooks.Stop]]
+        [[hooks.Stop.hooks]]
+        type = "command"
+        command = "nmem-hook-stop"
+        timeout = 30
+    """
     lines = [f"[[hooks.{event}]]"]
     if matcher is not None:
         lines.append(f'matcher = "{_toml_escape(matcher)}"')
+    lines.append("")
+    lines.append(f"[[hooks.{event}.hooks]]")
+    lines.append('type = "command"')
     lines.append(f'command = "{_toml_escape(command)}"')
-    lines.append(f"timeout_secs = {timeout_secs}")
+    lines.append(f"timeout = {timeout_secs}")
     return "\n".join(lines) + "\n"
+
+
+# Flat block written by NeuralMemory <= 4.63: the handler fields sat directly on
+# the matcher group, which Codex's stable hook schema (v0.124+) doesn't accept.
+_CODEX_FLAT_BLOCK_RE = re.compile(
+    r"^\[\[hooks\.(?P<event>[A-Za-z]+)\]\]\n"
+    r'(?:matcher = "(?P<matcher>(?:[^"\\]|\\.)*)"\n)?'
+    r'command = "(?P<command>(?:[^"\\]|\\.)*)"(?:\n|$)'
+    r"(?:timeout_secs = (?P<timeout>\d+)(?:\n|$))?",
+    re.MULTILINE,
+)
+
+
+def migrate_codex_flat_hooks(config_text: str) -> tuple[str, bool]:
+    """Rewrite legacy flat NM hook blocks into the nested Codex shape.
+
+    Only blocks whose command is a NeuralMemory hook are touched; text edits
+    keep the user's comments and ordering. Returns ``(text, changed)``.
+    """
+    changed = False
+
+    def _sub(match: re.Match[str]) -> str:
+        nonlocal changed
+        command = match.group("command")
+        if not _codex_command_is_nmem(command):
+            return match.group(0)
+        changed = True
+        lines = [f"[[hooks.{match.group('event')}]]"]
+        if match.group("matcher") is not None:
+            lines.append(f'matcher = "{match.group("matcher")}"')
+        lines += [
+            "",
+            f"[[hooks.{match.group('event')}.hooks]]",
+            'type = "command"',
+            f'command = "{command}"',
+        ]
+        if match.group("timeout") is not None:
+            lines.append(f"timeout = {match.group('timeout')}")
+        return "\n".join(lines) + "\n"
+
+    return _CODEX_FLAT_BLOCK_RE.sub(_sub, config_text), changed
 
 
 def repair_codex_legacy_matcher(config_text: str) -> tuple[str, bool]:
@@ -463,17 +544,19 @@ def repair_codex_legacy_matcher(config_text: str) -> tuple[str, bool]:
 def setup_hooks_codex() -> str:
     """Auto-configure NeuralMemory hooks in Codex CLI (``~/.codex/config.toml``).
 
-    Appends NM ``[[hooks.<Event>]]`` array-of-tables for SessionStart,
-    PostToolUse, and Stop. Skips events that already have an NM entry so
-    re-runs are idempotent, but still repairs a legacy look-around matcher left
-    by an older version.
+    Appends NM ``[[hooks.<Event>]]`` matcher groups (each with a nested
+    ``[[hooks.<Event>.hooks]]`` command handler) for SessionStart, PostToolUse,
+    PreCompact, and Stop. Skips events that already have an NM entry so re-runs
+    are idempotent, but still repairs what older versions wrote: the
+    look-around PostToolUse matcher and the flat (non-nested) handler shape.
+    Codex asks you to trust new hooks once via ``/hooks`` before they run.
 
     Returns ``"added"`` (new entries appended), ``"repaired"`` (no new entries,
     but a broken legacy matcher was fixed), ``"exists"`` (no-op), ``"failed"``
     (I/O error), or ``"not_found"`` (no ``~/.codex`` directory — caller should
     suggest the user install Codex CLI first).
     """
-    codex_dir = Path.home() / ".codex"
+    codex_dir = Path(os.environ.get("CODEX_HOME") or (Path.home() / ".codex"))
     if not codex_dir.exists():
         return "not_found"
 
@@ -492,6 +575,8 @@ def setup_hooks_codex() -> str:
         return "failed"
 
     existing_text, repaired = repair_codex_legacy_matcher(existing_text)
+    existing_text, migrated = migrate_codex_flat_hooks(existing_text)
+    repaired = repaired or migrated
 
     if not blocks_to_append and not repaired:
         return "exists"
@@ -504,7 +589,7 @@ def setup_hooks_codex() -> str:
                 existing_text += "\n"
             header = (
                 "# ── NeuralMemory hooks (auto-added) ──\n"
-                "# Lifecycle handlers — safe to re-run `nmem hooks install`.\n"
+                "# Lifecycle handlers — safe to re-run `nmem setup hooks --client codex`.\n"
             )
             existing_text += header + "\n".join(blocks_to_append)
         config_path.write_text(existing_text, encoding="utf-8")

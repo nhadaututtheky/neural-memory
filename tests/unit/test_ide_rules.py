@@ -6,6 +6,9 @@ from pathlib import Path
 
 from neural_memory.cli.ide_rules import (
     IDE_TARGETS,
+    SECTION_END,
+    SECTION_START,
+    _get_codex_rules_content,
     _get_rules_content,
     generate_rules_file,
 )
@@ -58,11 +61,15 @@ class TestIdeTargets:
         assert "agents" in IDE_TARGETS
 
     def test_file_names_correct(self) -> None:
-        assert IDE_TARGETS["cursor"]["file"] == ".cursorrules"
-        assert IDE_TARGETS["windsurf"]["file"] == ".windsurfrules"
-        assert IDE_TARGETS["cline"]["file"] == ".clinerules"
+        assert IDE_TARGETS["cursor"]["file"] == ".cursor/rules/neural-memory.mdc"
+        assert IDE_TARGETS["windsurf"]["file"] == ".windsurf/rules/neural-memory.md"
+        assert IDE_TARGETS["cline"]["file"] == ".clinerules/neural-memory.md"
+        assert IDE_TARGETS["kiro"]["file"] == ".kiro/steering/neural-memory.md"
+        assert IDE_TARGETS["copilot"]["file"] == ".github/copilot-instructions.md"
         assert IDE_TARGETS["gemini"]["file"] == "GEMINI.md"
         assert IDE_TARGETS["agents"]["file"] == "AGENTS.md"
+        # Codex reads AGENTS.md; codex.md is not loaded by current Codex CLI.
+        assert IDE_TARGETS["codex"]["file"] == "AGENTS.md"
 
 
 class TestGenerateRulesFile:
@@ -71,63 +78,81 @@ class TestGenerateRulesFile:
     def test_creates_file(self, tmp_path: Path) -> None:
         status = generate_rules_file(tmp_path, "cursor")
         assert status == "created"
-        assert (tmp_path / ".cursorrules").exists()
-
-    def test_file_has_content(self, tmp_path: Path) -> None:
-        generate_rules_file(tmp_path, "cursor")
-        content = (tmp_path / ".cursorrules").read_text(encoding="utf-8")
+        path = tmp_path / ".cursor" / "rules" / "neural-memory.mdc"
+        content = path.read_text(encoding="utf-8")
+        assert content.startswith("---\n")
+        assert "alwaysApply: true" in content
         assert "nmem_recall" in content
         assert "nmem_remember" in content
 
+    def test_kiro_steering_frontmatter(self, tmp_path: Path) -> None:
+        generate_rules_file(tmp_path, "kiro")
+        content = (tmp_path / ".kiro" / "steering" / "neural-memory.md").read_text()
+        assert content.startswith("---\ninclusion: always\n---")
+
     def test_exists_without_force(self, tmp_path: Path) -> None:
-        (tmp_path / ".cursorrules").write_text("existing", encoding="utf-8")
-        status = generate_rules_file(tmp_path, "cursor")
-        assert status == "exists"
-        # Original content preserved
-        assert (tmp_path / ".cursorrules").read_text(encoding="utf-8") == "existing"
+        path = tmp_path / ".cursor" / "rules" / "neural-memory.mdc"
+        path.parent.mkdir(parents=True)
+        path.write_text("existing", encoding="utf-8")
+        assert generate_rules_file(tmp_path, "cursor") == "exists"
+        assert path.read_text(encoding="utf-8") == "existing"
 
     def test_force_overwrites(self, tmp_path: Path) -> None:
-        (tmp_path / ".cursorrules").write_text("old", encoding="utf-8")
-        status = generate_rules_file(tmp_path, "cursor", force=True)
-        assert status == "created"
-        assert (tmp_path / ".cursorrules").read_text(encoding="utf-8") != "old"
+        path = tmp_path / ".cursor" / "rules" / "neural-memory.mdc"
+        path.parent.mkdir(parents=True)
+        path.write_text("old", encoding="utf-8")
+        assert generate_rules_file(tmp_path, "cursor", force=True) == "created"
+        assert path.read_text(encoding="utf-8") != "old"
 
     def test_unknown_ide(self, tmp_path: Path) -> None:
-        status = generate_rules_file(tmp_path, "vscode")
-        assert status == "unknown"
+        assert generate_rules_file(tmp_path, "vscode") == "unknown"
 
     def test_all_ides_generate(self, tmp_path: Path) -> None:
         for ide, info in IDE_TARGETS.items():
             status = generate_rules_file(tmp_path, ide)
-            assert status == "created", f"Failed for {ide}"
+            assert status in ("created", "exists"), f"Failed for {ide}"
             assert (tmp_path / info["file"]).exists(), f"File missing for {ide}"
 
-    def test_all_generic_files_have_same_content(self, tmp_path: Path) -> None:
-        """All non-Codex IDEs get the same rules content."""
-        contents: list[str] = []
-        for ide in IDE_TARGETS:
-            if ide == "codex":
-                continue
-            generate_rules_file(tmp_path, ide)
-            file_path = tmp_path / IDE_TARGETS[ide]["file"]
-            contents.append(file_path.read_text(encoding="utf-8"))
-        # All generic targets should be identical
-        assert len(set(contents)) == 1
+    def test_shared_file_gets_appended_section(self, tmp_path: Path) -> None:
+        """AGENTS.md usually exists already — keep the user's content."""
+        agents = tmp_path / "AGENTS.md"
+        agents.write_text("# My project\n\nRun make test.\n", encoding="utf-8")
+        assert generate_rules_file(tmp_path, "agents") == "appended"
+        text = agents.read_text(encoding="utf-8")
+        assert text.startswith("# My project\n\nRun make test.\n")
+        assert SECTION_START in text and SECTION_END in text
+        # Idempotent: a second run doesn't duplicate the section
+        assert generate_rules_file(tmp_path, "agents") == "exists"
+        assert agents.read_text(encoding="utf-8").count(SECTION_START) == 1
 
-    def test_codex_has_distinct_content(self, tmp_path: Path) -> None:
-        """Codex target produces different content from generic targets."""
-        generate_rules_file(tmp_path, "codex")
-        generate_rules_file(tmp_path, "cursor")
-        codex = (tmp_path / "codex.md").read_text(encoding="utf-8")
-        cursor = (tmp_path / ".cursorrules").read_text(encoding="utf-8")
-        assert codex != cursor
-        assert "Codex CLI" in codex
-        assert "Hook 1: Session Start" in codex
+    def test_force_refreshes_only_the_section(self, tmp_path: Path) -> None:
+        agents = tmp_path / "AGENTS.md"
+        agents.write_text(
+            f"intro\n\n{SECTION_START}\nold rules\n{SECTION_END}\n\noutro\n", encoding="utf-8"
+        )
+        assert generate_rules_file(tmp_path, "agents", force=True) == "updated"
+        text = agents.read_text(encoding="utf-8")
+        assert "old rules" not in text
+        assert text.startswith("intro\n") and text.rstrip().endswith("outro")
+        assert "nmem_recall" in text
 
-    def test_immutability_of_targets(self) -> None:
-        """IDE_TARGETS should not be modified by generate."""
+    def test_legacy_clinerules_file_is_appended(self, tmp_path: Path) -> None:
+        (tmp_path / ".clinerules").write_text("be nice\n", encoding="utf-8")
+        assert generate_rules_file(tmp_path, "cline") == "appended"
+        assert "nmem_recall" in (tmp_path / ".clinerules").read_text(encoding="utf-8")
+
+    def test_codex_shares_agents_md_content(self) -> None:
+        assert _get_codex_rules_content() == _get_rules_content()
+
+    def test_instructions_use_valid_nmem_auto_params(self) -> None:
+        """nmem_auto takes `text`, not `summary` (the schema has no summary field)."""
+        content = _get_rules_content()
+        assert 'nmem_auto(action="process", text=' in content
+        assert "summary=" not in content
+
+    def test_immutability_of_targets(self, tmp_path: Path) -> None:
         import copy
 
         original = copy.deepcopy(IDE_TARGETS)
-        generate_rules_file(Path("/tmp"), "cursor")
+        generate_rules_file(tmp_path, "cursor")
         assert original == IDE_TARGETS

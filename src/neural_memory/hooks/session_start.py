@@ -1,8 +1,11 @@
 """SessionStart hook: inject Knowledge Surface as context for a new session.
 
-Fires at the beginning of every Claude Code / Codex CLI session. Loads the
-project-scoped ``.neuralmemory/surface.nm`` (or the global fallback) and
-emits it as ``systemMessage`` so the agent starts with full context.
+Fires at the beginning of every Claude Code / Codex CLI / Gemini CLI / Cursor
+session. Loads the project-scoped ``.neuralmemory/surface.nm`` (or the global
+fallback) and emits it as model-visible context
+(``hookSpecificOutput.additionalContext``, or ``additional_context`` for
+Cursor) so the agent starts with full context. ``systemMessage`` is not used:
+clients only show it to the user, the model never sees it.
 
 Stdlib-only — the surface file is pre-rendered by the Stop / consolidation
 cycle, so this hook never needs to import ``neural_memory.*``. Fires at most
@@ -10,9 +13,9 @@ once per session so even if engine imports were required the cost would be
 amortized; keeping it light lets it co-exist with the lazy ``__init__``.
 
 Behaviour:
-  * ``source == "resume"`` → skip (context already present)
+  * ``source`` is ``resume`` or ``fork`` → skip (context already present)
   * Surface file missing OR empty → skip silently
-  * Surface file present → output as systemMessage, truncated to budget
+  * Surface file present → output as additional context, truncated to budget
 
 Disable via env ``NEURALMEMORY_DISABLE_HOOKS=1`` or
 ``[hooks].session_start = false`` in config.toml.
@@ -87,12 +90,14 @@ def _redact(text: str) -> str:
         return text
 
 
-def _emit_system_message(text: str, budget_chars: int) -> None:
-    """Write a hook response that injects ``text`` as systemMessage."""
+def _emit_context(text: str, budget_chars: int, client: str = "claude") -> None:
+    """Write a hook response that injects ``text`` into the model's context."""
+    from neural_memory.hooks._clients import context_response
+
     text = _redact(text)
     if len(text) > budget_chars:
         text = text[:budget_chars].rstrip() + "\n…[truncated to fit context budget]"
-    response = {"systemMessage": text}
+    response = context_response(client, "SessionStart", text)
     sys.stdout.write(json.dumps(response) + "\n")
 
 
@@ -153,13 +158,21 @@ def main() -> None:
 
     hook_input = _read_stdin()
 
+    from neural_memory.hooks._clients import detect_client
+
+    client = detect_client(hook_input)
+
     source = str(hook_input.get("source", "startup"))
-    if source == "resume":
+    if source in ("resume", "fork"):
         # Existing transcript already carries context; don't double-inject.
         _emit_empty()
         return
 
-    cwd = str(hook_input.get("cwd") or os.getcwd())
+    cwd = str(hook_input.get("cwd") or "")
+    roots = hook_input.get("workspace_roots")
+    if not cwd and isinstance(roots, list) and roots and isinstance(roots[0], str):
+        cwd = roots[0]  # Cursor sends workspace_roots instead of cwd
+    cwd = cwd or os.getcwd()
     surface = _load_surface_text(cwd)
     if not surface:
         _emit_empty()
@@ -171,7 +184,7 @@ def main() -> None:
         budget = _DEFAULT_BUDGET_CHARS
 
     header = "## Persistent memory (Neural Memory surface)\n"
-    _emit_system_message(header + surface, budget)
+    _emit_context(header + surface, budget, client)
 
 
 if __name__ == "__main__":

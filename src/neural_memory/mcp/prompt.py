@@ -330,6 +330,10 @@ For scratch notes, debugging context, or temporary reasoning that should NOT per
 
 Call nmem_auto(action="process", text="<brief session summary>").
 
+## NO HOOKS?
+
+Many clients (Grok Bot, Claude Desktop, VS Code Copilot, Zed, Goose…) run no Neural Memory lifecycle hooks, so nothing is captured unless you call the tools. In those clients, recall at the start of a task and save after it yourself.
+
 ## COMPACT MODE
 
 All tools support `compact=true` (60-80% fewer tokens) and `token_budget=N`. \

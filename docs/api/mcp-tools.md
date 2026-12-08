@@ -186,7 +186,7 @@ Get recent memories as auto-injected context. Use for broad task context. For sp
 
 ### `nmem_todo`
 
-Quick TODO memory (auto-expires in 30 days). Use nmem_forget to close when done.
+Quick TODO memory (auto-expires in 30 days). To close one early, call nmem_forget(memory_id=<fiber_id>) — listed on the full tool tier (`nmem config tier full`).
 
 | Parameter | Type | Required | Default | Description |
 |-----------|------|----------|---------|-------------|

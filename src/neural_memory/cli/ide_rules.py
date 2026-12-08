@@ -1,12 +1,18 @@
-"""IDE rules generator — creates rules files for AI coding assistants.
+"""IDE rules generator — writes agent instruction files for Neural Memory.
 
-Generates rules files that instruct IDE agents (Cursor, Windsurf, Cline,
-Gemini, etc.) to use Neural Memory effectively.
+Rules tell an agent *when* to recall and remember. They matter most for
+clients without lifecycle hooks (Grok Bot, Claude Desktop, VS Code Copilot,
+Zed, Goose…), where nothing else triggers memory automatically.
+
+Shared instruction files (``AGENTS.md``, ``CLAUDE.md``, ``GEMINI.md``,
+``.github/copilot-instructions.md``) usually already exist, so NM appends a
+marked section instead of replacing them; dedicated files (Cursor, Devin /
+Windsurf, Cline, Kiro rules directories) are created whole.
 
 Usage:
-    nmem setup rules              # Interactive: choose IDEs
-    nmem setup rules --all        # Generate for all supported IDEs
-    nmem setup rules --ide cursor # Single IDE
+    nmem setup rules              # Interactive: choose targets
+    nmem setup rules --all        # Every target
+    nmem setup rules --ide cursor # Single target
 """
 
 from __future__ import annotations
@@ -15,74 +21,106 @@ from pathlib import Path
 
 import typer
 
-# -- Supported IDEs and their rules file paths --------------------------------
+SECTION_START = "<!-- neural-memory:start -->"
+SECTION_END = "<!-- neural-memory:end -->"
+
+# -- Supported targets and their rules file paths ------------------------------
+#
+# "shared" files get an appended, marker-delimited section; the rest are
+# NM-owned files. "frontmatter" is prepended to NM-owned files.
 
 IDE_TARGETS: dict[str, dict[str, str]] = {
-    "cursor": {
-        "file": ".cursorrules",
-        "name": "Cursor",
-        "description": "Cursor AI rules file",
+    "agents": {
+        "file": "AGENTS.md",
+        "name": "AGENTS.md (cross-agent standard)",
+        "description": "Read by Codex, Copilot, OpenCode, Cursor, Devin, Kiro, Goose, Zed, Amp…",
+        "shared": "1",
     },
-    "windsurf": {
-        "file": ".windsurfrules",
-        "name": "Windsurf",
-        "description": "Windsurf (Codeium) rules file",
+    "claude": {
+        "file": "CLAUDE.md",
+        "name": "Claude Code",
+        "description": "Claude Code project memory file",
+        "shared": "1",
     },
-    "cline": {
-        "file": ".clinerules",
-        "name": "Cline",
-        "description": "Cline rules file (also works as folder)",
+    "codex": {
+        "file": "AGENTS.md",
+        "name": "Codex CLI (OpenAI)",
+        "description": "Codex reads AGENTS.md (codex.md is no longer read)",
+        "shared": "1",
     },
     "gemini": {
         "file": "GEMINI.md",
-        "name": "Gemini",
-        "description": "Gemini Code Assist / Gemini CLI rules",
+        "name": "Gemini CLI / Antigravity",
+        "description": "Gemini context file",
+        "shared": "1",
     },
-    "codex": {
-        "file": "codex.md",
-        "name": "Codex CLI (OpenAI)",
-        "description": "OpenAI Codex CLI instructions file",
+    "copilot": {
+        "file": ".github/copilot-instructions.md",
+        "name": "GitHub Copilot (VS Code, CLI, cloud agent)",
+        "description": "Repository custom instructions",
+        "shared": "1",
     },
-    "agents": {
-        "file": "AGENTS.md",
-        "name": "AGENTS.md (cross-platform)",
-        "description": "Cross-platform standard (Cline, Gemini, others)",
+    "cursor": {
+        "file": ".cursor/rules/neural-memory.mdc",
+        "name": "Cursor",
+        "description": "Project rule (always applied)",
+        "frontmatter": (
+            "---\ndescription: Neural Memory — when to recall and remember\n"
+            "alwaysApply: true\n---\n\n"
+        ),
+    },
+    "windsurf": {
+        "file": ".windsurf/rules/neural-memory.md",
+        "name": "Devin Desktop / Windsurf",
+        "description": "Workspace rule (always on; Devin also reads .windsurf/rules)",
+        "frontmatter": "---\ntrigger: always_on\n---\n\n",
+    },
+    "cline": {
+        "file": ".clinerules/neural-memory.md",
+        "name": "Cline",
+        "description": "Rules folder entry (appended when .clinerules is a single file)",
+    },
+    "kiro": {
+        "file": ".kiro/steering/neural-memory.md",
+        "name": "Kiro",
+        "description": "Steering file (always included)",
+        "frontmatter": "---\ninclusion: always\n---\n\n",
     },
 }
 
 
-def _get_rules_content() -> str:
-    """Generate the NM rules content for IDE agents."""
+def get_agent_instructions() -> str:
+    """Short, client-agnostic memory protocol (also used for Grok Bot)."""
     return """\
-# Neural Memory Integration
+## Neural Memory (persistent memory via MCP)
 
-This project uses [Neural Memory](https://github.com/nhadaututtheky/neural-memory) \
-for persistent AI memory across sessions.
+Neural Memory keeps decisions, fixes and preferences across sessions. If this \
+client runs no Neural Memory hooks, follow these steps yourself:
 
-## Session Start (MANDATORY)
+1. **Start of a task** that touches this project or earlier work: call \
+`nmem_recap()` (or `nmem_situation()`), then `nmem_recall("<project> <topic>")`. \
+Skip for self-contained one-off questions.
+2. **After finishing a task**, save only durable knowledge with `nmem_remember`: \
+decisions with the reason and the alternatives, bug root cause + fix, user \
+preferences, workflows, verified facts. Set `type`, `priority` and \
+`tags=["<project>", "<topic>"]`. One fact per memory, causal wording \
+("chose X over Y because Z").
+3. **Before a long session ends** (or before compaction): \
+`nmem_auto(action="process", text="<2-3 sentence summary>")`.
+4. Never store secrets, tokens, passwords or temporary debug state, and don't \
+save what is already in the code, the docs or `git log`.
+5. Pass `compact=true` to save tokens. If recall finds nothing useful, carry on.
+"""
 
-Before starting any code work, load context from previous sessions:
 
-```
-nmem_recall("current project context")
-nmem_recall("<specific topic you're working on>")
-```
-
-This activates relevant neurons and loads cross-session decisions, patterns, and preferences.
-
-## After Each Completed Task (MANDATORY)
-
-Save what you learned, decided, or fixed:
-
-```
-nmem_remember(
-    content="Chose PostgreSQL over MongoDB because ACID needed for payments",
-    type="decision",
-    tags=["database", "payments"],
-    context={"reason": "ACID compliance", "alternatives": ["MongoDB"]}
-)
-```
-
+def _get_rules_content() -> str:
+    """Full NM rules content for agent instruction files."""
+    return (
+        "# Neural Memory Integration\n\n"
+        "This project uses [Neural Memory](https://neuralmemory.theio.vn) "
+        "for persistent AI memory across sessions.\n\n"
+        + get_agent_instructions()
+        + """
 ### Memory Types
 | Type | When to Use | Example |
 |------|------------|---------|
@@ -95,128 +133,35 @@ nmem_remember(
 | fact | Verified information | "API endpoint is /v2/users, rate limit 100/min" |
 
 ### Quality Tips
-- NEVER store flat facts like `"PostgreSQL"` alone
 - ALWAYS include WHY: `"because..."`, `"after..."`, `"over X instead of Y"`
-- ALWAYS include tags with project name: `["myproject", "auth", "bug-fix"]`
-- Use `context` dict for structured data — NM merges it server-side into rich content
-- Response includes `quality` score (0-10) and `hints` — aim for score >= 7
+- Use the `context` dict for structured data — NM merges it into rich content:
+  `nmem_remember(content="Auth middleware broke", type="error", \
+context={"root_cause": "...", "fix": "...", "prevention": "..."})`
+- The response includes a `quality` score (0-10) and `hints` — aim for >= 7
 
-### Context Dict (Structured Enrichment)
-Instead of crafting perfect sentences, send structured data:
-
-```json
-{
-    "content": "Auth middleware broke",
-    "type": "error",
-    "context": {
-        "root_cause": "new cookie format after v3 upgrade",
-        "fix": "updated parser to handle SameSite attribute",
-        "prevention": "add cookie format integration test"
-    }
-}
-```
-
-NM automatically merges into: "Auth middleware broke. Root cause: new cookie format \
-after v3 upgrade. Fixed by updated parser to handle SameSite attribute. \
-Prevention: add cookie format integration test."
-
-## Memory Maintenance
-
-| Action | When | Command |
-|--------|------|---------|
-| Check brain health | Weekly | `nmem_health()` |
-| Consolidate memories | Weekly | `nmem consolidate` |
-| Review queue | Monthly | `nmem_review(action="queue")` |
-
-## What NOT to Remember
-- Code patterns visible in the codebase (just read the code)
-- Git history (use `git log`)
-- Temporary debugging state
-- Information already in project docs
+### Maintenance
+| Action | When | Tool |
+|--------|------|------|
+| Check brain health | Weekly | `nmem_health()` (full tool tier) |
+| Review queue | Monthly | `nmem_review(action="queue")` (full tool tier) |
 """
+    )
 
 
 def _get_codex_rules_content() -> str:
-    """Generate Codex CLI-specific rules with hook-like behavior.
+    """Codex reads AGENTS.md like every other agent — same content."""
+    return _get_rules_content()
 
-    Codex CLI reads codex.md as system instructions. Since Codex doesn't
-    support event hooks like Claude Code, we embed the hook behavior
-    directly into the instructions so Codex triggers them proactively.
-    """
-    return """\
-# Neural Memory Integration — Codex CLI
 
-This project uses [Neural Memory](https://github.com/nhadaututtheky/neural-memory) \
-for persistent AI memory across sessions. Neural Memory is available as an MCP server.
+def _section(content: str) -> str:
+    return f"{SECTION_START}\n{content.rstrip()}\n{SECTION_END}\n"
 
-## Hooks (Execute Automatically)
 
-Codex does not have built-in lifecycle hooks. Instead, treat these as \
-**mandatory actions** that you MUST execute at the specified trigger points.
-
-### Hook 1: Session Start (BEFORE any code work)
-
-**Trigger**: Beginning of every session, before reading files or writing code.
-
-```
-nmem_recall("current project context")
-nmem_recall("<topic related to user's request>")
-nmem_recap()
-```
-
-This loads cross-session decisions, patterns, and known issues. \
-Skipping this means you will repeat past mistakes or contradict prior decisions.
-
-### Hook 2: After Each Task Completion
-
-**Trigger**: After completing a feature, fixing a bug, or making a decision.
-
-```
-nmem_remember(
-    content="<what happened and why — use causal language>",
-    type="<decision|error|insight|workflow|preference|instruction|fact>",
-    tags=["<project>", "<topic>"],
-    context={"reason": "...", "alternatives": ["..."]}
-)
-```
-
-### Hook 3: Session End
-
-**Trigger**: Before finishing the session or when the user says "done".
-
-```
-nmem_auto(action="process", summary="<1-2 sentence session summary>")
-```
-
-## Memory Types
-
-| Type | When to Use | Example |
-|------|------------|---------|
-| decision | Chose X over Y | "Chose React Query over SWR because..." |
-| error | Bug root cause + fix | "Auth broke because new cookie format, fixed by..." |
-| insight | Pattern or learning | "This codebase uses repository pattern for..." |
-| workflow | Process or steps | "Deploy: build -> test -> push to staging" |
-| preference | User/team preference | "User prefers dark mode on all dashboards" |
-| instruction | Rule to follow | "Always run linter before commit because..." |
-| fact | Verified information | "API endpoint is /v2/users, rate limit 100/min" |
-
-## Quality Rules
-
-- Max 1-3 sentences per memory
-- ALWAYS include WHY: "because...", "after...", "over X instead of Y"
-- ALWAYS include tags with project name
-- Use `context` dict for structured data — NM merges it into rich content
-- NEVER store flat facts without reasoning
-- NEVER store code/file contents (derivable from codebase)
-
-## Maintenance
-
-| Action | When | Command |
-|--------|------|---------|
-| Check brain health | Weekly | `nmem_health()` |
-| Consolidate memories | Weekly | `nmem_consolidate()` |
-| Review queue | Monthly | `nmem_review(action="queue")` |
-"""
+def _replace_section(existing: str, content: str) -> str:
+    start = existing.index(SECTION_START)
+    end = existing.index(SECTION_END, start) + len(SECTION_END)
+    tail = existing[end:].lstrip("\n")
+    return existing[:start] + _section(content) + ("\n" + tail if tail else "")
 
 
 def generate_rules_file(
@@ -225,27 +170,45 @@ def generate_rules_file(
     *,
     force: bool = False,
 ) -> str:
-    """Generate a rules file for the specified IDE.
-
-    Args:
-        target_dir: Directory to write the file in (usually project root).
-        ide: IDE key from IDE_TARGETS.
-        force: Overwrite existing file.
+    """Generate (or append to) the rules file for one target.
 
     Returns:
-        Status string: "created", "exists", "unknown".
+        ``"created"``, ``"appended"`` (NM section added to an existing shared
+        file), ``"updated"`` (NM section replaced with ``force``), ``"exists"``,
+        or ``"unknown"``.
     """
     if ide not in IDE_TARGETS:
         return "unknown"
 
     target = IDE_TARGETS[ide]
     file_path = target_dir / target["file"]
+    content = _get_rules_content()
+    shared = bool(target.get("shared"))
+
+    # Legacy single-file .clinerules: append instead of creating a folder.
+    if ide == "cline" and (target_dir / ".clinerules").is_file():
+        file_path = target_dir / ".clinerules"
+        shared = True
+
+    if shared:
+        existing = file_path.read_text(encoding="utf-8") if file_path.exists() else ""
+        if SECTION_START in existing and SECTION_END in existing:
+            if not force:
+                return "exists"
+            file_path.write_text(_replace_section(existing, content), encoding="utf-8")
+            return "updated"
+        if existing.strip():
+            sep = "" if existing.endswith("\n\n") else ("\n" if existing.endswith("\n") else "\n\n")
+            file_path.write_text(existing + sep + _section(content), encoding="utf-8")
+            return "appended"
+        file_path.parent.mkdir(parents=True, exist_ok=True)
+        file_path.write_text(_section(content), encoding="utf-8")
+        return "created"
 
     if file_path.exists() and not force:
         return "exists"
-
-    content = _get_codex_rules_content() if ide == "codex" else _get_rules_content()
-    file_path.write_text(content, encoding="utf-8")
+    file_path.parent.mkdir(parents=True, exist_ok=True)
+    file_path.write_text(target.get("frontmatter", "") + content, encoding="utf-8")
     return "created"
 
 
@@ -255,19 +218,13 @@ def run_ide_rules_setup(
     all_ides: bool = False,
     force: bool = False,
 ) -> None:
-    """Run the IDE rules file generator.
-
-    Args:
-        ide: Specific IDE to generate for.
-        all_ides: Generate for all supported IDEs.
-        force: Overwrite existing files.
-    """
+    """Run the rules file generator for one, several, or all targets."""
     target_dir = Path.cwd()
 
     if ide:
         if ide not in IDE_TARGETS:
             typer.secho(
-                f"Unknown IDE: {ide}. Available: {', '.join(IDE_TARGETS)}",
+                f"Unknown target: {ide}. Available: {', '.join(IDE_TARGETS)}",
                 fg=typer.colors.RED,
                 err=True,
             )
@@ -276,14 +233,13 @@ def run_ide_rules_setup(
     elif all_ides:
         targets = list(IDE_TARGETS.keys())
     else:
-        # Interactive selection
-        typer.echo("Select IDEs to generate rules for:\n")
+        typer.echo("Select targets to generate rules for:\n")
         for i, (_key, info) in enumerate(IDE_TARGETS.items(), 1):
-            typer.echo(f"  {i}. {info['name']:30s} -> {info['file']}")
+            typer.echo(f"  {i}. {info['name']:42s} -> {info['file']}")
         typer.echo(f"  {len(IDE_TARGETS) + 1}. All of the above")
         typer.echo()
 
-        choice = typer.prompt("Enter numbers (comma-separated)", default="5")
+        choice = typer.prompt("Enter numbers (comma-separated)", default="1")
         selected: list[str] = []
         keys = list(IDE_TARGETS.keys())
 
@@ -299,33 +255,30 @@ def run_ide_rules_setup(
                 selected.append(keys[idx - 1])
 
         if not selected:
-            typer.secho("No IDEs selected.", fg=typer.colors.YELLOW)
+            typer.secho("No targets selected.", fg=typer.colors.YELLOW)
             return
 
         targets = selected
 
-    # Generate files
     typer.echo()
+    seen_files: set[str] = set()
     for target_ide in targets:
         info = IDE_TARGETS[target_ide]
+        if info["file"] in seen_files:
+            continue  # e.g. "codex" and "agents" both write AGENTS.md
+        seen_files.add(info["file"])
         status = generate_rules_file(target_dir, target_ide, force=force)
-
-        if status == "created":
-            typer.secho(
-                f"  [+] {info['file']:25s} -- created",
-                fg=typer.colors.GREEN,
-            )
+        label = f"{info['file']:34s}"
+        if status in ("created", "appended", "updated"):
+            typer.secho(f"  [+] {label} -- {status}", fg=typer.colors.GREEN)
         elif status == "exists":
             typer.secho(
-                f"  [=] {info['file']:25s} -- already exists (use --force to overwrite)",
+                f"  [=] {label} -- already has Neural Memory rules (use --force to refresh)",
                 fg=typer.colors.YELLOW,
             )
         else:
-            typer.secho(
-                f"  [x] {info['file']:25s} -- unknown IDE",
-                fg=typer.colors.RED,
-            )
+            typer.secho(f"  [x] {label} -- unknown target", fg=typer.colors.RED)
 
     typer.echo()
-    typer.echo("  Rules tell your IDE agent to use Neural Memory automatically.")
-    typer.echo("  Restart your IDE to activate.\n")
+    typer.echo("  Rules tell your agent when to recall and remember.")
+    typer.echo("  Restart the agent (or open a new chat) to pick them up.\n")

@@ -163,7 +163,9 @@ In VS Code settings (`neuralmemory.*`):
 
 ### Cursor Rules
 
-Add to `.cursorrules` in your project:
+Run `nmem setup rules --ide cursor` to write `.cursor/rules/neural-memory.mdc`
+(`alwaysApply: true`), or add the following there by hand (the legacy
+`.cursorrules` file still works but is deprecated):
 
 ```markdown
 ## Memory System
@@ -214,7 +216,9 @@ Create custom commands in Cursor settings:
 
 ### Windsurf Rules
 
-Create `.windsurfrules` in your project:
+Run `nmem setup rules --ide windsurf` to write `.windsurf/rules/neural-memory.md`
+(`trigger: always_on`), or add the following there by hand (legacy
+`.windsurfrules` is still read):
 
 ```markdown
 ## NeuralMemory Integration

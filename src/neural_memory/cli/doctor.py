@@ -866,20 +866,20 @@ def _check_codex_hooks() -> dict[str, Any]:
     except (OSError, ValueError):
         return {"name": "Codex hooks", "status": WARN, "detail": "could not parse config.toml"}
 
-    hooks_root = data.get("hooks", {}) if isinstance(data, dict) else {}
-    expected = ["SessionStart", "PostToolUse", "Stop"]
-    found: list[str] = []
-    for event in expected:
-        entries = hooks_root.get(event, []) if isinstance(hooks_root, dict) else []
-        if not isinstance(entries, list):
-            continue
-        for entry in entries:
-            if not isinstance(entry, dict):
-                continue
-            cmd = str(entry.get("command", ""))
-            if "nmem" in cmd or "neural_memory" in cmd:
-                found.append(event)
-                break
+    from neural_memory.cli.setup import _codex_event_has_nmem_hook, _codex_hook_is_flat
+
+    config = data if isinstance(data, dict) else {}
+    expected = ["SessionStart", "PostToolUse", "PreCompact", "Stop"]
+    found = [event for event in expected if _codex_event_has_nmem_hook(config, event)]
+    flat = [event for event in found if _codex_hook_is_flat(config, event)]
+    if flat:
+        return {
+            "name": "Codex hooks",
+            "status": WARN,
+            "detail": f"legacy flat hook shape Codex ignores ({', '.join(flat)})",
+            "fix": "Run: nmem init  (rewrites them as nested [[hooks.<Event>.hooks]])",
+            "fixable": True,
+        }
 
     if len(found) == len(expected):
         return {

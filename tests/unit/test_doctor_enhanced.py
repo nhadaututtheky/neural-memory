@@ -191,34 +191,43 @@ class TestCheckCodexHooks:
 
         (tmp_path / ".codex").mkdir()
         (tmp_path / ".codex" / "config.toml").write_text(
-            """
-[[hooks.SessionStart]]
-matcher = "startup|resume"
-command = "nmem-hook-session-start"
-timeout_secs = 10
-
-[[hooks.PostToolUse]]
-matcher = "^(?!TodoRead$).+$"
-command = "nmem-hook-post-tool-use"
-timeout_secs = 5
-
-[[hooks.Stop]]
-command = "nmem-hook-stop"
-timeout_secs = 30
-""",
+            "".join(
+                f'[[hooks.{ev}]]\n\n[[hooks.{ev}.hooks]]\ntype = "command"\n'
+                f'command = "{cmd}"\ntimeout = 10\n\n'
+                for ev, cmd in (
+                    ("SessionStart", "nmem-hook-session-start"),
+                    ("PostToolUse", "nmem-hook-post-tool-use"),
+                    ("PreCompact", "nmem-hook-pre-compact"),
+                    ("Stop", "nmem-hook-stop"),
+                )
+            ),
             encoding="utf-8",
         )
         with patch("neural_memory.cli.doctor.Path.home", return_value=tmp_path):
             result = _check_codex_hooks()
         assert result["status"] == OK
-        assert "3/3" in result["detail"]
+        assert "4/4" in result["detail"]
+
+    def test_codex_legacy_flat_shape_warns(self, tmp_path: Path) -> None:
+        from neural_memory.cli.doctor import _check_codex_hooks
+
+        (tmp_path / ".codex").mkdir()
+        (tmp_path / ".codex" / "config.toml").write_text(
+            '[[hooks.Stop]]\ncommand = "nmem-hook-stop"\ntimeout_secs = 30\n',
+            encoding="utf-8",
+        )
+        with patch("neural_memory.cli.doctor.Path.home", return_value=tmp_path):
+            result = _check_codex_hooks()
+        assert result["status"] == WARN
+        assert "legacy" in result["detail"]
 
     def test_warn_when_partial(self, tmp_path: Path) -> None:
         from neural_memory.cli.doctor import _check_codex_hooks
 
         (tmp_path / ".codex").mkdir()
         (tmp_path / ".codex" / "config.toml").write_text(
-            '[[hooks.Stop]]\ncommand = "nmem-hook-stop"\ntimeout_secs = 30\n',
+            '[[hooks.Stop]]\n\n[[hooks.Stop.hooks]]\ntype = "command"\n'
+            'command = "nmem-hook-stop"\ntimeout = 30\n',
             encoding="utf-8",
         )
         with patch("neural_memory.cli.doctor.Path.home", return_value=tmp_path):

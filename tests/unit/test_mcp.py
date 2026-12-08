@@ -1075,7 +1075,7 @@ class TestMCPProtocol:
         assert response["jsonrpc"] == "2.0"
         assert response["id"] == 1
         assert "result" in response
-        assert response["result"]["protocolVersion"] == "2024-11-05"
+        assert response["result"]["protocolVersion"] == "2025-11-25"
         assert response["result"]["serverInfo"]["name"] == "neural-memory"
         assert "capabilities" in response["result"]
 

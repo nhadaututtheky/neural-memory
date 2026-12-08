@@ -1,11 +1,17 @@
 ---
-description: "Copy-paste MCP config for NeuralMemory in Claude Code, Cursor, Windsurf, VS Code, Claude Desktop, Cline, Zed, Gemini CLI and more."
+description: "Copy-paste MCP config for NeuralMemory in Claude Code, Cursor, Devin/Windsurf, VS Code, Claude Desktop, Cline, Zed, Gemini CLI, Codex, Grok Bot and more."
 ---
 
 # MCP Server Setup — All Editors & Clients
 
 > **Copy-paste the config for your editor and you're done.**
 > No `nmem init` needed — the server auto-initializes on first use.
+>
+> **Or let `nmem` do it:** `nmem setup mcp --client all` writes the config for every
+> agent it detects, and `nmem setup hooks --client all` adds automatic capture where
+> the agent supports hooks. The generated [setup matrix](clients.md) covers Codex CLI,
+> Gemini CLI, Copilot CLI, Kiro, OpenCode, Goose, Amp, Continue and
+> [Grok Bot](grok-bot.md) as well.
 
 ---
 
@@ -15,7 +21,7 @@ description: "Copy-paste MCP config for NeuralMemory in Claude Code, Cursor, Win
 - [Claude Code (Plugin)](#claude-code-plugin-recommended)
 - [Claude Code (Manual MCP)](#claude-code-cli-recommended-for-manual-setup)
 - [Cursor](#cursor)
-- [Windsurf (Codeium)](#windsurf-codeium)
+- [Devin Desktop / Windsurf](#devin-desktop-windsurf)
 - [VS Code](#vs-code)
 - [Claude Desktop](#claude-desktop)
 - [Cline](#cline)
@@ -66,7 +72,8 @@ The easiest way. One command installs everything:
 
 This auto-configures the MCP server, skills, commands, agent, and hooks.
 
-**Done.** No further setup needed.
+> The plugin's hooks call the `nmem-hook-*` commands, so also run
+> `pip install neural-memory` (or `uv tool install neural-memory`) to put them on your PATH.
 
 ---
 
@@ -145,9 +152,10 @@ Restart Cursor after adding the config.
 
 ---
 
-## Windsurf (Codeium)
+## Devin Desktop / Windsurf
 
-Add to `~/.codeium/windsurf/mcp_config.json`:
+Windsurf is now **Devin Desktop**. Add to `~/.config/devin/mcp_config.json`
+(older Windsurf installs: `~/.codeium/windsurf/mcp_config.json`):
 
 ```json
 {
@@ -172,7 +180,7 @@ Add to `~/.codeium/windsurf/mcp_config.json`:
 }
 ```
 
-Restart Windsurf after adding.
+Restart the editor after adding.
 
 ---
 
@@ -180,30 +188,29 @@ Restart Windsurf after adding.
 
 ### With Continue Extension
 
-Add to `~/.continue/config.json` under `mcpServers`:
+Create `.continue/mcpServers/neural-memory.yaml` in your workspace (MCP works in agent mode):
 
-```json
-{
-  "mcpServers": [
-    {
-      "name": "neural-memory",
-      "command": "nmem-mcp"
-    }
-  ]
-}
+```yaml
+name: Neural Memory
+version: 0.0.1
+schema: v1
+mcpServers:
+  - name: neural-memory
+    type: stdio
+    command: nmem-mcp
 ```
 
 ### With Copilot Chat (MCP support)
 
-Add to VS Code `settings.json`:
+Run **MCP: Open User Configuration** (user `mcp.json`) or create `.vscode/mcp.json`
+in the workspace — or run `nmem setup mcp --client vscode`:
 
 ```json
 {
-  "mcp": {
-    "servers": {
-      "neural-memory": {
-        "command": "nmem-mcp"
-      }
+  "servers": {
+    "neural-memory": {
+      "type": "stdio",
+      "command": "nmem-mcp"
     }
   }
 }
@@ -295,15 +302,15 @@ Add to Cline MCP settings (`cline_mcp_settings.json` in your VS Code workspace):
 
 ## Zed
 
-Add to Zed `settings.json` (`~/.config/zed/settings.json`):
+Add to Zed `settings.json` (`~/.config/zed/settings.json`) under `context_servers`:
 
 ```json
 {
-  "language_models": {
-    "mcp_servers": {
-      "neural-memory": {
-        "command": "nmem-mcp"
-      }
+  "context_servers": {
+    "neural-memory": {
+      "command": "nmem-mcp",
+      "args": [],
+      "env": {}
     }
   }
 }
@@ -325,7 +332,7 @@ Google's AI-powered editor with built-in MCP Store.
 
 1. Open MCP Store → click **"Manage MCP Servers"**
 2. Click **"View raw config"**
-3. Add NeuralMemory to `mcp_config.json`:
+3. Add NeuralMemory to `mcp_config.json` (`~/.gemini/config/mcp_config.json`):
 
 ```json
 {
@@ -421,6 +428,9 @@ Add to `~/.gemini/settings.json`:
 ---
 
 ## Amazon Q Developer
+
+> Amazon Q Developer is being wound down in favour of Kiro — see the
+> [setup matrix](clients.md#kiro) for `~/.kiro/settings/mcp.json`.
 
 Add to `~/.aws/amazonq/mcp.json`:
 
@@ -761,7 +771,12 @@ nmem prompt --json     # As JSON
 
 ## Agent Instructions
 
-Copy these instructions into your project's `CLAUDE.md` (for Claude Code) or `.cursorrules` (for Cursor) to teach your AI assistant how to use NeuralMemory proactively.
+`nmem setup rules` writes these for you: `--ide agents` (AGENTS.md — Codex, Copilot CLI,
+OpenCode, Amp, Goose, Zed), `claude` (CLAUDE.md), `gemini` (GEMINI.md), `copilot`
+(`.github/copilot-instructions.md`), `cursor` (`.cursor/rules/neural-memory.mdc`),
+`windsurf` (`.windsurf/rules/`), `cline` (`.clinerules/`) and `kiro` (`.kiro/steering/`).
+Shared files get a marked `<!-- neural-memory:start -->` section, so re-running is safe.
+To copy them by hand:
 
 ### For Claude Code
 
@@ -888,13 +903,19 @@ rmdir /s /q %USERPROFILE%\.neuralmemory
 |--------|-------------|---------------|
 | **Claude Code** | `claude mcp add` or `.mcp.json` | `{ "mcpServers": { ... } }` |
 | **Cursor** | `~/.cursor/mcp.json` | `{ "mcpServers": { ... } }` |
-| **Windsurf** | `~/.codeium/windsurf/mcp_config.json` | `{ "mcpServers": { ... } }` |
+| **Devin Desktop / Windsurf** | `~/.config/devin/mcp_config.json` (legacy `~/.codeium/windsurf/mcp_config.json`) | `{ "mcpServers": { ... } }` |
 | **Claude Desktop** | See [path above](#claude-desktop) | `{ "mcpServers": { ... } }` |
-| **VS Code (Continue)** | `~/.continue/config.json` | `{ "mcpServers": [ ... ] }` |
-| **VS Code (Copilot)** | VS Code `settings.json` | `{ "mcp": { "servers": { ... } } }` |
+| **VS Code (Continue)** | `.continue/mcpServers/*.yaml` | `mcpServers: [ - name: ... ]` |
+| **VS Code (Copilot)** | user `mcp.json` or `.vscode/mcp.json` | `{ "servers": { "x": { "type": "stdio", ... } } }` |
 | **Cline** | `cline_mcp_settings.json` | `{ "mcpServers": { ... } }` |
-| **Zed** | `~/.config/zed/settings.json` | `{ "language_models": { "mcp_servers": { ... } } }` |
-| **Antigravity** | `mcp_config.json` (via MCP Store) | `{ "mcpServers": { ... } }` |
+| **Zed** | `~/.config/zed/settings.json` | `{ "context_servers": { ... } }` |
+| **Antigravity** | `~/.gemini/config/mcp_config.json` (via MCP Store) | `{ "mcpServers": { ... } }` |
+| **Codex CLI** | `~/.codex/config.toml` | `[mcp_servers.neural-memory]` |
+| **Copilot CLI** | `~/.copilot/mcp-config.json` | `{ "mcpServers": { "x": { "type": "local", ... } } }` |
+| **Kiro** | `~/.kiro/settings/mcp.json` | `{ "mcpServers": { ... } }` |
+| **OpenCode** | `opencode.json` | `{ "mcp": { "servers": { ... } } }` |
+| **Goose** | `~/.config/goose/config.yaml` | `extensions:` |
+| **Grok Bot** | Connectors → local MCP server | see [Grok Bot](grok-bot.md) |
 | **JetBrains** | `.idea/mcpServers.json` | `{ "mcpServers": { ... } }` |
 | **Gemini CLI** | `~/.gemini/settings.json` | `{ "mcpServers": { ... } }` |
 | **Amazon Q** | `~/.aws/amazonq/mcp.json` | `{ "mcpServers": { ... } }` |
