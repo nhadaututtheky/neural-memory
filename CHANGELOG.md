@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.64.0] — 2026-12-08
+
+Multi-agent release: `nmem setup` for 15+ agents, hooks beyond Claude Code, MCP Streamable HTTP per the 2025-11-25 spec, secret masking on every MCP output, project-scoped recall, dashboard Help and a much larger docs site.
+
 ### Added
 
 - **One-command setup for every agent**: `nmem setup mcp --client <name|all>`
@@ -147,21 +151,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Python on PATH without a shell, probes `import neural_memory` before
   handing over stdio, and tries `python3`, `python`, and on Windows
   `py -3`.
-### Security
-
-- **Secrets no longer leave the server verbatim**: MCP tool results (recall,
-  context, recap, show, ...), the Knowledge Surface in `initialize`
-  instructions, `resources/read` and the SessionStart hook now mask
-  high-severity secrets on the way out. This covers memories stored before a
-  pattern existed and paths that skipped encode-time redaction. Sync/import
-  tools are exempt. Opt out with `[safety] redact_output = false`.
-- **Prose secrets are detected**: provider-prefixed keys (`sk-…`,
-  `sk_live_…`, `ghp_…`/`github_pat_…`, `xox?-…`, `AIza…`, bare `AKIA…`,
-  `Bearer …`) are now severity 3, so `nmem_remember` auto-redacts them even
-  without a `key = value` shape ("the staging key is sk-…").
-
-### Fixed
-
 - **Recall/context respect projects**: `nmem_recall` and `nmem_context` take a
   `project` argument and default to the current project (`NMEM_PROJECT`, else
   the git repo name, used only if such a project exists). Memories filed under
@@ -176,6 +165,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   projects are never merged together.
 - `nmem list --project/--type/--min-priority` with no matches returned every
   raw fiber in the brain instead of an empty list.
+
+### Security
+
+- **Secrets no longer leave the server verbatim**: MCP tool results (recall,
+  context, recap, show, ...), the Knowledge Surface in `initialize`
+  instructions, `resources/read` and the SessionStart hook now mask
+  high-severity secrets on the way out. This covers memories stored before a
+  pattern existed and paths that skipped encode-time redaction. Sync/import
+  tools are exempt. Opt out with `[safety] redact_output = false`.
+- **Prose secrets are detected**: provider-prefixed keys (`sk-…`,
+  `sk_live_…`, `ghp_…`/`github_pat_…`, `xox?-…`, `AIza…`, bare `AKIA…`,
+  `Bearer …`) are now severity 3, so `nmem_remember` auto-redacts them even
+  without a `key = value` shape ("the staging key is sk-…").
 
 ## [4.63.0] — 2026-10-23
 
