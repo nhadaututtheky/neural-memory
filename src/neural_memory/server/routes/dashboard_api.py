@@ -1884,6 +1884,16 @@ async def recall_playground(
     levels = result.metadata.get("activation_levels") if isinstance(result.metadata, dict) else {}
     if not isinstance(levels, dict):
         levels = {}
+    raw_paths = result.metadata.get("activation_paths") if isinstance(result.metadata, dict) else {}
+    if not isinstance(raw_paths, dict):
+        raw_paths = {}
+
+    from neural_memory.engine.recall_trail import build_recall_trail
+
+    trail_rows = build_recall_trail(
+        {nid: float(level) for nid, level in levels.items() if isinstance(level, (int, float))},
+        raw_paths,
+    )
     ranked: list[tuple[str, float]] = []
     for nid, level in levels.items():
         if isinstance(nid, str) and isinstance(level, (int, float)):
@@ -1891,24 +1901,47 @@ async def recall_playground(
     ranked.sort(key=lambda item: item[1], reverse=True)
     ranked = ranked[:24]
 
+    batch_ids = list(
+        dict.fromkeys([row["id"] for row in trail_rows] + [nid for nid, _level in ranked])
+    )
     batch: dict[str, Any] = {}
-    if ranked:
+    if batch_ids:
         try:
-            raw_batch = await storage.get_neurons_batch([nid for nid, _level in ranked])
+            raw_batch = await storage.get_neurons_batch([str(nid) for nid in batch_ids])
             if isinstance(raw_batch, dict):
                 batch = raw_batch
         except Exception:
             logger.debug("recall neuron batch failed", exc_info=True)
 
+    def _neuron_fields(nid: str) -> tuple[str, str]:
+        neuron = batch.get(nid)
+        content = _mask_sensitive(getattr(neuron, "content", "") or "")
+        neuron_type = _enum_value(getattr(neuron, "type", "")) if neuron is not None else ""
+        return content, neuron_type
+
     activated = []
     for nid, level in ranked:
-        neuron = batch.get(nid)
+        content, neuron_type = _neuron_fields(nid)
         activated.append(
             {
                 "id": nid,
-                "content": _mask_sensitive(getattr(neuron, "content", "") or ""),
-                "type": _enum_value(getattr(neuron, "type", "")) if neuron is not None else "",
+                "content": content,
+                "type": neuron_type,
                 "activation": round(level, 4),
+            }
+        )
+
+    trail = []
+    for row in trail_rows:
+        nid = str(row["id"])
+        content, neuron_type = _neuron_fields(nid)
+        trail.append(
+            {
+                "id": nid,
+                "hop": row["hop"],
+                "activation": row["activation"],
+                "content": content,
+                "type": neuron_type,
             }
         )
 
@@ -1946,6 +1979,7 @@ async def recall_playground(
         "context": context,
         "fibers": fibers_out,
         "activated": activated,
+        "trail": trail,
     }
 
 

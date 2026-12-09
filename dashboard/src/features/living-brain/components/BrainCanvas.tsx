@@ -34,6 +34,8 @@ interface BrainCanvasProps {
    * `frameloop="demand"` means the buffer may be stale between pulses.
    */
   onRegisterRenderer?: (fn: (() => void) | null) => void
+  trail?: ReadonlyMap<string, number> | null
+  revealedHop?: number
 }
 
 function AutoRotate({ enabled, invalidate }: { enabled: boolean; invalidate: () => void }) {
@@ -144,6 +146,8 @@ export function BrainCanvas({
   pulseDurationMs,
   pulseKickTick = 0,
   onRegisterRenderer,
+  trail = null,
+  revealedHop = 0,
 }: BrainCanvasProps) {
   // Compute shell radii from the force-layout defaults, padded so the
   // mesh sits just outside the outermost node.
@@ -181,9 +185,11 @@ export function BrainCanvas({
           onNodeClick={onNodeClick}
           getPulses={getPulses}
           pulseDurationMs={pulseDurationMs}
+          trail={trail}
+          revealedHop={revealedHop}
         />
         <NeuronLabels layout={layout} />
-        <SynapseEdges layout={layout} />
+        <SynapseEdges layout={layout} trail={trail} revealedHop={revealedHop} />
       </Suspense>
 
       <CameraAutoFit radii={radii} />

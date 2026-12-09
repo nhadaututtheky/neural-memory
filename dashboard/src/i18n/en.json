@@ -172,7 +172,9 @@
     "noMatches": "Nothing matches this search. Clear it to see the whole loaded graph.",
     "detail": "Memory detail",
     "selectNode": "Select a neuron to see its content, trust, tier, and neighbors.",
-    "partial": "This page is {{shown}} of {{total}} neurons. Raise the limit to load more of the brain."
+    "partial": "This page is {{shown}} of {{total}} neurons. Raise the limit to load more of the brain.",
+    "replay": "Playing the recall path, {{count}} neurons, one hop every quarter second.",
+    "replayMissing": "None of those neurons are on this page. Raise the limit."
   },
   "recall": {
     "title": "Recall",
@@ -195,7 +197,9 @@
     "latency": "{{ms}} ms",
     "activated": "{{count}} neurons activated",
     "spreading": "Spreading activation",
-    "noActivation": "This query did not return per-neuron activation levels."
+    "noActivation": "This query did not return per-neuron activation levels.",
+    "show": "Show this recall",
+    "show3d": "Watch in 3D"
   },
   "memory": {
     "tier": "Tier {{tier}}",
@@ -238,6 +242,7 @@
       "done": "Saved",
       "error": "Export failed"
     },
+    "replay": "This recall path stays highlighted. Share PNG saves this frame.",
     "upsell": {
       "badge": "Pro",
       "title": "Living Brain is a Pro feature",

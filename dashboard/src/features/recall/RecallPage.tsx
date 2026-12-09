@@ -1,12 +1,13 @@
 import { useState } from "react"
-import { Link } from "react-router-dom"
+import { Link, useNavigate } from "react-router-dom"
 import { useTranslation } from "react-i18next"
-import { useRecall } from "@/api/hooks/useDashboard"
+import { useIsPro, useRecall } from "@/api/hooks/useDashboard"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { QueryNotice } from "@/components/common/QueryNotice"
 import { HelpLink } from "@/components/common/HelpLink"
+import { saveRecallTrail } from "./recall-trail"
 
 const DEPTHS = [
   { value: "", labelKey: "recall.depthAuto" },
@@ -18,6 +19,8 @@ const DEPTHS = [
 
 export default function RecallPage() {
   const { t } = useTranslation()
+  const navigate = useNavigate()
+  const isPro = useIsPro()
   const recall = useRecall()
   const [query, setQuery] = useState("")
   const [depth, setDepth] = useState("")
@@ -128,6 +131,34 @@ export default function RecallPage() {
                 <Badge variant="outline">
                   {t("recall.activated", { count: result.neurons_activated })}
                 </Badge>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-11 sm:h-9"
+                  disabled={!result.trail?.length}
+                  onClick={() => {
+                    saveRecallTrail(result.trail ?? [])
+                    navigate("/graph?replay=1")
+                  }}
+                >
+                  {t("recall.show")}
+                </Button>
+                {isPro && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="h-11 sm:h-9"
+                    disabled={!result.trail?.length}
+                    onClick={() => {
+                      saveRecallTrail(result.trail ?? [])
+                      navigate("/living-brain?replay=1")
+                    }}
+                  >
+                    {t("recall.show3d")}
+                  </Button>
+                )}
               </div>
               {result.context && (
                 <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-lg bg-muted/60 p-3 font-mono text-sm">

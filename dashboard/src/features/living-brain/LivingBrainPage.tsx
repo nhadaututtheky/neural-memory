@@ -22,6 +22,8 @@ import { SettingsDrawer } from "./components/SettingsDrawer"
 import { ShareBrain } from "./components/ShareBrain"
 import { useLivingBrainStore } from "./stores/livingBrainStore"
 import { useBrainSettings } from "./stores/brainSettingsStore"
+import { loadRecallTrail } from "@/features/recall/recall-trail"
+import { useReplayHop } from "@/features/recall/use-replay-hop"
 import type { BrainLayout, PositionedNeuron } from "./engine/types"
 import { DocsLink } from "@/components/common/HelpLink"
 
@@ -84,6 +86,14 @@ function LivingBrainStage({
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const reducedMotion = useReducedMotion()
+  const replay = searchParams.get("replay") === "1"
+  const trailSteps = useMemo(() => (replay ? loadRecallTrail() : null), [replay])
+  const revealedHop = useReplayHop(trailSteps, reducedMotion)
+
+  const trail = useMemo(() => {
+    if (!trailSteps?.length) return null
+    return new Map(trailSteps.map((step) => [step.id, step.hop]))
+  }, [trailSteps])
 
   const selectedId = useLivingBrainStore((s) => s.selectedId)
   const hoveredId = useLivingBrainStore((s) => s.hoveredId)
@@ -113,7 +123,7 @@ function LivingBrainStage({
     rendererRef.current?.()
   }, [])
 
-  const pulseEnabled = activationPulse && !reducedMotion
+  const pulseEnabled = activationPulse && !reducedMotion && !replay
   const { getPulses, kickTick, pulseDurationMs } = useActivationStream(layout, {
     enabled: pulseEnabled,
   })
@@ -170,8 +180,12 @@ function LivingBrainStage({
         totalSynapses={totalSynapses}
         onModeChange={(next) => {
           if (next === "2d") {
+            const params = new URLSearchParams()
             const focus = searchParams.get("focus")
-            navigate(focus ? `/graph?focus=${encodeURIComponent(focus)}` : "/graph")
+            if (focus) params.set("focus", focus)
+            if (replay) params.set("replay", "1")
+            const query = params.toString()
+            navigate(`/graph${query ? `?${query}` : ""}`)
             return
           }
           onModeChange(next)
@@ -179,6 +193,12 @@ function LivingBrainStage({
         onRequestRender={requestRender}
         getCanvasEl={getCanvasEl}
       />
+
+      {replay && trailSteps && trailSteps.length > 0 && (
+        <p className="text-sm text-muted-foreground" data-replay-hop={revealedHop}>
+          {t("livingBrain.replay")}
+        </p>
+      )}
 
       <Card className="relative flex-1 flex flex-col min-h-0 overflow-hidden">
         <CardContent className="flex-1 p-0 min-h-0">
@@ -215,6 +235,8 @@ function LivingBrainStage({
                   pulseDurationMs={pulseDurationMs}
                   pulseKickTick={kickTick}
                   onRegisterRenderer={registerRenderer}
+                  trail={trail}
+                  revealedHop={revealedHop}
                 />
               </div>
               <div className="pointer-events-none absolute inset-0">
@@ -277,9 +299,9 @@ function PageHeader({
           {t("livingBrain.subtitle")}
         </p>
       </div>
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-2">
         {layout && (
-          <span className="font-mono text-sm text-muted-foreground">
+          <span className="w-full font-mono text-sm text-muted-foreground sm:w-auto">
             {t("graph.nodesCount", {
               nodes: layout.neurons.length.toLocaleString(),
               nodeTotal: (totalNeurons ?? layout.neurons.length).toLocaleString(),

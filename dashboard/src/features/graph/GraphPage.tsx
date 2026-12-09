@@ -1,6 +1,6 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react"
 import { useNavigate, useSearchParams } from "react-router-dom"
-import { useGraph } from "@/api/hooks/useDashboard"
+import { useGraph, useIsPro } from "@/api/hooks/useDashboard"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -8,6 +8,9 @@ import { NetworkGraph } from "./NetworkGraph"
 import { filterGraph } from "./filter-graph"
 import { MemoryDetail } from "@/features/memory/MemoryDetail"
 import { ModeToggle, type GraphMode } from "@/features/living-brain/components/ModeToggle"
+import { useReducedMotion } from "@/features/living-brain/hooks/useReducedMotion"
+import { loadRecallTrail } from "@/features/recall/recall-trail"
+import { useReplayHop } from "@/features/recall/use-replay-hop"
 import { NEURON_TYPE_COLORS, colorForNeuronType } from "@/lib/neuron-colors"
 import { useTranslation } from "react-i18next"
 import { HelpLink } from "@/components/common/HelpLink"
@@ -39,6 +42,11 @@ export default function GraphPage() {
   })
   const navigate = useNavigate()
   const { t } = useTranslation()
+  const isPro = useIsPro()
+  const reducedMotion = useReducedMotion()
+  const replay = searchParams.get("replay") === "1"
+  const trail = useMemo(() => (replay ? loadRecallTrail() : null), [replay])
+  const revealedHop = useReplayHop(trail, reducedMotion)
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -76,11 +84,14 @@ export default function GraphPage() {
     (next: GraphMode) => {
       setMode(next)
       if (next === "3d") {
-        const focus = selectedId ? `?focus=${encodeURIComponent(selectedId)}` : ""
-        navigate(`/living-brain${focus}`)
+        const params = new URLSearchParams()
+        if (selectedId) params.set("focus", selectedId)
+        if (replay) params.set("replay", "1")
+        const query = params.toString()
+        navigate(`/living-brain${query ? `?${query}` : ""}`)
       }
     },
-    [navigate, selectedId],
+    [navigate, selectedId, replay],
   )
 
   const toggleType = (key: string) => {
@@ -169,6 +180,27 @@ export default function GraphPage() {
         }}
       />
 
+      {replay && trail && (
+        <p className="text-sm text-muted-foreground" data-replay-hop={revealedHop}>
+          {t("graph.replay", { count: trail.length })}
+          {graph && trail.every((step) => !graph.neurons.some((neuron) => neuron.id === step.id))
+            ? ` ${t("graph.replayMissing")}`
+            : ""}
+          {isPro && (
+            <>
+              {" "}
+              <button
+                type="button"
+                className="font-medium text-primary underline-offset-4 hover:underline"
+                onClick={() => navigate("/living-brain?replay=1")}
+              >
+                {t("recall.show3d")}
+              </button>
+            </>
+          )}
+        </p>
+      )}
+
       <div className="flex min-h-0 flex-1 flex-col gap-4 lg:flex-row">
         <Card className="flex min-h-[320px] flex-1 flex-col">
           <CardHeader className="flex shrink-0 flex-row items-center justify-between px-4 py-3">
@@ -194,6 +226,8 @@ export default function GraphPage() {
                 data={filtered}
                 height="100%"
                 focusId={selectedId}
+                trail={replay ? trail : null}
+                revealedHop={revealedHop}
                 onNodeClick={(id) => selectNeuron(id)}
               />
             ) : (

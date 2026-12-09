@@ -227,6 +227,8 @@ def test_recall_ranks_activations_and_masks_answer(
     assert "sk_live_" not in body["context"]
     assert [row["id"] for row in body["activated"]] == ["n1", "n2"]
     assert body["activated"][0]["activation"] == 0.9
+    assert [row["id"] for row in body["trail"]] == ["n1", "n2"]
+    assert body["trail"][0]["hop"] == 0
     assert body["fibers"][0]["summary"] == "deploy note"
     assert body["depth_used"] == 1
 

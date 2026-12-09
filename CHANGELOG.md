@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Watch a recall on the graph.** `POST /api/dashboard/recall` returns `trail`,
+  the neurons that fired, ordered by hop then activation. The free graph plays
+  that path. The Pro 3D view keeps it highlighted so Share PNG captures the
+  frame. Reduced motion skips the steps and shows the finished path.
 - **Use with Rune.** A guide at `docs/guides/use-with-rune.md` for Rune’s
   `neural-memory` skill: cook Step 0.5 recalls, and cook, fix, debug, and
   rescue capture learnings. The benchmark section is explicitly empty until
