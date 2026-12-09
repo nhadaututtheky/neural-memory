@@ -10,6 +10,9 @@ interface NeuronNodesProps {
   /** Read-only pulse map (id → startMs). Consumed per-frame. */
   getPulses?: () => ReadonlyMap<string, number>
   pulseDurationMs?: number
+  /** Neuron id → hop. When set, nodes past `revealedHop` are dimmed. */
+  trail?: ReadonlyMap<string, number> | null
+  revealedHop?: number
 }
 
 const DIM_COLOR = new THREE.Color("#1b1f33")
@@ -33,11 +36,15 @@ function InstancedNeurons({
   onNodeClick,
   getPulses,
   pulseDurationMs = 900,
+  trail = null,
+  revealedHop = 0,
 }: {
   layout: BrainLayout
   onNodeClick?: (neuron: PositionedNeuron) => void
   getPulses?: () => ReadonlyMap<string, number>
   pulseDurationMs?: number
+  trail?: ReadonlyMap<string, number> | null
+  revealedHop?: number
 }) {
   const meshRef = useRef<THREE.InstancedMesh>(null)
   const pickRef = useRef<THREE.InstancedMesh>(null)
@@ -51,8 +58,14 @@ function InstancedNeurons({
   const setSelected = useLivingBrainStore((s) => s.setSelected)
 
   // Mirror state into refs so the useFrame pulse tick doesn't rely on React closures.
+  const trailRef = useRef(trail)
+  const revealedRef = useRef(revealedHop)
   const hoveredRef = useRef(hoveredId)
   const selectedRef = useRef(selectedId)
+  useEffect(() => {
+    trailRef.current = trail
+    revealedRef.current = revealedHop
+  }, [trail, revealedHop])
   useEffect(() => {
     hoveredRef.current = hoveredId
   }, [hoveredId])
@@ -75,6 +88,14 @@ function InstancedNeurons({
     if (n.id === sel) baseScale *= SELECT_SCALE
     else if (n.id === hov) baseScale *= HOVER_SCALE
     dummyObject.position.set(n.x, n.y, n.z)
+    const trailMap = trailRef.current
+    const through = revealedRef.current
+    if (trailMap && trailMap.size > 0) {
+      const hop = trailMap.get(n.id)
+      const shown = hop !== undefined && hop <= through
+      if (!shown) baseScale *= 0.55
+      else baseScale *= 8
+    }
     dummyObject.scale.setScalar(baseScale * (1 + scaleMul))
     dummyObject.updateMatrix()
     mesh.setMatrixAt(index, dummyObject.matrix)
@@ -96,6 +117,12 @@ function InstancedNeurons({
       tmpColor.lerp(WHITE_COLOR, HOVER_LERP)
     }
     if (colorLerp > 0) tmpColor.lerp(WHITE_COLOR, colorLerp)
+    if (trailMap && trailMap.size > 0) {
+      const hop = trailMap.get(n.id)
+      const shown = hop !== undefined && hop <= through
+      if (!shown) tmpColor.lerp(DIM_COLOR, 0.85)
+      else tmpColor.setRGB(0.45, 0.92, 0.84)
+    }
     mesh.setColorAt(index, tmpColor)
   }
 
@@ -122,7 +149,7 @@ function InstancedNeurons({
     if (pickRef.current) pickRef.current.instanceMatrix.needsUpdate = true
     invalidate()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hoveredId, selectedId, layout.neighbors, invalidate])
+  }, [hoveredId, selectedId, layout.neighbors, invalidate, trail, revealedHop])
 
   // Per-frame pulse envelope. Writes ONLY pulsed indices + restores freshly-expired ones.
   const pendingRestoreRef = useRef<Set<number>>(new Set())
@@ -212,11 +239,11 @@ function InstancedNeurons({
       frustumCulled={false}
     >
       <sphereGeometry args={[1, 16, 16]} />
-      <meshStandardMaterial
-        roughness={0.3}
-        metalness={0}
-        toneMapped={false}
-      />
+      {trail && trail.size > 0 ? (
+        <meshBasicMaterial toneMapped={false} />
+      ) : (
+        <meshStandardMaterial roughness={0.3} metalness={0} toneMapped={false} />
+      )}
     </instancedMesh>
     </>
   )
@@ -227,6 +254,8 @@ export function NeuronNodes({
   onNodeClick,
   getPulses,
   pulseDurationMs,
+  trail = null,
+  revealedHop = 0,
 }: NeuronNodesProps) {
   if (layout.neurons.length === 0) return null
   return (
@@ -236,6 +265,8 @@ export function NeuronNodes({
       onNodeClick={onNodeClick}
       getPulses={getPulses}
       pulseDurationMs={pulseDurationMs}
+      trail={trail}
+      revealedHop={revealedHop}
     />
   )
 }

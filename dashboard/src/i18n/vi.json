@@ -154,7 +154,13 @@
     "relation": "quan hệ",
     "attribute": "thuộc tính",
     "view2D": "2D",
-    "view3D": "Não Sống"
+    "view3D": "Não Sống",
+    "replay": "Đang phát đường truy hồi, {{count}} neuron, mỗi bước một phần tư giây.",
+    "replayMissing": "Không neuron nào của lần truy hồi này nằm trên trang đã tải. Hãy tăng giới hạn."
+  },
+  "recall": {
+    "show": "Xem lần truy hồi này",
+    "show3d": "Xem trong 3D"
   },
   "livingBrain": {
     "title": "Não Sống",
@@ -188,6 +194,7 @@
       "done": "Đã lưu",
       "error": "Xuất lỗi"
     },
+    "replay": "Đường truy hồi này được giữ sáng. Lưu PNG chụp khung hình này.",
     "upsell": {
       "badge": "Pro",
       "title": "Não Sống là tính năng Pro",

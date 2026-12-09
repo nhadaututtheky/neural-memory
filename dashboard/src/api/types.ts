@@ -601,6 +601,14 @@ export interface RecallActivation {
   activation: number
 }
 
+export interface RecallTrailStep {
+  id: string
+  hop: number
+  activation: number
+  content: string
+  type: string
+}
+
 export interface RecallResponse {
   query: string
   answer: string | null
@@ -611,6 +619,7 @@ export interface RecallResponse {
   context: string
   fibers: { id: string; summary: string }[]
   activated: RecallActivation[]
+  trail: RecallTrailStep[]
 }
 
 export interface ConsolidationPreview {

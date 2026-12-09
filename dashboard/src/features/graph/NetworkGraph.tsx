@@ -3,12 +3,34 @@ import Graph from "graphology"
 import Sigma from "sigma"
 import forceAtlas2 from "graphology-layout-forceatlas2"
 import type { GraphResponse } from "@/api/types"
+import type { RecallTrailStep } from "@/features/recall/recall-trail"
+
+/** Sigma's WebGL renderer needs a hex or rgb string. `--nm-accent` is oklch. */
+function canvasColor(value: string, fallback: string): string {
+  const canvas = document.createElement("canvas")
+  const ctx = canvas.getContext("2d")
+  if (!ctx || !value) return fallback
+  ctx.fillStyle = fallback
+  ctx.fillStyle = value
+  const resolved = ctx.fillStyle
+  return resolved.startsWith("#") || resolved.startsWith("rgb") ? resolved : fallback
+}
+
+/** Stable initial position so ForceAtlas2 starts the same way each visit. */
+function seedCoord(id: string, salt: number): number {
+  let hash = salt
+  for (let i = 0; i < id.length; i++) hash = (hash * 31 + id.charCodeAt(i)) >>> 0
+  return (hash % 10000) / 100
+}
 import { NEURON_TYPE_COLORS as TYPE_COLORS } from "@/lib/neuron-colors"
 
 interface NetworkGraphProps {
   data: GraphResponse
   height?: string
   focusId?: string | null
+  trail?: RecallTrailStep[] | null
+  /** Hops at or below this value are lit. The page advances it. */
+  revealedHop?: number
   onNodeClick?: (nodeId: string, content: string, type: string) => void
 }
 
@@ -16,6 +38,8 @@ export function NetworkGraph({
   data,
   height = "500px",
   focusId = null,
+  trail = null,
+  revealedHop = 0,
   onNodeClick,
 }: NetworkGraphProps) {
   const containerRef = useRef<HTMLDivElement>(null)
@@ -40,8 +64,8 @@ export function NetworkGraph({
         label: neuron.content.slice(0, 40) + (neuron.content.length > 40 ? "..." : ""),
         size,
         color: TYPE_COLORS[neuron.type] ?? TYPE_COLORS.other,
-        x: Math.random() * 100,
-        y: Math.random() * 100,
+        x: seedCoord(neuron.id, 1),
+        y: seedCoord(neuron.id, 2),
         // Store full data for click handler
         fullContent: neuron.content,
         nodeType: neuron.type,
@@ -109,6 +133,41 @@ export function NetworkGraph({
       sigmaRef.current = null
     }
   }, [graph, onNodeClick])
+
+  useEffect(() => {
+    const sigma = sigmaRef.current
+    if (!sigma || !trail || trail.length === 0) return
+
+    const byId = new Map(trail.map((step) => [step.id, step.hop]))
+    const accent = canvasColor(
+      getComputedStyle(document.documentElement).getPropertyValue("--nm-accent").trim(),
+      "#2dd4bf",
+    )
+    const dim = "rgba(120, 113, 108, 0.35)"
+
+    let lit = 0
+    graph.forEachNode((id) => {
+      const hop = byId.get(id)
+      const onTrail = hop !== undefined && hop <= revealedHop
+      if (onTrail) lit += 1
+      graph.setNodeAttribute(id, "color", onTrail ? accent : dim)
+      graph.setNodeAttribute(id, "size", onTrail ? 16 : 4)
+    })
+    graph.forEachEdge((edge, _attrs, source, target) => {
+      const sourceHop = byId.get(source)
+      const targetHop = byId.get(target)
+      const shown =
+        sourceHop !== undefined &&
+        targetHop !== undefined &&
+        sourceHop <= revealedHop &&
+        targetHop <= revealedHop &&
+        Math.abs(sourceHop - targetHop) === 1
+      graph.setEdgeAttribute(edge, "color", shown ? accent : "rgba(128, 128, 128, 0.15)")
+      graph.setEdgeAttribute(edge, "size", shown ? 3 : 0.5)
+    })
+    sigma.refresh()
+    containerRef.current?.setAttribute("data-lit", String(lit))
+  }, [trail, graph, revealedHop])
 
   return (
     <div

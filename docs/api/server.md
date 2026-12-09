@@ -449,6 +449,16 @@ Serve the legacy Alpine.js dashboard (backward compat).
 
 ## Dashboard API
 
+### Recall
+
+#### POST /api/dashboard/recall
+
+Runs spreading activation for the dashboard. Besides the answer, the response
+includes `trail`: the neurons that fired, in hop order. Hop is the length of
+the recorded activation path minus one. Neurons at the same hop are ordered by
+activation, strongest first. The list is capped at 40. The free graph plays
+this path. The Pro 3D view keeps it highlighted.
+
 ### Brain Files
 
 #### GET /api/dashboard/brain-files

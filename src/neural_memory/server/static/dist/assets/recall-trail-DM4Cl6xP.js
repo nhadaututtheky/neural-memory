@@ -1,0 +1,1 @@
+const n="nm.recall.trail";function l(r){sessionStorage.setItem(n,JSON.stringify(r))}function a(){const r=sessionStorage.getItem(n);if(!r)return null;try{const e=JSON.parse(r);return Array.isArray(e)?e.filter(t=>typeof t=="object"&&t!==null&&typeof t.id=="string"&&typeof t.hop=="number"):null}catch{return null}}export{a as l,l as s};
