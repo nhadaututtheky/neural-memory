@@ -16,6 +16,6 @@ def test_site_build_reads_root_changelog() -> None:
     script = (ROOT / "website" / "scripts" / "prepare-content.mjs").read_text(encoding="utf-8")
     assert "CHANGELOG.md" in script
     assert "renderChangelog" in script
-    assert 'EXCLUDE_FILE' in script and '"changelog.md"' in script
+    assert "EXCLUDE_FILE" in script and '"changelog.md"' in script
     root = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     assert root.count("\n## [") >= 1
