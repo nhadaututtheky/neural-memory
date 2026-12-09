@@ -4,9 +4,11 @@ type Theme = "light" | "dark" | "system"
 
 interface LayoutState {
   sidebarOpen: boolean
+  navOpen: boolean
   theme: Theme
   toggleSidebar: () => void
   setSidebarOpen: (open: boolean) => void
+  setNavOpen: (open: boolean) => void
   setTheme: (theme: Theme) => void
   cycleTheme: () => void
 }
@@ -33,9 +35,11 @@ applyTheme(getInitialTheme())
 
 export const useLayoutStore = create<LayoutState>((set, get) => ({
   sidebarOpen: true,
+  navOpen: false,
   theme: getInitialTheme(),
   toggleSidebar: () => set((s) => ({ sidebarOpen: !s.sidebarOpen })),
   setSidebarOpen: (open) => set({ sidebarOpen: open }),
+  setNavOpen: (open) => set({ navOpen: open }),
   setTheme: (theme) => {
     applyTheme(theme)
     set({ theme })

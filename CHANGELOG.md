@@ -7,8 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Dashboard recall, graph explorer, and project cards.** `/recall` runs a
+  query and lists spreading-activation results. The graph page searches,
+  filters by neuron type, and opens a neighborhood with trust, tier, and
+  provenance. Overview lists projects. Health can preview consolidation
+  without deleting anything.
+
 ### Fixed
 
+- **Dashboard brain list used the name as the id and omitted the grade**, so
+  delete missed imported brains and every grade rendered as F. Stats and the
+  brain list now resolve the storage id and include the diagnostic grade.
+- **Timeline synapse series was always zero**, and `offset` on
+  `/api/dashboard/timeline` was ignored. Daily stats count synapses, and the
+  timeline pages.
+- **Dashboard dev server did not proxy `/brain` or `/memory`**, so delete and
+  recall failed under Vite. The proxy includes both.
+- **`/memory/show` and `/memory/fiber` still returned raw memory text.** They
+  use the same `redact_payload` helper as the dashboard API
+  (`[safety] redact_output`).
+- **Dashboard layout on a phone kept a permanent sidebar**, and failed API
+  calls looked like empty brains. The sidebar is a drawer below 768px, and
+  data pages show an error with retry.
 - **`find_fibers(contains_neuron=...)` on SQLStorage + SQLite** built a statement
   with one more `?` placeholder than bound values ("Incorrect number of bindings
   supplied") because the sub-select re-used the brain-id placeholder. It now

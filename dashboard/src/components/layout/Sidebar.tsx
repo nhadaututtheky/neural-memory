@@ -3,6 +3,7 @@ import { Brain } from "@phosphor-icons/react"
 import { cn } from "@/lib/utils"
 import { useLayoutStore } from "@/stores/useLayoutStore"
 import { useIsPro } from "@/api/hooks/useDashboard"
+import { useMediaQuery } from "@/lib/use-media-query"
 import { useTranslation } from "react-i18next"
 import {
   NAV_GROUP_LABEL_KEYS,
@@ -13,20 +14,30 @@ import {
 
 export function Sidebar() {
   const sidebarOpen = useLayoutStore((s) => s.sidebarOpen)
+  const navOpen = useLayoutStore((s) => s.navOpen)
+  const narrow = useMediaQuery("(max-width: 767px)")
+  const expanded = narrow ? navOpen : sidebarOpen
   const isPro = useIsPro()
   const { t } = useTranslation()
 
   return (
     <aside
       className={cn(
-        "fixed inset-y-0 left-0 z-30 flex flex-col border-r border-sidebar-border bg-sidebar transition-all duration-[var(--transition-normal)]",
-        sidebarOpen ? "w-56" : "w-16",
+        "fixed inset-y-0 left-0 z-40 flex flex-col border-r border-sidebar-border bg-sidebar transition-transform duration-[250ms]",
+        narrow
+          ? cn("w-64", navOpen ? "translate-x-0" : "-translate-x-full")
+          : sidebarOpen
+            ? "w-56 translate-x-0"
+            : "w-16 translate-x-0",
       )}
+      style={{ transitionTimingFunction: "var(--ease-out)" }}
+      aria-hidden={narrow && !navOpen}
+      inert={narrow && !navOpen}
     >
       {/* Logo */}
       <div className="flex h-14 items-center gap-3 border-b border-sidebar-border px-4">
         <Brain className="size-6 shrink-0 text-sidebar-primary" />
-        {sidebarOpen && (
+        {expanded && (
           <span className="font-display text-base font-bold text-sidebar-foreground truncate">
             Neural Memory
           </span>
@@ -45,7 +56,7 @@ export function Sidebar() {
 
           return (
             <div key={group} className="mb-3 last:mb-0">
-              {sidebarOpen ? (
+              {expanded ? (
                 // Presentational: the accessible grouping comes from the
                 // aria-label on the list below, so this heading is not
                 // announced twice and never receives focus.
@@ -76,13 +87,13 @@ export function Sidebar() {
                             isActive
                               ? "bg-sidebar-accent text-sidebar-primary"
                               : "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-foreground",
-                            !sidebarOpen && "justify-center px-0",
+                            !expanded && "justify-center px-0",
                           )
                         }
                         title={showProBadge ? `${label} (Pro)` : label}
                       >
                         <Icon className="size-5 shrink-0" aria-hidden="true" />
-                        {sidebarOpen && (
+                        {expanded && (
                           <>
                             <span className="truncate">{label}</span>
                             {showProBadge && (
@@ -104,7 +115,7 @@ export function Sidebar() {
 
       {/* Footer */}
       <div className="border-t border-sidebar-border p-3">
-        {sidebarOpen && (
+        {expanded && (
           <p className="text-xs text-sidebar-foreground/50 text-center">
             Neural Memory
           </p>

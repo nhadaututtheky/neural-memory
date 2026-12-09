@@ -16,6 +16,7 @@
     "settings": "Cài đặt",
     "store": "Cửa hàng Brain",
     "livingBrain": "Não Sống",
+    "recall": "Truy hồi",
     "groups": {
       "core": "Tổng quan",
       "visualize": "Trực quan",
@@ -41,7 +42,14 @@
     "mainNavigation": "Điều hướng chính",
     "lightMode": "Chế độ sáng",
     "darkMode": "Chế độ tối",
-    "systemTheme": "Theo hệ thống"
+    "systemTheme": "Theo hệ thống",
+    "loadFailed": "Không tải được dữ liệu",
+    "loadFailedHint": "Máy chủ không trả về dữ liệu dùng được. Thử lại, hoặc kiểm tra nmem serve đang chạy trên máy này.",
+    "retry": "Thử lại",
+    "skipToContent": "Chuyển tới nội dung",
+    "openMenu": "Mở menu",
+    "closeMenu": "Đóng menu",
+    "switchBrain": "Đổi brain"
   },
   "overview": {
     "title": "Tổng quan",

@@ -19,6 +19,7 @@ import { useTranslation } from "react-i18next"
 import { Brain, Stack, Lightning, CalendarBlank } from "@phosphor-icons/react"
 import type { Icon } from "@phosphor-icons/react"
 import { HelpLink } from "@/components/common/HelpLink"
+import { QueryNotice } from "@/components/common/QueryNotice"
 
 const RANGE_OPTIONS = [
   { days: 7, key: "range7d" },
@@ -72,8 +73,10 @@ function KpiCard({
 
 export default function TimelinePage() {
   const [days, setDays] = useState(30)
-  const { data: dailyStats, isLoading: statsLoading } = useDailyStats(days)
-  const { data: timeline, isLoading: timelineLoading } = useTimeline(20, 0)
+  const daily = useDailyStats(days)
+  const timelineQuery = useTimeline(20, 0)
+  const { data: dailyStats, isLoading: statsLoading } = daily
+  const { data: timeline, isLoading: timelineLoading } = timelineQuery
   const { t } = useTranslation()
 
   const kpis = useMemo(() => {
@@ -137,6 +140,15 @@ export default function TimelinePage() {
           ))}
         </div>
       </div>
+
+      <QueryNotice
+        isError={daily.isError || timelineQuery.isError}
+        error={daily.error ?? timelineQuery.error}
+        onRetry={() => {
+          void daily.refetch()
+          void timelineQuery.refetch()
+        }}
+      />
 
       {/* KPI Cards */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
@@ -315,7 +327,7 @@ export default function TimelinePage() {
                       {entry.neuron_type}
                     </Badge>
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm leading-relaxed line-clamp-2">
+                      <p className="line-clamp-3 text-base leading-relaxed">
                         {entry.content}
                       </p>
                       <p className="mt-1 text-xs text-muted-foreground">

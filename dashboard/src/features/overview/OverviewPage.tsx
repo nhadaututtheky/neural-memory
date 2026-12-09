@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { useStats, useBrains, useSwitchBrain, useDeleteBrain } from "@/api/hooks/useDashboard"
+import { useStats, useSwitchBrain, useDeleteBrain, useProjects } from "@/api/hooks/useDashboard"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -13,17 +13,20 @@ import QuickActionsCard from "./QuickActionsCard"
 import OnboardingChecklist from "./OnboardingChecklist"
 import { ExportDialog } from "@/features/store/ExportDialog"
 import { HelpLink } from "@/components/common/HelpLink"
+import { QueryNotice } from "@/components/common/QueryNotice"
 
 function KpiCard({
   label,
   value,
   icon: Icon,
   loading,
+  hero = false,
 }: {
   label: string
   value: string | number
   icon: Icon
   loading: boolean
+  hero?: boolean
 }) {
   return (
     <Card>
@@ -36,7 +39,7 @@ function KpiCard({
           {loading ? (
             <Skeleton className="mt-1 h-7 w-20" />
           ) : (
-            <p className="font-mono text-2xl font-bold tracking-tight">
+            <p className={`font-mono font-bold tracking-tight ${hero ? "text-5xl" : "text-[2rem]"}`}>
               {typeof value === "number" ? value.toLocaleString() : value}
             </p>
           )}
@@ -47,8 +50,10 @@ function KpiCard({
 }
 
 export default function OverviewPage() {
-  const { data: stats, isLoading: statsLoading } = useStats()
-  const { data: brains, isLoading: brainsLoading } = useBrains()
+  const { data: stats, isLoading: statsLoading, isError, error, refetch } = useStats()
+  const brains = stats?.brains
+  const brainsLoading = statsLoading
+  const projects = useProjects()
   const switchBrain = useSwitchBrain()
   const deleteBrain = useDeleteBrain()
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null)
@@ -83,6 +88,14 @@ export default function OverviewPage() {
         <HelpLink topic="concepts" label={t("help.guide")} />
       </h1>
 
+      <QueryNotice
+        isError={isError}
+        error={error}
+        onRetry={() => {
+          void refetch()
+        }}
+      />
+
       {/* Guide card for new users */}
       <OnboardingChecklist />
 
@@ -93,6 +106,7 @@ export default function OverviewPage() {
           value={stats?.total_neurons ?? 0}
           icon={Brain}
           loading={statsLoading}
+          hero
         />
         <KpiCard
           label={t("overview.synapses")}
@@ -113,6 +127,29 @@ export default function OverviewPage() {
           loading={statsLoading}
         />
       </div>
+
+      {projects.data && projects.data.projects.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>{t("overview.projects")}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {projects.data.projects.map((project) => (
+                <li key={project.id} className="rounded-lg border border-border p-4">
+                  <p className="font-medium">{project.name}</p>
+                  {project.description && (
+                    <p className="mt-1 text-sm text-muted-foreground">{project.description}</p>
+                  )}
+                  <p className="mt-2 font-mono text-sm text-muted-foreground">
+                    {t("overview.projectMemories", { count: project.memory_count })}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Quick Actions */}
       <QuickActionsCard />
@@ -230,8 +267,8 @@ export default function OverviewPage() {
                 </tbody>
               </table>
             </div>
-          ) : (
-            <p className="text-sm text-muted-foreground">{t("overview.noBrains")}</p>
+          ) : isError ? null : (
+            <p className="text-base text-muted-foreground">{t("overview.noBrains")}</p>
           )}
         </CardContent>
       </Card>

@@ -23,6 +23,11 @@ import type {
   VisualizeRequest,
   VisualizeResponse,
   LicenseResponse,
+  ProjectListResponse,
+  NeuronDetail,
+  RecallRequest,
+  RecallResponse,
+  ConsolidationPreview,
 } from "@/api/types"
 
 // Keys
@@ -244,6 +249,38 @@ export function useLicense() {
     queryKey: keys.license,
     queryFn: () => api.get<LicenseResponse>("/api/dashboard/license"),
     staleTime: 60_000,
+  })
+}
+
+export function useProjects() {
+  return useQuery({
+    queryKey: ["dashboard", "projects"] as const,
+    queryFn: () => api.get<ProjectListResponse>("/api/dashboard/projects"),
+  })
+}
+
+export function useNeuronDetail(neuronId: string | null) {
+  return useQuery({
+    queryKey: ["dashboard", "neuron", neuronId] as const,
+    queryFn: () => api.get<NeuronDetail>(`/api/dashboard/neuron/${neuronId}`),
+    enabled: !!neuronId,
+  })
+}
+
+export function useRecall() {
+  return useMutation({
+    mutationFn: (body: RecallRequest) =>
+      api.post<RecallResponse>("/api/dashboard/recall", body),
+  })
+}
+
+export function useMaintenancePreview() {
+  return useMutation({
+    mutationFn: (brainId: string) =>
+      api.post<ConsolidationPreview>(`/brain/${encodeURIComponent(brainId)}/consolidate`, {
+        strategies: ["all"],
+        dry_run: true,
+      }),
   })
 }
 

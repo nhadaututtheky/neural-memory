@@ -16,6 +16,7 @@
     "settings": "Settings",
     "store": "Brain Store",
     "livingBrain": "Living Brain",
+    "recall": "Recall",
     "groups": {
       "core": "Overview",
       "visualize": "Visualize",
@@ -41,7 +42,14 @@
     "mainNavigation": "Main navigation",
     "lightMode": "Light mode",
     "darkMode": "Dark mode",
-    "systemTheme": "System theme"
+    "systemTheme": "System theme",
+    "loadFailed": "Could not load this data",
+    "loadFailedHint": "The server did not return a usable response. Retry, or check that nmem serve is running on this machine.",
+    "retry": "Retry",
+    "skipToContent": "Skip to content",
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu",
+    "switchBrain": "Switch brain"
   },
   "overview": {
     "title": "Overview",
@@ -63,7 +71,9 @@
     "switchedTo": "Switched to brain: {{name}}",
     "switchFailed": "Failed to switch brain",
     "deleted": "Deleted brain: {{name}}",
-    "deleteFailed": "Failed to delete brain"
+    "deleteFailed": "Failed to delete brain",
+    "projects": "Projects",
+    "projectMemories": "{{count}} memories"
   },
   "health": {
     "title": "Health",
@@ -92,7 +102,15 @@
     "estimatedGain": "+{{gain}} pts if fixed",
     "currentScore": "Current: {{score}}%",
     "weight": "Weight: {{weight}}%",
-    "fixAction": "Fix"
+    "fixAction": "Fix",
+    "maintenanceTitle": "Maintenance preview",
+    "maintenanceBody": "Preview what consolidation would prune or merge. Nothing is deleted from this screen.",
+    "maintenancePreview": "Preview maintenance",
+    "maintenanceRunning": "Checking the brain…",
+    "neuronsPruned": "Neurons that would be pruned",
+    "synapsesPruned": "Synapses that would be pruned",
+    "fibersMerged": "Fibers that would merge",
+    "summaries": "Summaries that would be created"
   },
   "enrichment": {
     "rememberTitle": "Ask your agent to remember frequently",
@@ -140,7 +158,47 @@
     "relation": "relation",
     "attribute": "attribute",
     "view2D": "2D",
-    "view3D": "3D Living"
+    "view3D": "3D Living",
+    "searchLabel": "Search neurons",
+    "searchPlaceholder": "Search content, type, or id",
+    "neighborhood": "Neighborhood",
+    "filterTypes": "Filter by neuron type",
+    "noMatches": "Nothing matches this search. Clear it to see the whole loaded graph.",
+    "detail": "Memory detail",
+    "selectNode": "Select a neuron to see its content, trust, tier, and neighbors.",
+    "partial": "Showing {{shown}} of {{total}} neurons. Raise the limit to load more."
+  },
+  "recall": {
+    "title": "Recall",
+    "intro": "Ask the active brain a question. The answer is what spreading activation reconstructed, and the list is the neurons that carried it.",
+    "ask": "Query",
+    "queryLabel": "Question",
+    "placeholder": "Where did we decide to store sessions?",
+    "depthLabel": "Depth",
+    "depthAuto": "Auto",
+    "depthInstant": "Instant",
+    "depthContext": "Context",
+    "depthHabit": "Habit",
+    "depthDeep": "Deep",
+    "run": "Run recall",
+    "running": "Spreading activation…",
+    "empty": "No query yet. Run one to see confidence, latency, and which neurons activated.",
+    "answer": "Answer",
+    "noAnswer": "No answer was reconstructed. The activated neurons are still listed.",
+    "confidence": "{{value}}% confidence",
+    "latency": "{{ms}} ms",
+    "activated": "{{count}} neurons activated",
+    "spreading": "Spreading activation",
+    "noActivation": "This query did not return per-neuron activation levels."
+  },
+  "memory": {
+    "tier": "Tier {{tier}}",
+    "trust": "{{score}}% trust",
+    "provenance": "Source {{source}}, confidence {{confidence}}, verified {{verified}}",
+    "tags": "Tags: {{tags}}",
+    "neighbors": "Neighbors",
+    "noContent": "This neuron has no text.",
+    "openInGraph": "Open in graph"
   },
   "livingBrain": {
     "title": "Living Brain",

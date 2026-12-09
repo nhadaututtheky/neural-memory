@@ -1,36 +1,33 @@
-import { useState, useCallback, useEffect } from "react"
-import { useNavigate } from "react-router-dom"
+import { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react"
+import { useNavigate, useSearchParams } from "react-router-dom"
 import { useGraph } from "@/api/hooks/useDashboard"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Badge } from "@/components/ui/badge"
-import { Skeleton } from "@/components/ui/skeleton"
 import { Button } from "@/components/ui/button"
+import { Skeleton } from "@/components/ui/skeleton"
 import { NetworkGraph } from "./NetworkGraph"
+import { filterGraph } from "./filter-graph"
+import { MemoryDetail } from "@/features/memory/MemoryDetail"
 import { ModeToggle, type GraphMode } from "@/features/living-brain/components/ModeToggle"
 import { NEURON_TYPE_COLORS, colorForNeuronType } from "@/lib/neuron-colors"
 import { useTranslation } from "react-i18next"
 import { HelpLink } from "@/components/common/HelpLink"
 import { DocsLink } from "@/components/common/HelpLink"
+import { QueryNotice } from "@/components/common/QueryNotice"
 
 const MODE_STORAGE_KEY = "nm.graph.mode"
-
 const LIMIT_OPTIONS = [100, 250, 500, 1000] as const
-
-// Derived from the palette module so the legend can never drift from what the
-// graph actually renders — the old local copy omitted `relation` and
-// `attribute`, hiding two node types from the legend entirely.
 const LEGEND_KEYS = Object.keys(NEURON_TYPE_COLORS)
-
-interface SelectedNode {
-  id: string
-  content: string
-  type: string
-}
 
 export default function GraphPage() {
   const [limit, setLimit] = useState<number>(250)
-  const { data: graph, isLoading } = useGraph(limit)
-  const [selectedNode, setSelectedNode] = useState<SelectedNode | null>(null)
+  const graphQuery = useGraph(limit)
+  const [searchParams] = useSearchParams()
+  const focusFromUrl = searchParams.get("focus")
+  const [query, setQuery] = useState("")
+  const deferredQuery = useDeferredValue(query)
+  const [types, setTypes] = useState<string[]>([])
+  const [neighborhood, setNeighborhood] = useState(Boolean(focusFromUrl))
+  const [selectedId, setSelectedId] = useState<string | null>(focusFromUrl)
   const [mode, setMode] = useState<GraphMode>(() => {
     if (typeof window === "undefined") return "2d"
     return (window.localStorage.getItem(MODE_STORAGE_KEY) as GraphMode) ?? "2d"
@@ -44,6 +41,16 @@ export default function GraphPage() {
     }
   }, [mode])
 
+  const filtered = useMemo(() => {
+    if (!graphQuery.data) return null
+    return filterGraph(graphQuery.data, {
+      query: deferredQuery,
+      types,
+      focusId: neighborhood ? selectedId : null,
+      neighborhood,
+    })
+  }, [graphQuery.data, deferredQuery, types, neighborhood, selectedId])
+
   const handleModeChange = useCallback(
     (next: GraphMode) => {
       setMode(next)
@@ -52,24 +59,28 @@ export default function GraphPage() {
     [navigate],
   )
 
-  const handleNodeClick = useCallback((id: string, content: string, type: string) => {
-    setSelectedNode({ id, content, type })
-  }, [])
+  const toggleType = (key: string) => {
+    setTypes((current) =>
+      current.includes(key) ? current.filter((item) => item !== key) : [...current, key],
+    )
+  }
+
+  const graph = graphQuery.data
 
   return (
     <div className="flex h-[calc(100vh-3.5rem)] flex-col gap-4 p-4">
-      {/* Header row */}
-      <div className="flex items-center justify-between shrink-0">
-        <h1 className="font-display text-2xl font-bold inline-flex items-center gap-2">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <h1 className="inline-flex items-center gap-2">
           {t("graph.title")}
           <HelpLink topic="neuronsSynapses" label={t("graph.title")} />
         </h1>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <ModeToggle mode={mode} onChange={handleModeChange} />
           <span className="text-sm text-muted-foreground">{t("graph.nodes")}</span>
           {LIMIT_OPTIONS.map((opt) => (
             <Button
               key={opt}
+              type="button"
               variant={limit === opt ? "default" : "outline"}
               size="sm"
               onClick={() => setLimit(opt)}
@@ -80,71 +91,117 @@ export default function GraphPage() {
         </div>
       </div>
 
-      {/* Graph — full remaining space */}
-      <Card className="flex-1 flex flex-col min-h-0">
-        <CardHeader className="py-3 px-4 shrink-0 flex flex-row items-center justify-between">
-          <CardTitle className="text-sm flex items-center gap-2">
-            {t("graph.networkVisualization")}
-            {graph && (
-              <span className="font-normal text-muted-foreground">
-                {t("graph.nodesCount", {
-                  nodes: graph.neurons.length.toLocaleString(),
-                  edges: graph.synapses.length.toLocaleString(),
-                })}
-              </span>
-            )}
-          </CardTitle>
-          {/* Inline legend */}
-          <div className="flex flex-wrap items-center gap-3">
-            {LEGEND_KEYS.map((key) => (
-              <div key={key} className="flex items-center gap-1">
-                <div
-                  className="size-2 rounded-full"
-                  style={{ backgroundColor: colorForNeuronType(key) }}
-                />
-                <span className="text-[10px] capitalize text-muted-foreground">
-                  {t(`graph.${key}`)}
-                </span>
-              </div>
-            ))}
-          </div>
-        </CardHeader>
-        <CardContent className="flex-1 p-2 min-h-0">
-          {isLoading ? (
-            <Skeleton className="h-full w-full" />
-          ) : graph && graph.neurons.length > 0 ? (
-            <NetworkGraph
-              data={graph}
-              height="100%"
-              onNodeClick={handleNodeClick}
-            />
-          ) : (
-            <div className="flex h-full flex-col items-center justify-center gap-2 rounded-lg border border-border bg-muted/30">
-              <p className="text-sm text-muted-foreground">
-                {t("graph.noNeurons")}
-              </p>
-              <DocsLink topic="quickstart">{t("help.emptyFirstMemory")}</DocsLink>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-end">
+        <div className="min-w-0 flex-1 space-y-1">
+          <label htmlFor="graph-search" className="text-sm font-medium">
+            {t("graph.searchLabel")}
+          </label>
+          <input
+            id="graph-search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder={t("graph.searchPlaceholder")}
+            className="h-11 w-full rounded-lg border border-input bg-background px-3 text-base"
+          />
+        </div>
+        <Button
+          type="button"
+          variant={neighborhood ? "default" : "outline"}
+          onClick={() => setNeighborhood((value) => !value)}
+          disabled={!selectedId && !query && types.length === 0}
+        >
+          {t("graph.neighborhood")}
+        </Button>
+      </div>
 
-      {/* Node detail bar — bottom, only when selected */}
-      {selectedNode && (
-        <Card className="shrink-0">
-          <CardContent className="flex items-start gap-4 p-3">
-            <Badge variant="secondary" className="shrink-0 mt-0.5">
-              {selectedNode.type}
-            </Badge>
-            <p className="flex-1 text-sm leading-relaxed">
-              {selectedNode.content}
-            </p>
-            <p className="shrink-0 font-mono text-[10px] text-muted-foreground mt-0.5">
-              {selectedNode.id.slice(0, 12)}...
-            </p>
+      <div className="flex flex-wrap gap-2" role="group" aria-label={t("graph.filterTypes")}>
+        {LEGEND_KEYS.map((key) => {
+          const active = types.length === 0 || types.includes(key)
+          return (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={types.includes(key)}
+              onClick={() => toggleType(key)}
+              className={`inline-flex items-center gap-2 rounded-full border px-3 text-sm ${
+                active ? "border-primary bg-primary/10" : "border-border opacity-50"
+              }`}
+            >
+              <span
+                className="size-2 rounded-full"
+                style={{ backgroundColor: colorForNeuronType(key) }}
+              />
+              {t(`graph.${key}`)}
+            </button>
+          )
+        })}
+      </div>
+
+      <QueryNotice
+        isError={graphQuery.isError}
+        error={graphQuery.error}
+        onRetry={() => {
+          void graphQuery.refetch()
+        }}
+      />
+
+      <div className="flex min-h-0 flex-1 flex-col gap-4 lg:flex-row">
+        <Card className="flex min-h-[320px] flex-1 flex-col">
+          <CardHeader className="flex shrink-0 flex-row items-center justify-between px-4 py-3">
+            <CardTitle className="flex items-center gap-2 text-sm">
+              {t("graph.networkVisualization")}
+              {filtered && (
+                <span className="font-normal text-muted-foreground">
+                  {t("graph.nodesCount", {
+                    nodes: filtered.neurons.length.toLocaleString(),
+                    edges: filtered.synapses.length.toLocaleString(),
+                  })}
+                </span>
+              )}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="min-h-0 flex-1 p-2">
+            {graphQuery.isLoading ? (
+              <Skeleton className="h-full min-h-[280px] w-full" />
+            ) : filtered && filtered.neurons.length > 0 ? (
+              <NetworkGraph
+                data={filtered}
+                height="100%"
+                focusId={selectedId}
+                onNodeClick={(id) => setSelectedId(id)}
+              />
+            ) : (
+              <div className="flex h-full min-h-[240px] flex-col items-center justify-center gap-2 rounded-lg border border-border bg-muted/30 px-4 text-center">
+                <p className="text-base text-muted-foreground">
+                  {query || types.length > 0 ? t("graph.noMatches") : t("graph.noNeurons")}
+                </p>
+                <DocsLink topic="quickstart">{t("help.emptyFirstMemory")}</DocsLink>
+              </div>
+            )}
           </CardContent>
         </Card>
-      )}
+
+        <Card className="w-full shrink-0 lg:w-80">
+          <CardHeader className="py-3">
+            <CardTitle className="text-sm">{t("graph.detail")}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {selectedId ? (
+              <MemoryDetail neuronId={selectedId} onSelect={setSelectedId} />
+            ) : (
+              <p className="text-sm text-muted-foreground">{t("graph.selectNode")}</p>
+            )}
+            {graph && graph.total_neurons > graph.neurons.length && (
+              <p className="mt-3 text-sm text-muted-foreground">
+                {t("graph.partial", {
+                  shown: graph.neurons.length.toLocaleString(),
+                  total: graph.total_neurons.toLocaleString(),
+                })}
+              </p>
+            )}
+          </CardContent>
+        </Card>
+      </div>
     </div>
   )
 }

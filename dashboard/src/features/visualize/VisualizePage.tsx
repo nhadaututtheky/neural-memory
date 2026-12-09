@@ -105,12 +105,12 @@ function ActivityChart() {
             <AreaChart data={chartData}>
               <defs>
                 <linearGradient id="gNeurons" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.3} />
-                  <stop offset="95%" stopColor="#3b82f6" stopOpacity={0} />
+                  <stop offset="5%" stopColor="var(--color-chart-1)" stopOpacity={0.3} />
+                  <stop offset="95%" stopColor="var(--color-chart-1)" stopOpacity={0} />
                 </linearGradient>
                 <linearGradient id="gFibers" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#10b981" stopOpacity={0.3} />
-                  <stop offset="95%" stopColor="#10b981" stopOpacity={0} />
+                  <stop offset="5%" stopColor="var(--color-chart-5)" stopOpacity={0.3} />
+                  <stop offset="95%" stopColor="var(--color-chart-5)" stopOpacity={0} />
                 </linearGradient>
               </defs>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" opacity={0.3} />
@@ -122,7 +122,7 @@ function ActivityChart() {
                 type="monotone"
                 dataKey="neurons"
                 name="Neurons"
-                stroke="#3b82f6"
+                stroke="var(--color-chart-1)"
                 fill="url(#gNeurons)"
                 strokeWidth={2}
               />
@@ -130,7 +130,7 @@ function ActivityChart() {
                 type="monotone"
                 dataKey="fibers"
                 name="Fibers"
-                stroke="#10b981"
+                stroke="var(--color-chart-5)"
                 fill="url(#gFibers)"
                 strokeWidth={2}
               />
@@ -245,8 +245,8 @@ function HealthRadar() {
               <PolarAngleAxis dataKey="metric" tick={{ fontSize: 11, fill: "var(--color-muted-foreground)" }} />
               <Radar
                 dataKey="value"
-                stroke="#8b5cf6"
-                fill="#8b5cf6"
+                stroke="var(--color-chart-2)"
+                fill="var(--color-chart-2)"
                 fillOpacity={0.25}
                 strokeWidth={2}
               />
@@ -312,7 +312,7 @@ function TopToolsChart() {
                   name === "calls" ? "Calls" : "Success",
                 ]}
               />
-              <Bar dataKey="calls" name="Calls" fill="#06b6d4" radius={[0, 4, 4, 0]} />
+              <Bar dataKey="calls" name="Calls" fill="var(--color-chart-3)" radius={[0, 4, 4, 0]} />
             </BarChart>
           </ResponsiveContainer>
         )}
@@ -355,11 +355,11 @@ function EvolutionMetrics() {
   }
 
   const metrics = [
-    { label: "Proficiency", value: data.proficiency_index, color: "#3b82f6" },
-    { label: "Plasticity", value: data.plasticity, color: "#10b981" },
-    { label: "Density", value: data.knowledge_density, color: "#f59e0b" },
-    { label: "Coherence", value: data.topology_coherence, color: "#8b5cf6" },
-    { label: "Semantic", value: data.semantic_ratio, color: "#ec4899" },
+    { label: "Proficiency", value: data.proficiency_index, color: "var(--color-chart-1)" },
+    { label: "Plasticity", value: data.plasticity, color: "var(--color-chart-5)" },
+    { label: "Density", value: data.knowledge_density, color: "var(--color-chart-4)" },
+    { label: "Coherence", value: data.topology_coherence, color: "var(--color-chart-2)" },
+    { label: "Semantic", value: data.semantic_ratio, color: "var(--color-chart-6)" },
   ]
 
   return (
@@ -427,39 +427,39 @@ function KpiRow() {
       label: "Neurons",
       value: data?.total_neurons ?? 0,
       icon: "N",
-      color: "#3b82f6",
+      color: "var(--color-chart-1)",
     },
     {
       label: "Synapses",
       value: data?.total_synapses ?? 0,
       icon: "S",
-      color: "#10b981",
+      color: "var(--color-chart-5)",
     },
     {
       label: "Fibers",
       value: data?.total_fibers ?? 0,
       icon: "F",
-      color: "#f59e0b",
+      color: "var(--color-chart-4)",
     },
     {
       label: "Health",
       value: health?.purity_score ?? 0,
       suffix: "%",
       icon: health?.grade ?? "-",
-      color: "#8b5cf6",
+      color: "var(--color-chart-2)",
     },
     {
       label: "Tool Calls",
       value: tools?.summary.total_events ?? 0,
       icon: "T",
-      color: "#06b6d4",
+      color: "var(--color-chart-3)",
     },
     {
       label: "Success Rate",
       value: tools ? Math.round(tools.summary.success_rate * 100) : 0,
       suffix: "%",
       icon: "R",
-      color: "#10b981",
+      color: "var(--color-chart-5)",
     },
   ]
 

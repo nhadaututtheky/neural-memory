@@ -38,6 +38,20 @@ from neural_memory.storage.base import NeuralStorage
 
 logger = logging.getLogger(__name__)
 
+
+def _mask_memory_view(payload: dict[str, Any]) -> dict[str, Any]:
+    """Mask secrets in a memory or fiber payload using the dashboard helper.
+
+    Same ``redact_payload`` path as the dashboard API, including
+    ``[safety] redact_output``. These routes are what a local client reads
+    when it opens a memory the graph only identified by id.
+    """
+    from neural_memory.server.routes.dashboard_api import _mask_sensitive
+
+    masked = _mask_sensitive(payload)
+    return masked if isinstance(masked, dict) else payload
+
+
 router = APIRouter(
     prefix="/memory",
     tags=["memory"],
@@ -263,20 +277,22 @@ async def get_fiber(
     if fiber is None:
         raise HTTPException(status_code=404, detail="Fiber not found")
 
-    return {
-        "id": fiber.id,
-        "neuron_ids": list(fiber.neuron_ids),
-        "synapse_ids": list(fiber.synapse_ids),
-        "anchor_neuron_id": fiber.anchor_neuron_id,
-        "time_start": fiber.time_start.isoformat() if fiber.time_start else None,
-        "time_end": fiber.time_end.isoformat() if fiber.time_end else None,
-        "coherence": fiber.coherence,
-        "salience": fiber.salience,
-        "frequency": fiber.frequency,
-        "summary": fiber.summary,
-        "tags": list(fiber.tags),
-        "created_at": fiber.created_at.isoformat(),
-    }
+    return _mask_memory_view(
+        {
+            "id": fiber.id,
+            "neuron_ids": list(fiber.neuron_ids),
+            "synapse_ids": list(fiber.synapse_ids),
+            "anchor_neuron_id": fiber.anchor_neuron_id,
+            "time_start": fiber.time_start.isoformat() if fiber.time_start else None,
+            "time_end": fiber.time_end.isoformat() if fiber.time_end else None,
+            "coherence": fiber.coherence,
+            "salience": fiber.salience,
+            "frequency": fiber.frequency,
+            "summary": fiber.summary,
+            "tags": list(fiber.tags),
+            "created_at": fiber.created_at.isoformat(),
+        }
+    )
 
 
 @router.get(
@@ -311,21 +327,23 @@ async def show_memory(
             for s in [*synapses_out, *synapses_in]
         ]
 
-        return {
-            "memory_id": memory_id,
-            "content": content,
-            "memory_type": typed_mem.memory_type.value,
-            "priority": typed_mem.priority.value,
-            "tags": list(typed_mem.tags) if typed_mem.tags else [],
-            "created_at": fiber.created_at.isoformat() if fiber.created_at else None,
-            "anchor_neuron_id": fiber.anchor_neuron_id,
-            "neuron_count": fiber.neuron_count,
-            "summary": fiber.summary,
-            "metadata": fiber.metadata,
-            "synapses": synapse_list,
-            "trust_score": typed_mem.trust_score,
-            "expires_at": typed_mem.expires_at.isoformat() if typed_mem.expires_at else None,
-        }
+        return _mask_memory_view(
+            {
+                "memory_id": memory_id,
+                "content": content,
+                "memory_type": typed_mem.memory_type.value,
+                "priority": typed_mem.priority.value,
+                "tags": list(typed_mem.tags) if typed_mem.tags else [],
+                "created_at": fiber.created_at.isoformat() if fiber.created_at else None,
+                "anchor_neuron_id": fiber.anchor_neuron_id,
+                "neuron_count": fiber.neuron_count,
+                "summary": fiber.summary,
+                "metadata": fiber.metadata,
+                "synapses": synapse_list,
+                "trust_score": typed_mem.trust_score,
+                "expires_at": typed_mem.expires_at.isoformat() if typed_mem.expires_at else None,
+            }
+        )
 
     # Try as neuron_id
     neuron = await storage.get_neuron(memory_id)
@@ -341,14 +359,18 @@ async def show_memory(
             }
             for s in [*synapses_out, *synapses_in]
         ]
-        return {
-            "memory_id": memory_id,
-            "content": neuron.content,
-            "neuron_type": neuron.type.value if hasattr(neuron.type, "value") else str(neuron.type),
-            "created_at": neuron.created_at.isoformat() if neuron.created_at else None,
-            "metadata": neuron.metadata,
-            "synapses": synapse_list,
-        }
+        return _mask_memory_view(
+            {
+                "memory_id": memory_id,
+                "content": neuron.content,
+                "neuron_type": neuron.type.value
+                if hasattr(neuron.type, "value")
+                else str(neuron.type),
+                "created_at": neuron.created_at.isoformat() if neuron.created_at else None,
+                "metadata": neuron.metadata,
+                "synapses": synapse_list,
+            }
+        )
 
     raise HTTPException(status_code=404, detail="Memory not found")
 

@@ -529,6 +529,99 @@ export interface StoreExportResponse {
   package?: Record<string, unknown>
 }
 
+// GET /api/dashboard/projects
+export interface ProjectSummary {
+  id: string
+  name: string
+  description: string
+  priority: number
+  tags: string[]
+  memory_count: number
+  ongoing: boolean
+}
+
+export interface ProjectListResponse {
+  projects: ProjectSummary[]
+  total: number
+}
+
+// GET /api/dashboard/neuron/:id
+export interface NeuronNeighbor {
+  id: string
+  type: string
+  content: string
+  synapse_type: string
+  weight: number
+  direction: string
+}
+
+export interface NeuronMemoryDetail {
+  fiber_id: string
+  memory_type: string
+  priority: number
+  tier: string
+  trust_score: number | null
+  project_id: string | null
+  project_name: string | null
+  tags: string[]
+  source: string | null
+  provenance: {
+    source: string
+    confidence: string
+    verified: boolean
+    created_by: string
+  } | null
+  expires_at: string | null
+  summary: string
+}
+
+export interface NeuronDetail {
+  id: string
+  type: string
+  content: string
+  created_at: string | null
+  metadata: Record<string, unknown>
+  memory: NeuronMemoryDetail | null
+  neighbors: NeuronNeighbor[]
+}
+
+// POST /api/dashboard/recall
+export interface RecallRequest {
+  query: string
+  depth?: number
+  max_tokens?: number
+}
+
+export interface RecallActivation {
+  id: string
+  content: string
+  type: string
+  activation: number
+}
+
+export interface RecallResponse {
+  query: string
+  answer: string | null
+  confidence: number
+  depth_used: number
+  neurons_activated: number
+  latency_ms: number
+  context: string
+  fibers: { id: string; summary: string }[]
+  activated: RecallActivation[]
+}
+
+export interface ConsolidationPreview {
+  dry_run: boolean
+  duration_ms: number
+  synapses_pruned: number
+  neurons_pruned: number
+  fibers_merged: number
+  fibers_removed: number
+  fibers_created: number
+  summaries_created: number
+}
+
 // POST /api/dashboard/store/rate
 export interface StoreRatingResponse {
   brain_package_id: string
