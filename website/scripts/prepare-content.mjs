@@ -595,7 +595,15 @@ Alternatives: \`uvx --from neural-memory nmem-mcp\` and \`npx neural-memory-mcp\
 
 Day to day the agent uses \`nmem_remember\`, \`nmem_recall\` and \`nmem_recap\`. 63 tools exist; a fresh install lists 10.
 
-Pro ($9/month, 219,000 VND) adds InfinityDB. The free core stays complete. You never have to pay.
+\`nmem_recall\` spreads activation. A question can surface a memory that shares no words with the question, because the path is synapses such as CAUSED_BY and SUGGESTED_BY.
+
+\`nmem_remember\` reads a sentence and detects a type, tags, and links to neurons that already exist.
+
+\`nmem_recap(level=2)\` loads project context, the current task, and recent decisions at session start.
+
+A memory is remembered, encoded, recalled, reinforced, and decayed. Each pass writes back into the same local graph. That write-back is consolidation.
+
+Pro ($9/month, 219,000 VND, or $89/year) adds cone queries, Smart Merge, directional compression, a 5-tier lifecycle, and InfinityDB. Measured p50 at about 5.5K neurons: 134ms free, 47ms Pro. The free core stays complete. You never have to pay.
 
 - [Quickstart](${SITE}/guides/quickstart-guide/)
 - [Agent clients](${SITE}/guides/clients/)
@@ -604,6 +612,10 @@ Pro ($9/month, 219,000 VND) adds InfinityDB. The free core stays complete. You n
 - [Pro](${SITE}/landing/pro/)
 - [Full text for agents](${SITE}/llms-full.txt)
 `,
+  );
+  fs.appendFileSync(
+    path.join(publicDir, "llms-full.txt"),
+    `\n\n# ${SITE}/\n\n${fs.readFileSync(path.join(publicDir, "index.md"), "utf8")}`,
   );
 
   for (const { from, to } of redirects) {

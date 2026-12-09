@@ -114,13 +114,12 @@ Locked: 2026-12-09 | Mood: Confident
 
 ### Pro (`/landing/pro/`)
 
-1. Same header. The galaxy stays dark in light mode.
-2. h1 “Your agent’s brain, upgraded”, the free-forever line, price, and “Get Pro — $9/mo”.
-3. Six cluster buttons (Cone Queries, Smart Merge, Directional Compression, 5-Tier Lifecycle, InfinityDB Engine, Pricing). Hover, focus, or tap fills `#cluster-detail`. Activation scrolls to the matching section.
-4. Sections `#feature-cone`, `#feature-merge`, `#feature-compress`, `#feature-tiers`, `#feature-engine`, and `#feature-pricing` hold the old galaxy panel text.
-5. The full `pro.md` article, h1 removed, at `#details`.
-6. Checkout at `#checkout`: monthly/annual, Free / Pro / Team, Polar and Sepay.
-7. Footer.
+1. Same header. No footer. The page is one viewport on desktop.
+2. Full-bleed galaxy on the left. Cluster buttons sit in that field. The right dock is the only text column.
+3. Horizontal tabs inside the dock: Free, Cone, Merge, Compress, Tiers, Engine, Pricing. Each tab panel holds that cluster’s facts. Checkout lives in Pricing (`#checkout`).
+4. Tabs advance every 7 seconds with a progress bar. Hover, focus, or a click pauses. A cluster button and its tab stay in sync, and the galaxy view eases toward that knot.
+5. Reduced motion: no auto-advance, static galaxy still. Mobile stacks the galaxy, then the cluster row, then the dock.
+6. “Get Pro — $9/mo” stays pinned in the dock.
 
 `/landing/pro-landing.html` is a noindex refresh page pointing at `/landing/pro/`.
 
