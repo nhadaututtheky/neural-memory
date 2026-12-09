@@ -124,6 +124,7 @@ from neural_memory.cli.commands import (
     listing,
     memory,
     migrate,
+    mirror,
     shortcuts,
     tools,
     train,
@@ -141,6 +142,7 @@ codebase.register(app)
 train.register(app)
 update.register(app)
 migrate.register(app)
+mirror.register(app)
 watch.register(app)
 
 

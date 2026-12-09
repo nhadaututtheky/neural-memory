@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A read-only Markdown mirror of a brain.** `nmem mirror <dir>` writes one
+  file per memory, grouped by topic, with frontmatter and `[[wikilinks]]`.
+  SQLite stays the source of truth. The mirror is one-way: each file says so,
+  and the next sync overwrites local edits. Incremental sync rewrites only
+  files whose content changed. Free for every brain.
 - **Level-of-detail brain for more than 1,500 neurons.** The Pro view draws
   the whole brain as points, placed by topic off the main thread. Low-poly
   spheres and edges appear only for the focused topic or neighborhood. A
