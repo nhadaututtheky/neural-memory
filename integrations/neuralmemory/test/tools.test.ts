@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { createTools, type ToolDefinition } from "../src/tools.js";
+import { createFallbackTools as createTools, FALLBACK_TOOL_NAMES, type ToolDefinition } from "../src/tools.js";
 import type { NeuralMemoryMcpClient } from "../src/mcp-client.js";
 
 function makeMockMcp(
@@ -36,19 +36,22 @@ function getPropNames(tool: ToolDefinition): string[] {
 // ── createTools ───────────────────────────────────────────
 
 describe("createTools", () => {
-  it("returns 6 tools", () => {
+  it("returns the standard-tier core tools", () => {
     const tools = createTools(makeMockMcp());
-    expect(tools).toHaveLength(6);
+    expect(tools).toHaveLength(8);
   });
 
   it("returns tools with expected names", () => {
     const tools = createTools(makeMockMcp());
     const names = tools.map((t) => t.name);
+    expect(names).toEqual([...FALLBACK_TOOL_NAMES]);
     expect(names).toEqual([
       "nmem_remember",
       "nmem_recall",
       "nmem_context",
+      "nmem_recap",
       "nmem_todo",
+      "nmem_auto",
       "nmem_stats",
       "nmem_health",
     ]);
@@ -297,6 +300,39 @@ describe("tool schemas", () => {
     });
   });
 
+  describe("4.x parameters", () => {
+    it("nmem_remember exposes boundary type, project, tier, ephemeral", () => {
+      const schema = getSchema(findTool("nmem_remember"));
+      const typeSchema = schema.properties!.type as Record<string, unknown>;
+      expect(typeSchema.enum).toContain("boundary");
+      expect(getPropNames(findTool("nmem_remember"))).toEqual(
+        expect.arrayContaining(["project", "tier", "ephemeral", "compact", "token_budget"]),
+      );
+    });
+
+    it("every parameter the system prompt tells agents to use is declared", () => {
+      // buildToolInstructions() advertises ephemeral=true, compact=true, token_budget=N
+      const remember = getPropNames(findTool("nmem_remember"));
+      for (const p of ["ephemeral", "compact", "token_budget"]) {
+        expect(remember).toContain(p);
+      }
+    });
+
+    it("nmem_recall exposes the working min_trust / tier / project filters", () => {
+      expect(getPropNames(findTool("nmem_recall"))).toEqual(
+        expect.arrayContaining(["min_trust", "tier", "project", "tags", "mode"]),
+      );
+    });
+
+    it("nmem_auto requires action and supports process", () => {
+      const schema = getSchema(findTool("nmem_auto"));
+      expect(schema.required).toContain("action");
+      const action = schema.properties!.action as Record<string, unknown>;
+      expect(action.enum).toContain("process");
+      expect(getPropNames(findTool("nmem_auto"))).toContain("text");
+    });
+  });
+
   describe("nmem_stats / nmem_health", () => {
     it("have empty properties (no params)", () => {
       const statsSchema = getSchema(findTool("nmem_stats"));
@@ -357,7 +393,7 @@ describe("tool execution", () => {
       callTool: vi.fn().mockRejectedValue(new Error("connection lost")),
     });
     const tools = createTools(mcp);
-    const result = await tools[0].execute({ content: "test" });
+    const result = await tools[0].execute("call-1", { content: "test" });
     expect(result).toEqual({
       error: true,
       message: "Tool nmem_remember failed: connection lost",
@@ -371,7 +407,7 @@ describe("tool execution", () => {
         .mockResolvedValue('{"answer": "hello", "confidence": 0.9}'),
     });
     const tools = createTools(mcp);
-    const result = await tools[1].execute({ query: "test" });
+    const result = await tools[1].execute("call-1", { query: "test" });
     expect(result).toEqual({ answer: "hello", confidence: 0.9 });
   });
 
@@ -380,7 +416,7 @@ describe("tool execution", () => {
       callTool: vi.fn().mockResolvedValue("plain text response"),
     });
     const tools = createTools(mcp);
-    const result = await tools[0].execute({ content: "test" });
+    const result = await tools[0].execute("call-1", { content: "test" });
     expect(result).toEqual({ text: "plain text response" });
   });
 
@@ -401,14 +437,7 @@ describe("tool execution", () => {
     const mcp = makeMockMcp({ callTool });
     const tools = createTools(mcp);
 
-    const expectedNames = [
-      "nmem_remember",
-      "nmem_recall",
-      "nmem_context",
-      "nmem_todo",
-      "nmem_stats",
-      "nmem_health",
-    ];
+    const expectedNames = [...FALLBACK_TOOL_NAMES];
 
     for (let i = 0; i < tools.length; i++) {
       callTool.mockClear();
@@ -422,7 +451,7 @@ describe("tool execution", () => {
       callTool: vi.fn().mockResolvedValue(""),
     });
     const tools = createTools(mcp);
-    const result = await tools[0].execute({ content: "test" });
+    const result = await tools[0].execute("call-1", { content: "test" });
     expect(result).toEqual({ text: "" });
   });
 });

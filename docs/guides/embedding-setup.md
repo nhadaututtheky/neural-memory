@@ -153,7 +153,10 @@ provider = "openai"
 model = "text-embedding-3-small"     # 1536D, $0.02/1M tokens
 # model = "text-embedding-3-large"   # 3072D, $0.13/1M tokens
 similarity_threshold = 0.7
+# base_url = "http://localhost:1234/v1"  # Any OpenAI-compatible endpoint (LM Studio, vLLM, LiteLLM, ...)
 ```
+
+> `base_url` (http/https only) also works for `openrouter` (proxy/gateway) and `ollama` (remote host). Leave it unset to use each provider's default endpoint. The API key still comes from `OPENAI_API_KEY` / `OPENROUTER_API_KEY`.
 
 ### 5. OpenRouter (API)
 

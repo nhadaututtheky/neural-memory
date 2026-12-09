@@ -2,7 +2,8 @@
  * NeuralMemory MCP Client — JSON-RPC 2.0 over stdio.
  *
  * Spawns `python -m neural_memory.mcp` and communicates using the
- * MCP protocol (newline-delimited JSON Lines).
+ * MCP protocol (newline-delimited JSON Lines). This is the stdio transport;
+ * the HTTP transport (`/mcp`, `/health`, bearer token) is not used here.
  *
  * Zero external dependencies — implements the protocol directly.
  */

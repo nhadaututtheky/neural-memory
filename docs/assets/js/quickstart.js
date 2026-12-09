@@ -77,7 +77,16 @@
     var lineIdx = 0;
     var charIdx = 0;
 
+    // Each run gets a token; a newer run (e.g. a replay click while still
+    // typing) invalidates older timers so two animations never write into the
+    // same terminal and interleave characters.
+    var runId = (container._qsRunId = (container._qsRunId || 0) + 1);
+    function stale() {
+      return container._qsRunId !== runId;
+    }
+
     function next() {
+      if (stale()) return;
       if (lineIdx >= lines.length) {
         if (onDone) onDone();
         return;
@@ -93,6 +102,7 @@
       }
 
       setTimeout(function () {
+        if (stale()) return;
         appendText(body, line.text, line.cls);
         lineIdx++;
         charIdx = 0;
@@ -101,6 +111,7 @@
     }
 
     function typeChar() {
+      if (stale()) return;
       var line = lines[lineIdx];
       if (charIdx < line.text.length) {
         appendText(body, line.text[charIdx], line.cls);
@@ -146,6 +157,8 @@
     );
 
     elements.forEach(function (el) {
+      if (el.dataset.qsRevealInit) return;
+      el.dataset.qsRevealInit = "1";
       observer.observe(el);
     });
   }
@@ -155,6 +168,11 @@
   function setupTerminals() {
     var terminals = document.querySelectorAll(".qs-terminal[data-lines]");
     terminals.forEach(function (terminal) {
+      // init() can run more than once per page (DOMContentLoaded and the
+      // Material `document$` stream both fire on first load); wire each
+      // terminal exactly once or the animation plays twice and garbles.
+      if (terminal.dataset.qsInit) return;
+      terminal.dataset.qsInit = "1";
       var linesKey = terminal.getAttribute("data-lines");
       var lines = linesKey === "doctor" ? DOCTOR_LINES : INIT_LINES;
       var played = false;
@@ -191,14 +209,16 @@
     setupReveals();
   }
 
-  if (document.readyState === "loading") {
+  // MkDocs Material: with `navigation.instant`, `document$` emits on the first
+  // load AND after every instant navigation, so it alone covers both cases.
+  // Fall back to DOMContentLoaded only when it is not available. (Registering
+  // both used to call init() twice on the first page load.) init() is also
+  // idempotent per element, so an extra call is harmless.
+  if (typeof document$ !== "undefined") {
+    document$.subscribe(init);
+  } else if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", init);
   } else {
     init();
-  }
-
-  // Re-init on MkDocs instant navigation
-  if (typeof document$ !== "undefined") {
-    document$.subscribe(init);
   }
 })();

@@ -123,7 +123,7 @@ def _auto_detect_provider() -> tuple[str, str]:
 
 
 # Module-level singleton cache — avoids reloading models per tool call (#100)
-_provider_cache: dict[tuple[str, str, str | None], Any] = {}
+_provider_cache: dict[tuple[str, str, str | None, str], Any] = {}
 
 
 def _create_provider(config: BrainConfig, task_type: str = "RETRIEVAL_QUERY") -> Any:
@@ -140,14 +140,18 @@ def _create_provider(config: BrainConfig, task_type: str = "RETRIEVAL_QUERY") ->
     """
     provider_name = config.embedding_provider
     model_name = config.embedding_model
+    base_url = (getattr(config, "embedding_base_url", "") or "").strip()
     revision = os.environ.get("NMEM_SENTENCE_TRANSFORMER_REVISION")
 
     # Auto-detect best available provider
     if provider_name == "auto":
         provider_name, model_name = _auto_detect_provider()
+        # A configured endpoint was written for a specific provider, not for
+        # whichever one auto-detection happens to pick.
+        base_url = ""
         logger.info("Auto-detected embedding provider: %s (model: %s)", provider_name, model_name)
 
-    cache_key = (provider_name, model_name, revision)
+    cache_key = (provider_name, model_name, revision, base_url)
     if cache_key in _provider_cache:
         return _provider_cache[cache_key]
 
@@ -164,11 +168,14 @@ def _create_provider(config: BrainConfig, task_type: str = "RETRIEVAL_QUERY") ->
     elif provider_name == "openai":
         from neural_memory.engine.embedding.openai_embedding import OpenAIEmbedding
 
-        provider = OpenAIEmbedding(model=model_name)
+        provider = OpenAIEmbedding(model=model_name, base_url=base_url or None)
     elif provider_name == "openrouter":
         from neural_memory.engine.embedding.openrouter_embedding import OpenRouterEmbedding
 
-        provider = OpenRouterEmbedding(model=model_name)
+        if base_url:
+            provider = OpenRouterEmbedding(model=model_name, base_url=base_url)
+        else:
+            provider = OpenRouterEmbedding(model=model_name)
     elif provider_name == "gemini":
         from neural_memory.engine.embedding.gemini_embedding import GeminiEmbedding
 
@@ -176,7 +183,10 @@ def _create_provider(config: BrainConfig, task_type: str = "RETRIEVAL_QUERY") ->
     elif provider_name == "ollama":
         from neural_memory.engine.embedding.ollama_embedding import OllamaEmbedding
 
-        provider = OllamaEmbedding(model=model_name)
+        if base_url:
+            provider = OllamaEmbedding(model=model_name, base_url=base_url)
+        else:
+            provider = OllamaEmbedding(model=model_name)
     else:
         raise ValueError(f"Unknown embedding provider: {provider_name}")
 

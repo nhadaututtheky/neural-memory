@@ -190,9 +190,38 @@ export async function createToolsFromMcp(
 }
 
 /**
- * Fallback: create minimal hardcoded tools if MCP tools/list fails.
- * Ensures the plugin still works even if the MCP server is an older version.
+ * Tools registered synchronously at plugin load (OpenClaw freezes the tool
+ * list after register(), so MCP `tools/list` discovery cannot add to it).
+ *
+ * This mirrors the neural-memory 4.64 **standard** tier — the tools a fresh
+ * install exposes — minus the ones that are only useful in long-lived
+ * sessions (nmem_session, nmem_eternal, nmem_situation, nmem_remember_batch).
+ * Every other server tool stays callable by name through the MCP process.
+ *
+ * Keep names/params in sync with `src/neural_memory/mcp/tool_schemas.py`;
+ * `tests/unit/test_openclaw_plugin_parity.py` fails when a name drifts.
  */
+export const FALLBACK_TOOL_NAMES = [
+  "nmem_remember",
+  "nmem_recall",
+  "nmem_context",
+  "nmem_recap",
+  "nmem_todo",
+  "nmem_auto",
+  "nmem_stats",
+  "nmem_health",
+] as const;
+
+const COMPACT_PROP = {
+  type: "boolean",
+  description: "Compact response (saves 60-80% tokens). Default: true",
+} as const;
+
+const TOKEN_BUDGET_PROP = {
+  type: "number",
+  description: "Maximum tokens for the response",
+} as const;
+
 export function createFallbackTools(
   mcp: NeuralMemoryMcpClient,
 ): ToolDefinition[] {
@@ -213,6 +242,7 @@ export function createFallbackTools(
             enum: [
               "fact", "decision", "preference", "todo", "insight",
               "context", "instruction", "error", "workflow", "reference",
+              "boundary",
             ],
             description: "Memory type (auto-detected if not specified)",
           },
@@ -222,6 +252,22 @@ export function createFallbackTools(
             items: { type: "string" },
             description: "Tags for categorization",
           },
+          project: {
+            type: "string",
+            description: "Project to associate the memory with (\"*\" = all projects)",
+          },
+          tier: {
+            type: "string",
+            enum: ["hot", "warm", "cold"],
+            description: "Memory tier (default: warm)",
+          },
+          ephemeral: {
+            type: "boolean",
+            description: "Scratch note: auto-expires and is never synced",
+          },
+          expires_days: { type: "number", description: "Expire the memory after N days" },
+          compact: COMPACT_PROP,
+          token_budget: TOKEN_BUDGET_PROP,
         },
         required: ["content"],
         additionalProperties: false,
@@ -239,6 +285,31 @@ export function createFallbackTools(
           query: { type: "string", description: "The query to search memories" },
           depth: { type: "number", description: "Search depth: 0=instant, 1=context, 2=habit, 3=deep" },
           max_tokens: { type: "number", description: "Maximum tokens in response (default: 500)" },
+          min_confidence: { type: "number", description: "Minimum confidence 0.0-1.0" },
+          min_trust: {
+            type: "number",
+            description: "Only memories with trust_score >= this value (unscored are kept)",
+          },
+          tier: {
+            type: "string",
+            enum: ["hot", "warm", "cold"],
+            description: "Only return memories in this tier",
+          },
+          tags: {
+            type: "array",
+            items: { type: "string" },
+            description: "Only return memories with these tags",
+          },
+          project: {
+            type: "string",
+            description: "Project scope (default: current project; \"*\" = all projects)",
+          },
+          mode: {
+            type: "string",
+            enum: ["associative", "exact"],
+            description: "associative (default) or exact (raw per-memory content)",
+          },
+          compact: COMPACT_PROP,
         },
         required: ["query"],
         additionalProperties: false,
@@ -252,10 +323,69 @@ export function createFallbackTools(
         type: "object",
         properties: {
           limit: { type: "number", description: "Number of recent memories (default: 10)" },
+          project: { type: "string", description: "Project scope (\"*\" = all projects)" },
+          fresh_only: { type: "boolean", description: "Only recent (non-stale) memories" },
+          compact: COMPACT_PROP,
+          token_budget: TOKEN_BUDGET_PROP,
         },
         additionalProperties: false,
       },
       execute: (_id, args) => call("nmem_context", args),
+    },
+    {
+      name: "nmem_recap",
+      description:
+        "Session-start recap: reload saved context (level 1-3) or a specific topic.",
+      parameters: {
+        type: "object",
+        properties: {
+          level: { type: "number", description: "Detail level 1-3 (default: 1)" },
+          topic: { type: "string", description: "Recap a specific topic instead of the session" },
+          compact: COMPACT_PROP,
+          token_budget: TOKEN_BUDGET_PROP,
+        },
+        additionalProperties: false,
+      },
+      execute: (_id, args) => call("nmem_recap", args),
+    },
+    {
+      name: "nmem_todo",
+      description: "Add a TODO memory (auto-expires in 30 days).",
+      parameters: {
+        type: "object",
+        properties: {
+          task: { type: "string", description: "The task to remember" },
+          priority: { type: "number", description: "Priority 0-10 (default: 5)" },
+          compact: COMPACT_PROP,
+          token_budget: TOKEN_BUDGET_PROP,
+        },
+        required: ["task"],
+        additionalProperties: false,
+      },
+      execute: (_id, args) => call("nmem_todo", args),
+    },
+    {
+      name: "nmem_auto",
+      description:
+        "Auto-capture memories from text (decisions, errors, facts, preferences). " +
+        "Use action=\"process\" with a brief session summary at the end of a session.",
+      parameters: {
+        type: "object",
+        properties: {
+          action: {
+            type: "string",
+            enum: ["status", "enable", "disable", "analyze", "process", "flush"],
+            description: "What to do (process = analyze + save)",
+          },
+          text: { type: "string", description: "Text to analyze/process" },
+          save: { type: "boolean", description: "Save detected memories (for action=analyze)" },
+          compact: COMPACT_PROP,
+          token_budget: TOKEN_BUDGET_PROP,
+        },
+        required: ["action"],
+        additionalProperties: false,
+      },
+      execute: (_id, args) => call("nmem_auto", args),
     },
     {
       name: "nmem_stats",

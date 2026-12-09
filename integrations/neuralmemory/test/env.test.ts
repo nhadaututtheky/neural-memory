@@ -119,4 +119,19 @@ describe("ALLOWED_ENV_KEYS", () => {
       expect(key).not.toMatch(/SECRET|TOKEN|PASSWORD|CREDENTIAL/i);
     }
   });
+
+  it("forwards 4.x project/agent/source variables", () => {
+    process.env.NMEM_PROJECT = "shop-app";
+    process.env.NMEM_BRAIN = "work";
+    process.env.NMEM_AGENT_ID = "openclaw-1";
+    process.env.NEURALMEMORY_SOURCE = "openclaw";
+
+    const env = buildChildEnv("default");
+
+    expect(env.NMEM_PROJECT).toBe("shop-app");
+    expect(env.NMEM_BRAIN).toBe("work");
+    expect(env.NMEM_AGENT_ID).toBe("openclaw-1");
+    expect(env.NEURALMEMORY_SOURCE).toBe("openclaw");
+    expect(ALLOWED_ENV_KEYS.has("NMEM_PROJECT")).toBe(true);
+  });
 });

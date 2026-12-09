@@ -55,6 +55,7 @@ theme:
 
 hooks:
   - mkdocs_hooks/seo.py
+  - mkdocs_hooks/changelog.py
 
 plugins:
   - search

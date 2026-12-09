@@ -26,6 +26,8 @@ class EmbeddingConfig:
         model: Model name/identifier
         similarity_threshold: Minimum cosine similarity for anchor matching
         activation_boost: Boost applied to embedding-matched anchors
+        base_url: Optional endpoint override (OpenAI-compatible servers, remote
+            Ollama). Empty string keeps the provider default.
     """
 
     VALID_PROVIDERS: ClassVar[tuple[str, ...]] = _VALID_PROVIDERS
@@ -35,6 +37,7 @@ class EmbeddingConfig:
     model: str = "all-MiniLM-L6-v2"
     similarity_threshold: float = 0.7
     activation_boost: float = 0.15
+    base_url: str = ""
 
     def __post_init__(self) -> None:
         if not 0.0 <= self.similarity_threshold <= 1.0:

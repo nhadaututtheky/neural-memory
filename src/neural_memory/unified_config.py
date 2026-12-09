@@ -42,6 +42,11 @@ _SYNC_ID_MAX_LEN = 128
 # Valid TOML string value: alphanumeric, hyphens, underscores, dots, slashes, spaces
 _TOML_SAFE_STRING = re.compile(r"^[a-zA-Z0-9_\-\./ ]*$")
 _TOML_STR_MAX_LEN = 128
+# http(s) URL with no quotes, backslashes, whitespace or control chars, so it is
+# safe to embed in a TOML basic string without escaping.
+_BASE_URL_PATTERN = re.compile(
+    r"^https?://[A-Za-z0-9._~:/?#\[\]@!$&()*+,;=%-]{1,500}$", re.IGNORECASE
+)
 
 # Global brain: cross-project preferences/instructions stored here
 GLOBAL_BRAIN_NAME = "_global"
@@ -168,6 +173,9 @@ class EmbeddingSettings:
     provider: str = "sentence_transformer"
     model: str = "all-MiniLM-L6-v2"
     similarity_threshold: float = 0.7
+    # Optional endpoint override for OpenAI-compatible servers (openai, openrouter)
+    # and remote Ollama. Empty string keeps each provider's default endpoint.
+    base_url: str = ""
 
     _VALID_PROVIDERS: ClassVar[tuple[str, ...]] = (
         "sentence_transformer",
@@ -190,6 +198,13 @@ class EmbeddingSettings:
             )
             object.__setattr__(self, "provider", "")
             object.__setattr__(self, "enabled", False)
+        if self.base_url and not _BASE_URL_PATTERN.match(self.base_url):
+            import logging
+
+            logging.getLogger(__name__).warning(
+                "Ignoring embedding base_url: must be a plain http:// or https:// URL"
+            )
+            object.__setattr__(self, "base_url", "")
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -197,6 +212,7 @@ class EmbeddingSettings:
             "provider": self.provider,
             "model": self.model,
             "similarity_threshold": self.similarity_threshold,
+            "base_url": self.base_url,
         }
 
     @classmethod
@@ -206,6 +222,7 @@ class EmbeddingSettings:
             provider=str(data.get("provider", "sentence_transformer")),
             model=str(data.get("model", "all-MiniLM-L6-v2")),
             similarity_threshold=float(data.get("similarity_threshold", 0.7)),
+            base_url=str(data.get("base_url", "") or "").strip(),
         )
 
 
@@ -298,6 +315,7 @@ class BrainSettings:
                     "embedding_provider": embedding.provider,
                     "embedding_model": embedding.model,
                     "embedding_similarity_threshold": embedding.similarity_threshold,
+                    "embedding_base_url": embedding.base_url,
                 }
             )
         for k, v in self.extras.items():
@@ -887,6 +905,13 @@ def _toml_literal(value: Any) -> str | None:
             parts.append(lit)
         return f"[{', '.join(parts)}]"
     return None
+
+
+def _embedding_base_url_lines(base_url: str) -> list[str]:
+    """TOML lines for ``[embedding] base_url`` (commented hint when unset)."""
+    if not base_url or not _BASE_URL_PATTERN.match(base_url):
+        return ['# base_url = ""  # OpenAI-compatible / Ollama endpoint override']
+    return [f'base_url = "{base_url}"']
 
 
 _ISO_DATETIME_PATTERN = re.compile(r"^[0-9T:\-\+Z\. ]*$")
@@ -1600,6 +1625,7 @@ class UnifiedConfig:
             f'provider = "{self.embedding.provider}"',
             f'model = "{self.embedding.model}"',
             f"similarity_threshold = {self.embedding.similarity_threshold}",
+            *_embedding_base_url_lines(self.embedding.base_url),
             "",
             "# Auto-capture settings for MCP server",
             "[auto]",

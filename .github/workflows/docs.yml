@@ -6,11 +6,15 @@ on:
       - main
     paths:
       - 'docs/**'
+      - 'CHANGELOG.md'
+      - 'mkdocs_hooks/**'
       - 'mkdocs.yml'
       - '.github/workflows/docs.yml'
   pull_request:
     paths:
       - 'docs/**'
+      - 'CHANGELOG.md'
+      - 'mkdocs_hooks/**'
       - 'mkdocs.yml'
   workflow_dispatch:
 

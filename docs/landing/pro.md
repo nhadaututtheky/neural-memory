@@ -15,7 +15,7 @@ pip install neural-memory              # Pro features included
 nmem pro activate YOUR_LICENSE_KEY    # activate with your key
 ```
 
-All 52 free tools keep working. Your existing memories are preserved. Pro adds 3 new tools and upgrades the engine underneath.
+All 63 free tools keep working. Your existing memories are preserved. Pro adds 3 new tools and upgrades the engine underneath.
 
 > **New to Pro?** Start with the [Pro Quickstart Guide →](../guides/pro-quickstart.md)
 

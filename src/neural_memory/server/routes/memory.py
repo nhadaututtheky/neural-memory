@@ -11,6 +11,10 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 
 from neural_memory.core.brain import Brain
 from neural_memory.engine.encoder import MemoryEncoder
+from neural_memory.engine.result_filters import (
+    filter_fiber_ids_by_trust_and_tier,
+    narrow_result_to_fibers,
+)
 from neural_memory.engine.retrieval import DepthLevel, ReflexPipeline
 from neural_memory.server.dependencies import get_brain, get_storage, require_local_request
 from neural_memory.server.models import (
@@ -150,36 +154,30 @@ async def query_memory(
             metadata={"filtered": "below_min_confidence"},
         )
 
-    # Post-filter by min_trust / tier (mirrors MCP recall_handler logic)
-    fibers_matched = result.fibers_matched
-    needs_post_filter = (
-        request.min_trust is not None or request.tier is not None
-    ) and fibers_matched
-    if needs_post_filter:
+    # Post-filter by min_trust / tier (shared with the MCP recall handler).
+    # Re-renders the context so filtered-out memories do not leak through it.
+    if (request.min_trust is not None or request.tier is not None) and result.fibers_matched:
         try:
-            passing_ids: set[str] = set()
-            for fid in fibers_matched:
-                tm = await storage.get_typed_memory(fid)
-                # Trust filter
-                if request.min_trust is not None:
-                    if tm and tm.trust_score is not None:
-                        if tm.trust_score < request.min_trust:
-                            continue
-                    elif tm is None:
-                        # No typed memory — skip if trust required
-                        continue
-                # Tier filter
-                if request.tier is not None:
-                    fiber_tier = getattr(tm, "tier", "warm") if tm else "warm"
-                    if fiber_tier != request.tier:
-                        continue
-                passing_ids.add(fid)
-            fibers_matched = [f for f in fibers_matched if f in passing_ids]
+            kept = await filter_fiber_ids_by_trust_and_tier(
+                storage,
+                result.fibers_matched,
+                min_trust=request.min_trust,
+                tier=request.tier,
+            )
+            result = await narrow_result_to_fibers(
+                storage,
+                result,
+                kept,
+                max_tokens=request.max_tokens,
+                brain_id=brain.id,
+                clean_for_prompt=request.clean_for_prompt,
+            )
         except Exception:
             logger.warning(
                 "Post-filter (min_trust/tier) failed, returning unfiltered",
                 exc_info=True,
             )
+    fibers_matched = result.fibers_matched
 
     # Budget-aware context re-formatting (opt-in via recall_token_budget)
     context = result.context

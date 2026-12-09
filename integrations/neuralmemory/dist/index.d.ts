@@ -26,7 +26,7 @@
  * for a second workspace after gateway startup.
  *
  * Registers:
- *   N tools    — dynamically from MCP server (fallback: 5 core + 2 compat)
+ *   N tools    — dynamically from MCP server (fallback: 8 core + 2 compat)
  *   1 service  — MCP process lifecycle (start/stop)
  *   5 hooks    — before_prompt_build (auto-context), agent_end (auto-capture),
  *                before_compaction (flush), before_reset (flush),

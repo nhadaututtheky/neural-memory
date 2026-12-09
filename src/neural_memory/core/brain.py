@@ -60,6 +60,8 @@ class BrainConfig:
     embedding_enabled: bool = True
     embedding_provider: str = "sentence_transformer"
     embedding_model: str = "all-MiniLM-L6-v2"
+    # Optional endpoint override for OpenAI-compatible / Ollama providers ("" = provider default)
+    embedding_base_url: str = ""
     embedding_similarity_threshold: float = 0.7
     embedding_activation_boost: float = 0.15
     freshness_weight: float = 0.15

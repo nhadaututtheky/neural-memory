@@ -41,10 +41,9 @@ function makeMockProc(): MockProc {
   return proc;
 }
 
+/** The Python stdio server (and this client) speak newline-delimited JSON. */
 function buildJsonRpcFrame(message: object): Buffer {
-  const json = JSON.stringify(message);
-  const byteLength = Buffer.byteLength(json, "utf-8");
-  return Buffer.from(`Content-Length: ${byteLength}\r\n\r\n${json}`);
+  return Buffer.from(`${JSON.stringify(message)}\n`);
 }
 
 describe("NeuralMemoryMcpClient", () => {
@@ -140,6 +139,7 @@ describe("NeuralMemoryMcpClient", () => {
         brain: "default",
         logger,
         timeout: 100,
+        initTimeout: 100,
       });
 
       const connectPromise = client.connect();

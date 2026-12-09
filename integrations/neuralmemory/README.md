@@ -52,9 +52,9 @@ Add to `~/.openclaw/openclaw.json`:
 
 ## Tools
 
-**v1.7.0+**: The plugin dynamically fetches **all tools** from the MCP server at startup. Whatever version of `neural-memory` you have installed, the plugin automatically exposes every tool it provides — no plugin update needed when new tools are added.
+On startup the plugin lists the server's tools (`tools/list`) for diagnostics; the agent-facing tool set is the fixed core described below.
 
-With `neural-memory>=4.6.0`, this includes **63 tools**:
+The server (4.64) provides **63 tools** in these categories. The default *standard* tier lists only 10 in `tools/list`; every tool stays callable by name:
 
 | Category | Tools |
 |----------|-------|
@@ -67,7 +67,11 @@ With `neural-memory>=4.6.0`, this includes **63 tools**:
 | **Sync** | `nmem_sync`, `nmem_sync_status`, `nmem_sync_config`, `nmem_telegram_backup` |
 | **Infra** | `nmem_version`, `nmem_transplant`, `nmem_conflicts` |
 
-If the MCP server is unreachable at startup, the plugin falls back to 5 core tools (remember, recall, context, stats, health) that auto-reconnect on first use.
+OpenClaw freezes its tool list during `register()`, so the plugin registers a fixed set of **8 core tools** up front — `nmem_remember`, `nmem_recall`, `nmem_context`, `nmem_recap`, `nmem_todo`, `nmem_auto`, `nmem_stats`, `nmem_health` (the neural-memory 4.x *standard* tier plus stats/health) — plus the `memory_search` / `memory_get` compatibility aliases. They auto-reconnect on first use, and their parameters (`project`, `tier`, `min_trust`, `compact`, ...) track the server schema.
+
+The plugin talks to the server over **stdio** (`python -m neural_memory.mcp`). The HTTP transport added in neural-memory 4.64 (`nmem-mcp --http`: `/mcp` POST-only, `GET /mcp` → 405, `/health` for liveness, optional bearer token) is not used by this plugin.
+
+Environment forwarded to the server process: `NEURALMEMORY_DIR`, `NEURALMEMORY_BRAIN` / `NMEM_BRAIN`, `NMEM_PROJECT` (project-scoped recall), `NMEM_AGENT_ID`, `NEURALMEMORY_SOURCE` plus the usual `PATH`/`HOME`/Python variables. Secrets such as provider API keys are deliberately not forwarded.
 
 ## Configuration
 
