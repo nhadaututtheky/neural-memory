@@ -187,7 +187,9 @@ def test_neuron_detail_missing(storage: AsyncMock) -> None:
     assert resp.status_code == 404
 
 
-def test_recall_ranks_activations_and_masks_answer(storage: AsyncMock, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_recall_ranks_activations_and_masks_answer(
+    storage: AsyncMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
     brain = Brain.create(name="demo", brain_id="demo")
 
     class _Result:
@@ -231,9 +233,9 @@ def test_recall_ranks_activations_and_masks_answer(storage: AsyncMock, monkeypat
 
 def test_memory_show_and_fiber_use_the_same_redaction(storage: AsyncMock, tmp_path: Any) -> None:
     """``/memory/show`` and ``/memory/fiber`` feed detail views and must mask too."""
-    import neural_memory.unified_config as uc
     from fastapi import FastAPI
 
+    import neural_memory.unified_config as uc
     from neural_memory.server.routes.memory import get_brain as memory_get_brain
     from neural_memory.server.routes.memory import get_storage as memory_get_storage
     from neural_memory.server.routes.memory import router as memory_router

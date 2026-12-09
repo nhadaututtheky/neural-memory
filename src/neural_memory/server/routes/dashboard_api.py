@@ -1691,12 +1691,14 @@ async def list_dashboard_projects(
 ) -> dict[str, Any]:
     """Projects that scope memories, with a typed-memory count for each."""
     listed: list[Any] = []
-    try:
-        raw = await storage.list_projects(limit=100)
-        if isinstance(raw, list):
-            listed = raw
-    except Exception:
-        logger.debug("list_projects failed", exc_info=True)
+    lister = getattr(storage, "list_projects", None)
+    if lister is not None:
+        try:
+            raw = await lister(limit=100)
+            if isinstance(raw, list):
+                listed = raw
+        except Exception:
+            logger.debug("list_projects failed", exc_info=True)
 
     projects: list[dict[str, Any]] = []
     for proj in listed:
@@ -1706,7 +1708,11 @@ async def list_dashboard_projects(
             if isinstance(memories, list):
                 count = len(memories)
         except Exception:
-            logger.debug("project memory count failed for %s", getattr(proj, "id", ""), exc_info=True)
+            logger.debug(
+                "project memory count failed for %s",
+                getattr(proj, "id", ""),
+                exc_info=True,
+            )
         tags = getattr(proj, "tags", None) or []
         projects.append(
             {
@@ -1808,10 +1814,13 @@ async def get_neuron_detail(
         project_name = None
         project_id = getattr(typed, "project_id", None)
         if isinstance(project_id, str) and project_id:
-            try:
-                project = await storage.get_project(project_id)
-            except Exception:
-                project = None
+            project = None
+            project_getter = getattr(storage, "get_project", None)
+            if project_getter is not None:
+                try:
+                    project = await project_getter(project_id)
+                except Exception:
+                    project = None
             if project is not None and isinstance(getattr(project, "name", None), str):
                 project_name = project.name
         provenance = getattr(typed, "provenance", None)
