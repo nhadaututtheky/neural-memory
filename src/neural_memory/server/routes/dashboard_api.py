@@ -24,6 +24,29 @@ router = APIRouter(
 )
 
 
+def _mask_sensitive(value: Any) -> Any:
+    """Mask stored secrets in memory text before it is returned by a dashboard route.
+
+    Reuses the same output-side redaction as the MCP server (``redact_payload``),
+    honouring ``[safety] redact_output`` and ``auto_redact_min_severity``. Works
+    on strings and on JSON-like structures (e.g. neuron metadata), so a secret
+    stored before a detection pattern existed never reaches the browser verbatim.
+    Fails open (returns the input) only if the redaction machinery itself errors,
+    which is logged.
+    """
+    try:
+        from neural_memory.safety.sensitive import redact_payload
+        from neural_memory.unified_config import get_config
+
+        safety = get_config().safety
+        if getattr(safety, "redact_output", True) is False:
+            return value
+        return redact_payload(value, min_severity=int(safety.auto_redact_min_severity))
+    except Exception:
+        logger.warning("Dashboard output redaction failed", exc_info=True)
+        return value
+
+
 class BrainSummary(BaseModel):
     """Brief brain summary for dashboard listing."""
 
@@ -461,10 +484,10 @@ async def get_timeline(
         entries.append(
             TimelineEntry(
                 id=n.id,
-                content=n.content or "",
+                content=_mask_sensitive(n.content or ""),
                 neuron_type=n.type.value,
                 created_at=created,
-                metadata=n.metadata or {},
+                metadata=_mask_sensitive(n.metadata or {}),
             )
         )
 
@@ -572,7 +595,7 @@ async def list_fibers(
         fibers=[
             FiberListItem(
                 id=f.id,
-                summary=f.summary or f.id[:20],
+                summary=_mask_sensitive(f.summary or f.id[:20]),
                 neuron_count=len(f.neuron_ids) if f.neuron_ids else 0,
             )
             for f in fibers
@@ -612,8 +635,8 @@ async def get_fiber_diagram(
         {
             "id": n.id,
             "type": n.type.value,
-            "content": n.content or "",
-            "metadata": n.metadata or {},
+            "content": _mask_sensitive(n.content or ""),
+            "metadata": _mask_sensitive(n.metadata or {}),
         }
         for n in neurons_batch.values()
     ]
@@ -1155,6 +1178,7 @@ async def test_embedding_connection() -> dict[str, Any]:
 
     provider_name = emb.provider
     model_name = emb.model
+    base_url = emb.base_url
 
     try:
         provider: Any
@@ -1167,11 +1191,15 @@ async def test_embedding_connection() -> dict[str, Any]:
         elif provider_name == "openai":
             from neural_memory.engine.embedding.openai_embedding import OpenAIEmbedding
 
-            provider = OpenAIEmbedding(model=model_name)
+            provider = OpenAIEmbedding(model=model_name, base_url=base_url or None)
         elif provider_name == "openrouter":
             from neural_memory.engine.embedding.openrouter_embedding import OpenRouterEmbedding
 
-            provider = OpenRouterEmbedding(model=model_name)
+            provider = (
+                OpenRouterEmbedding(model=model_name, base_url=base_url)
+                if base_url
+                else OpenRouterEmbedding(model=model_name)
+            )
         elif provider_name == "gemini":
             from neural_memory.engine.embedding.gemini_embedding import GeminiEmbedding
 
@@ -1179,7 +1207,11 @@ async def test_embedding_connection() -> dict[str, Any]:
         elif provider_name == "ollama":
             from neural_memory.engine.embedding.ollama_embedding import OllamaEmbedding
 
-            provider = OllamaEmbedding(model=model_name)
+            provider = (
+                OllamaEmbedding(model=model_name, base_url=base_url)
+                if base_url
+                else OllamaEmbedding(model=model_name)
+            )
         else:
             return {"status": "error", "error": f"Unknown embedding provider: {provider_name!r}"}
 
@@ -1556,7 +1588,7 @@ async def visualize_memory(
             "memories": [
                 {
                     "id": getattr(n, "id", ""),
-                    "content": (getattr(n, "content", "") or "")[:200],
+                    "content": str(_mask_sensitive(getattr(n, "content", "") or ""))[:200],
                     "type": getattr(n, "type", ""),
                 }
                 for n in neurons[:10]

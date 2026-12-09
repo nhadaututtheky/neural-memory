@@ -281,3 +281,95 @@ class TestVisualizeEndpoint:
         resp = client.post("/api/dashboard/visualize", json={"query": "x", "limit": "7"})
         assert resp.status_code == 200
         mock_storage.find_neurons.assert_awaited_with(content_contains="x", limit=7)
+
+
+# A GitHub-token-shaped literal (not a real credential) matched by a severity-3 pattern.
+_FAKE_SECRET = "ghp_" + "a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8"
+
+
+class TestDashboardOutputMasking:
+    """Memory text returned by dashboard routes must not leak stored secrets."""
+
+    @pytest.fixture(autouse=True)
+    def _isolated_config(self, tmp_path: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Default safety config from an empty data dir (never the developer's own)."""
+        import neural_memory.unified_config as uc
+
+        monkeypatch.setenv("NEURALMEMORY_DIR", str(tmp_path))
+        monkeypatch.setattr(uc, "_config", None)
+
+    def test_timeline_masks_content_and_metadata(
+        self, client: TestClient, mock_storage: AsyncMock
+    ) -> None:
+        mock_storage.find_neurons.return_value = [
+            FakeNeuron(
+                id="n1",
+                content=f"deploy with token {_FAKE_SECRET} on friday",
+                type=FakeType("concept"),
+                metadata={"_created_at": "2026-02-10T10:00:00", "note": f"key {_FAKE_SECRET}"},
+            ),
+        ]
+
+        resp = client.get("/api/dashboard/timeline")
+
+        assert resp.status_code == 200
+        assert _FAKE_SECRET not in resp.text
+        entry = resp.json()["entries"][0]
+        assert "[REDACTED]" in entry["content"]
+        assert "deploy with token" in entry["content"]  # surrounding text stays readable
+        assert entry["metadata"]["_created_at"] == "2026-02-10T10:00:00"  # untouched
+        assert "[REDACTED]" in entry["metadata"]["note"]
+
+    def test_fiber_list_masks_summary(self, client: TestClient, mock_storage: AsyncMock) -> None:
+        mock_storage.get_fibers.return_value = [
+            FakeFiber(id="f1", summary=f"rotate {_FAKE_SECRET} soon", neuron_ids=["n1"])
+        ]
+
+        resp = client.get("/api/dashboard/fibers")
+
+        assert _FAKE_SECRET not in resp.text
+        assert "[REDACTED]" in resp.json()["fibers"][0]["summary"]
+
+    def test_fiber_diagram_masks_neuron_content(
+        self, client: TestClient, mock_storage: AsyncMock
+    ) -> None:
+        mock_storage.get_fiber.return_value = FakeFiber(id="f1", neuron_ids=["n1"])
+        mock_storage.get_neurons_batch.return_value = {
+            "n1": FakeNeuron(
+                id="n1",
+                content=f"secret={_FAKE_SECRET} token: {_FAKE_SECRET}",
+                type=FakeType("concept"),
+            )
+        }
+
+        resp = client.get("/api/dashboard/fiber/f1/diagram")
+
+        assert resp.status_code == 200
+        assert _FAKE_SECRET not in resp.text
+        assert "[REDACTED]" in resp.json()["neurons"][0]["content"]
+
+    def test_plain_content_is_unchanged(self, client: TestClient, mock_storage: AsyncMock) -> None:
+        mock_storage.find_neurons.return_value = [
+            FakeNeuron(id="n1", content="Ordinary note about lunch", type=FakeType("concept"))
+        ]
+        resp = client.get("/api/dashboard/timeline")
+        assert resp.json()["entries"][0]["content"] == "Ordinary note about lunch"
+
+    def test_masking_can_be_disabled_via_safety_config(
+        self, client: TestClient, mock_storage: AsyncMock, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from dataclasses import replace
+
+        import neural_memory.unified_config as uc
+
+        cfg = uc.get_config()
+        monkeypatch.setattr(
+            uc, "get_config", lambda: replace(cfg, safety=replace(cfg.safety, redact_output=False))
+        )
+        mock_storage.find_neurons.return_value = [
+            FakeNeuron(id="n1", content=f"token {_FAKE_SECRET}", type=FakeType("concept"))
+        ]
+
+        resp = client.get("/api/dashboard/timeline")
+
+        assert _FAKE_SECRET in resp.json()["entries"][0]["content"]
