@@ -7,6 +7,53 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **`find_fibers(contains_neuron=...)` on SQLStorage + SQLite** built a statement
+  with one more `?` placeholder than bound values ("Incorrect number of bindings
+  supplied") because the sub-select re-used the brain-id placeholder. It now
+  correlates on the outer row, so the ~9 callers (causal traversal, dedup alias
+  lookup, lifecycle, workflow suggestions, cascade invalidation, ...) get results
+  instead of a swallowed error.
+- **`nmem_recall` `min_trust`, `tier`, `min_arousal` and `valence` filters were
+  no-ops**: the filtered result was discarded (`result._replace` does not exist
+  on the `RetrievalResult` dataclass) and the answer text was never rebuilt.
+  Filtering now also resolves the session-column twin fiber back to its typed
+  memory, runs before the global-context merge / budget re-format, and re-renders
+  the answer without the dropped memories. The REST `/query` route shares the
+  same code (and now re-renders its `context` too). Unscored memories are always
+  kept for `min_trust`; un-typed fibers count as `warm`; an invalid `tier` is an
+  error.
+- **`[embedding] base_url` was ignored** (documented for Ollama, missing for
+  OpenAI-compatible servers). It is now a real setting (`EmbeddingSettings`,
+  `BrainConfig.embedding_base_url`) wired to the `openai`, `openrouter` and
+  `ollama` providers and the dashboard connection test; non-http(s) values are
+  rejected. Provider cache keys include the endpoint.
+- **Dashboard API returned stored secrets verbatim** (timeline, fiber list, fiber
+  diagram, visualize). Memory text and metadata now go through the same
+  output-side masking as MCP tool results (`[safety] redact_output`,
+  `auto_redact_min_severity`).
+- **Docs: Quickstart terminal animation played twice** ("nnmmeemm iinniitt"):
+  `init()` was registered on both `DOMContentLoaded` and Material's `document$`.
+  Initialisation is now once per element and a replay cancels the previous run.
+- **Docs: tool count** — "52 free tools" in `landing/pro.md` and
+  `guides/pro-quickstart.md` now says 63, matching the server.
+
+### Changed
+
+- **Docs changelog is generated from `CHANGELOG.md`** (new `mkdocs_hooks/changelog.py`)
+  instead of a hand-copied `docs/changelog.md` that stopped at 4.48.0; the docs
+  workflow also rebuilds when `CHANGELOG.md` changes.
+- **OpenClaw plugin 1.18.0** (`integrations/neuralmemory`): registers the 4.x
+  standard-tier core (`nmem_recap`, `nmem_todo`, `nmem_auto` added; `nmem_auto`
+  was advertised in the system prompt but not registered), declares the
+  parameters the prompt tells agents to use (`ephemeral`, `compact`,
+  `token_budget`) plus `project`, `tier`, `min_trust`, `boundary`; forwards
+  `NMEM_PROJECT`, `NMEM_BRAIN`, `NMEM_AGENT_ID`, `NEURALMEMORY_SOURCE`; README
+  documents stdio vs the 4.64 HTTP transport. Its test-suite is repaired
+  (newline-delimited framing, current `createFallbackTools` API) and a Python
+  parity test checks the plugin's tool names/params against the server.
+
 ## [4.64.0] — 2026-12-08
 
 Multi-agent release: `nmem setup` for 15+ agents, hooks beyond Claude Code, MCP Streamable HTTP per the 2025-11-25 spec, secret masking on every MCP output, project-scoped recall, dashboard Help and a much larger docs site.
