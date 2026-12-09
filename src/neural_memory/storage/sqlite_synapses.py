@@ -256,6 +256,31 @@ class SQLiteSynapseMixin:
 
         return result
 
+    async def get_synapses_among(
+        self,
+        neuron_ids: list[str],
+        *,
+        limit: int = 2000,
+    ) -> list[Synapse]:
+        """One query: both endpoints are in ``neuron_ids``, strongest first."""
+        if not neuron_ids or limit <= 0:
+            return []
+
+        conn = self._ensure_read_conn()
+        brain_id = self._get_brain_id()
+        placeholders = ",".join("?" for _ in neuron_ids)
+        query = (
+            f"SELECT * FROM synapses WHERE brain_id = ? "
+            f"AND source_id IN ({placeholders}) AND target_id IN ({placeholders}) "
+            f"ORDER BY weight DESC LIMIT ?"
+        )
+        params: list[Any] = [brain_id, *neuron_ids, *neuron_ids, limit]
+        found: list[Synapse] = []
+        async with conn.execute(query, params) as cursor:
+            async for row in cursor:
+                found.append(row_to_synapse(row))
+        return found
+
     # ========== Graph Traversal ==========
 
     async def get_neighbors(

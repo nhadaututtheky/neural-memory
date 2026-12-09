@@ -326,6 +326,32 @@ class SynapseMixin:
 
         return result
 
+    async def get_synapses_among(
+        self,
+        neuron_ids: list[str],
+        *,
+        limit: int = 2000,
+    ) -> list[Synapse]:
+        """One query: both endpoints are in ``neuron_ids``, strongest first."""
+        if not neuron_ids or limit <= 0:
+            return []
+
+        d = self._dialect
+        brain_id = self._get_brain_id()
+        src_clause, src_params = d.in_clause(2, neuron_ids)
+        if d.name == "postgres":
+            tgt_clause, tgt_params = src_clause, []
+        else:
+            tgt_clause, tgt_params = d.in_clause(2 + len(src_params), neuron_ids)
+        limit_index = 2 + len(src_params) + len(tgt_params)
+        rows = await d.fetch_all(
+            f"SELECT * FROM synapses WHERE brain_id = {d.ph(1)} "
+            f"AND source_id {src_clause} AND target_id {tgt_clause} "
+            f"ORDER BY weight DESC LIMIT {d.ph(limit_index)}",
+            [brain_id, *src_params, *tgt_params, limit],
+        )
+        return [row_to_synapse(d, row) for row in rows]
+
     # ========== Graph Traversal ==========
 
     async def get_neighbors(

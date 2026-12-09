@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef } from "react"
-import { useNavigate } from "react-router-dom"
+import { useNavigate, useSearchParams } from "react-router-dom"
 import { useTranslation } from "react-i18next"
 import { Card, CardContent } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -78,7 +78,11 @@ function LivingBrainStage({
   onModeChange: (m: GraphMode) => void
 }) {
   const { t } = useTranslation()
-  const { layout, isLoading } = useLivingBrain(LIVING_BRAIN_NODE_LIMIT)
+  const { layout, isLoading, totalNeurons, totalSynapses } = useLivingBrain(
+    LIVING_BRAIN_NODE_LIMIT,
+  )
+  const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
   const reducedMotion = useReducedMotion()
 
   const selectedId = useLivingBrainStore((s) => s.selectedId)
@@ -110,8 +114,9 @@ function LivingBrainStage({
   }, [])
 
   const pulseEnabled = activationPulse && !reducedMotion
-  const { getPulses, kickTick, pulseDurationMs, activeCount, totalPulses } =
-    useActivationStream(layout, { enabled: pulseEnabled })
+  const { getPulses, kickTick, pulseDurationMs } = useActivationStream(layout, {
+    enabled: pulseEnabled,
+  })
 
   const selected = useMemo<PositionedNeuron | null>(() => {
     if (!layout || !selectedId) return null
@@ -161,7 +166,16 @@ function LivingBrainStage({
         t={t}
         isPro
         layout={layout}
-        onModeChange={onModeChange}
+        totalNeurons={totalNeurons}
+        totalSynapses={totalSynapses}
+        onModeChange={(next) => {
+          if (next === "2d") {
+            const focus = searchParams.get("focus")
+            navigate(focus ? `/graph?focus=${encodeURIComponent(focus)}` : "/graph")
+            return
+          }
+          onModeChange(next)
+        }}
         onRequestRender={requestRender}
         getCanvasEl={getCanvasEl}
       />
@@ -212,9 +226,9 @@ function LivingBrainStage({
                 />
                 <StatsBar
                   neurons={layout.neurons.length}
+                  neuronTotal={totalNeurons}
                   synapses={layout.edges.length}
-                  activeNeurons={activeCount}
-                  totalPulses={totalPulses}
+                  synapseTotal={totalSynapses}
                 />
               </div>
             </CanvasErrorBoundary>
@@ -238,6 +252,8 @@ function PageHeader({
   t,
   isPro,
   layout,
+  totalNeurons,
+  totalSynapses,
   onModeChange,
   onRequestRender,
   getCanvasEl,
@@ -245,12 +261,14 @@ function PageHeader({
   t: (k: string, opts?: Record<string, unknown>) => string
   isPro: boolean
   layout: BrainLayout | null
+  totalNeurons?: number
+  totalSynapses?: number
   onModeChange: (m: GraphMode) => void
   onRequestRender: (() => void) | null
   getCanvasEl: (() => HTMLCanvasElement | null) | null
 }) {
   return (
-    <div className="flex items-center justify-between shrink-0">
+    <div className="flex shrink-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <div>
         <h1 className="font-display text-2xl font-bold">
           {t("livingBrain.title")}
@@ -261,10 +279,12 @@ function PageHeader({
       </div>
       <div className="flex items-center gap-3">
         {layout && (
-          <span className="text-xs text-muted-foreground">
+          <span className="font-mono text-sm text-muted-foreground">
             {t("graph.nodesCount", {
               nodes: layout.neurons.length.toLocaleString(),
+              nodeTotal: (totalNeurons ?? layout.neurons.length).toLocaleString(),
               edges: layout.edges.length.toLocaleString(),
+              edgeTotal: (totalSynapses ?? layout.edges.length).toLocaleString(),
             })}
           </span>
         )}

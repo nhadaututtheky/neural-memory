@@ -21,6 +21,9 @@ const HOVER_SCALE = 1.35
 const SELECT_SCALE = 1.5
 const PULSE_SCALE_GAIN = 0.4 // +40% peak
 const PULSE_COLOR_GAIN = 0.5 // lerp 50% toward white at peak
+// The visible sphere is a few pixels across at the default camera distance.
+// A larger invisible twin is what the pointer actually hits.
+const PICK_SCALE = 6
 
 const dummyObject = new THREE.Object3D()
 const tmpColor = new THREE.Color()
@@ -37,6 +40,7 @@ function InstancedNeurons({
   pulseDurationMs?: number
 }) {
   const meshRef = useRef<THREE.InstancedMesh>(null)
+  const pickRef = useRef<THREE.InstancedMesh>(null)
   const invalidate = useThree((s) => s.invalidate)
   const { neurons } = layout
   const count = neurons.length
@@ -74,6 +78,12 @@ function InstancedNeurons({
     dummyObject.scale.setScalar(baseScale * (1 + scaleMul))
     dummyObject.updateMatrix()
     mesh.setMatrixAt(index, dummyObject.matrix)
+    const pick = pickRef.current
+    if (pick) {
+      dummyObject.scale.setScalar(baseScale * PICK_SCALE)
+      dummyObject.updateMatrix()
+      pick.setMatrixAt(index, dummyObject.matrix)
+    }
     tmpColor.copy(baseColors[index])
     const neighborSet = sel
       ? new Set([sel, ...(layout.neighbors.get(sel) ?? [])])
@@ -96,6 +106,7 @@ function InstancedNeurons({
     for (let i = 0; i < neurons.length; i++) writeInstance(i, 0, 0)
     mesh.instanceMatrix.needsUpdate = true
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
+    if (pickRef.current) pickRef.current.instanceMatrix.needsUpdate = true
     invalidate()
     // writeInstance is stable relative to neurons/baseColors; depending only on layout identity.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -108,6 +119,7 @@ function InstancedNeurons({
     for (let i = 0; i < neurons.length; i++) writeInstance(i, 0, 0)
     mesh.instanceMatrix.needsUpdate = true
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
+    if (pickRef.current) pickRef.current.instanceMatrix.needsUpdate = true
     invalidate()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hoveredId, selectedId, layout.neighbors, invalidate])
@@ -149,6 +161,7 @@ function InstancedNeurons({
     if (changed) {
       mesh.instanceMatrix.needsUpdate = true
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
+      if (pickRef.current) pickRef.current.instanceMatrix.needsUpdate = true
       invalidate()
     }
   })
@@ -179,12 +192,23 @@ function InstancedNeurons({
   }
 
   return (
+    <>
+    <instancedMesh
+      ref={pickRef}
+      args={[undefined, undefined, count]}
+      onClick={handleClick}
+      onPointerDown={handleClick}
+      onPointerMove={handlePointerMove}
+      onPointerOut={handlePointerOut}
+      frustumCulled={false}
+    >
+      <sphereGeometry args={[1, 8, 8]} />
+      <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+    </instancedMesh>
     <instancedMesh
       ref={meshRef}
       args={[undefined, undefined, count]}
-      onClick={handleClick}
-      onPointerMove={handlePointerMove}
-      onPointerOut={handlePointerOut}
+      raycast={() => null}
       frustumCulled={false}
     >
       <sphereGeometry args={[1, 16, 16]} />
@@ -194,6 +218,7 @@ function InstancedNeurons({
         toneMapped={false}
       />
     </instancedMesh>
+    </>
   )
 }
 

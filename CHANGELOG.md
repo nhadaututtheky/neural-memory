@@ -17,6 +17,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Dashboard graphs hid almost every synapse on a large brain.** `GET /api/graph`
+  took the first 10,000 synapse rows and then kept 2,000, so a 50,000-neuron
+  brain rendered as 24 edges and reported `total_synapses` as 10,000. The
+  route now loads the edges between the neurons on the page in one query,
+  caps that list at 2,000 strongest, and returns the real synapse count.
+  Both graph headers read "N of TOTAL".
+- **The 3D brain ignored clicks, and search did not open the neuron.** The
+  shell and the lines are no longer raycast targets, so hover and click hit
+  the neuron. Search focuses `?focus=` on the 2D graph and, from the living
+  brain, on the 3D view. Hover labels replace the switch that did nothing.
+  Auto-rotate is off unless you turn it on. The status bar no longer counts
+  a decorative pulse as brain activity. The type legend lists every stored
+  neuron type.
+- **`nmem_recall` `prefer_recent` did not change the result.** It called
+  `_replace` on a dataclass, which has no such method, so the newest-first
+  order was computed and thrown away. It now uses `dataclasses.replace`, the
+  same path as `min_trust`.
 - **Dashboard brain list used the name as the id and omitted the grade**, so
   delete missed imported brains and every grade rendered as F. Stats and the
   brain list now resolve the storage id and include the diagnostic grade.

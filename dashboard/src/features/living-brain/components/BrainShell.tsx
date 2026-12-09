@@ -132,8 +132,8 @@ export function BrainShell({
 
   return (
     <group>
-      <mesh geometry={geometry} material={material} frustumCulled={false} />
-      <mesh geometry={stemGeometry} material={material} frustumCulled={false} />
+      <mesh geometry={geometry} material={material} frustumCulled={false} raycast={() => null} />
+      <mesh geometry={stemGeometry} material={material} frustumCulled={false} raycast={() => null} />
     </group>
   )
 }

@@ -96,7 +96,7 @@ export function SynapseEdges({ layout }: SynapseEdgesProps) {
     // key on layout identity so THREE disposes the old BufferGeometry (including
     // its position + color attributes) when the graph data swaps — r3f's
     // reconciler handles the dispose call on unmount.
-    <lineSegments key={layout.edges.length} frustumCulled={false}>
+    <lineSegments key={layout.edges.length} frustumCulled={false} raycast={() => null}>
       <bufferGeometry ref={geomRef} />
       <lineBasicMaterial
         vertexColors

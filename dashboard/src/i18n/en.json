@@ -147,7 +147,13 @@
     "title": "Neural Graph",
     "nodes": "Nodes:",
     "networkVisualization": "Network Visualization",
-    "nodesCount": "{{nodes}} nodes, {{edges}} edges",
+    "nodesCount": "{{nodes}} of {{nodeTotal}} neurons · {{edges}} of {{edgeTotal}} synapses",
+    "spatial": "spatial",
+    "sensory": "sensory",
+    "intent": "intent",
+    "hypothesis": "hypothesis",
+    "prediction": "prediction",
+    "schema": "schema",
     "noNeurons": "No neurons found in this brain.",
     "concept": "concept",
     "entity": "entity",
@@ -166,7 +172,7 @@
     "noMatches": "Nothing matches this search. Clear it to see the whole loaded graph.",
     "detail": "Memory detail",
     "selectNode": "Select a neuron to see its content, trust, tier, and neighbors.",
-    "partial": "Showing {{shown}} of {{total}} neurons. Raise the limit to load more."
+    "partial": "This page is {{shown}} of {{total}} neurons. Raise the limit to load more of the brain."
   },
   "recall": {
     "title": "Recall",
@@ -221,10 +227,10 @@
     "settings": {
       "button": "Settings",
       "label": "Display settings",
-      "effects": "Visual effects",
+      "effects": "Auto-rotate",
       "brainShell": "Brain shell",
-      "activationPulse": "Activation pulse",
-      "labels": "Neuron labels"
+      "activationPulse": "Ambient pulse",
+      "labels": "Hover labels"
     },
     "share": {
       "button": "Share PNG",

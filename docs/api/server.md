@@ -384,7 +384,11 @@ Receive updates:
 
 #### GET /api/graph
 
-Get graph data for visualization.
+Get one page of the brain for the dashboard graphs.
+
+`neurons` is at most `limit` rows (1–2000), ordered by id. `total_neurons` is the brain-wide count, not the page length.
+
+`synapses` are the edges whose **both** endpoints are on this page, strongest weight first, capped at 2000. Edges that leave the page are omitted. `total_synapses` is the brain-wide `COUNT(*)`, including those omitted edges. `synapses_truncated` is true when the page has more internal edges than the cap.
 
 **Response:**
 
@@ -414,10 +418,13 @@ Get graph data for visualization.
       "neuron_count": 5
     }
   ],
+  "total_neurons": 1000,
+  "total_synapses": 2440,
+  "synapses_truncated": false,
   "stats": {
-    "neuron_count": 150,
-    "synapse_count": 280,
-    "fiber_count": 45
+    "neuron_count": 500,
+    "synapse_count": 1214,
+    "fiber_count": 0
   }
 }
 ```
