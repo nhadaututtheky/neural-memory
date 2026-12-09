@@ -189,7 +189,7 @@ hub (no Merkle endpoint yet) sync falls back to the regular change-log sync.
 | Compression | Text-level trimming | 5-tier vector lifecycle |
 | New MCP tools | — | `nmem_cone_query`, `nmem_tier_info`, `nmem_pro_merge` |
 
-**Everything else stays the same.** All 52 free tools still work. Your existing memories are preserved — when you enable InfinityDB (step 2), they're auto-migrated on first startup.
+**Everything else stays the same.** All 63 free tools still work. Your existing memories are preserved — when you enable InfinityDB (step 2), they're auto-migrated on first startup.
 
 ---
 
