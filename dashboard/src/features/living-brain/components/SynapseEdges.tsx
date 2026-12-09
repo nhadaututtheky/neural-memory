@@ -28,10 +28,20 @@ export function SynapseEdges({ layout, trail = null, revealedHop = 0 }: SynapseE
   const invalidate = useThree((s) => s.invalidate)
   const selectedId = useLivingBrainStore((s) => s.selectedId)
 
+  const drawable = useMemo(
+    () =>
+      layout.edges.filter((edge) => {
+        const a = layout.neurons[edge.sourceIdx]
+        const b = layout.neurons[edge.targetIdx]
+        return a?.visible !== false && b?.visible !== false
+      }),
+    [layout],
+  )
+
   const positions = useMemo(() => {
-    const buf = new Float32Array(layout.edges.length * 2 * 3)
-    for (let i = 0; i < layout.edges.length; i++) {
-      const e = layout.edges[i]
+    const buf = new Float32Array(drawable.length * 2 * 3)
+    for (let i = 0; i < drawable.length; i++) {
+      const e = drawable[i]
       const a = layout.neurons[e.sourceIdx]
       const b = layout.neurons[e.targetIdx]
       const offset = i * 6
@@ -43,14 +53,14 @@ export function SynapseEdges({ layout, trail = null, revealedHop = 0 }: SynapseE
       buf[offset + 5] = b.z
     }
     return buf
-  }, [layout])
+  }, [drawable, layout.neurons])
 
   useEffect(() => {
     const g = geomRef.current
     if (!g) return
-    const colors = new Float32Array(layout.edges.length * 6)
-    for (let i = 0; i < layout.edges.length; i++) {
-      const e = layout.edges[i]
+    const colors = new Float32Array(drawable.length * 6)
+    for (let i = 0; i < drawable.length; i++) {
+      const e = drawable[i]
       const a = layout.neurons[e.sourceIdx]
       const b = layout.neurons[e.targetIdx]
       let r = BASE_R
@@ -101,7 +111,7 @@ export function SynapseEdges({ layout, trail = null, revealedHop = 0 }: SynapseE
     colorAttr.needsUpdate = true
     g.computeBoundingSphere()
     invalidate()
-  }, [positions, layout, invalidate, selectedId, trail, revealedHop])
+  }, [positions, drawable, layout.neurons, invalidate, selectedId, trail, revealedHop])
 
   if (layout.edges.length === 0) return null
 

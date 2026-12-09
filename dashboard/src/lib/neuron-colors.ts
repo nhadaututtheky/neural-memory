@@ -58,11 +58,26 @@ export const MEMORY_TYPE_COLORS: Record<string, string> = {
   pattern: "#f97316", // orange
 }
 
-/** Axis 3 — storage tiers. Red/amber/blue reads as hot/warm/cold intuitively. */
+/**
+ * Axis 3 — storage tiers and lifecycle states.
+ *
+ * Hot/warm/cold are the memory tiers. active/cool/compressed/archived are the
+ * neuron lifecycle column. The vector tiers are the Pro compression ladder.
+ * No hex is repeated inside this axis.
+ */
 export const TIER_COLORS: Record<string, string> = {
   hot: "#ef4444",
   warm: "#f59e0b",
   cold: "#3b82f6",
+  active: "#10b981",
+  cool: "#06b6d4",
+  compressed: "#7c3aed",
+  archived: "#78716c",
+  float32: "#6366f1",
+  float16: "#0ea5e9",
+  int8: "#f97316",
+  binary: "#334155",
+  metadata: "#a855f7",
 }
 
 /**

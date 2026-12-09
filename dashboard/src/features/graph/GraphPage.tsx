@@ -12,6 +12,13 @@ import { useReducedMotion } from "@/features/living-brain/hooks/useReducedMotion
 import { loadRecallTrail } from "@/features/recall/recall-trail"
 import { useReplayHop } from "@/features/recall/use-replay-hop"
 import { NEURON_TYPE_COLORS, colorForNeuronType } from "@/lib/neuron-colors"
+import {
+  hasTierChoice,
+  hasTrustChoice,
+  readColorMode,
+  type ColorMode,
+} from "@/lib/graph-appearance"
+import { ColorModeBar } from "./ColorModeBar"
 import { useTranslation } from "react-i18next"
 import { HelpLink } from "@/components/common/HelpLink"
 import { DocsLink } from "@/components/common/HelpLink"
@@ -47,6 +54,9 @@ export default function GraphPage() {
   const replay = searchParams.get("replay") === "1"
   const trail = useMemo(() => (replay ? loadRecallTrail() : null), [replay])
   const revealedHop = useReplayHop(trail, reducedMotion)
+  const requestedColor = readColorMode(searchParams.get("color"))
+  const asOfParam = searchParams.get("asof")
+  const asOfMs = asOfParam !== null && Number.isFinite(Number(asOfParam)) ? Number(asOfParam) : null
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -84,14 +94,14 @@ export default function GraphPage() {
     (next: GraphMode) => {
       setMode(next)
       if (next === "3d") {
-        const params = new URLSearchParams()
+        const params = new URLSearchParams(searchParams)
         if (selectedId) params.set("focus", selectedId)
-        if (replay) params.set("replay", "1")
+        else params.delete("focus")
         const query = params.toString()
         navigate(`/living-brain${query ? `?${query}` : ""}`)
       }
     },
-    [navigate, selectedId, replay],
+    [navigate, selectedId, searchParams],
   )
 
   const toggleType = (key: string) => {
@@ -101,6 +111,41 @@ export default function GraphPage() {
   }
 
   const graph = graphQuery.data
+  const colorMode: ColorMode =
+    requestedColor === "tier" && !(graph && hasTierChoice(graph.neurons))
+      ? "type"
+      : requestedColor === "trust" && !(graph && hasTrustChoice(graph.neurons))
+        ? "type"
+        : requestedColor
+
+  const setColorMode = useCallback(
+    (next: ColorMode) => {
+      setSearchParams(
+        (prev) => {
+          const params = new URLSearchParams(prev)
+          if (next === "type") params.delete("color")
+          else params.set("color", next)
+          return params
+        },
+        { replace: true },
+      )
+    },
+    [setSearchParams],
+  )
+  const setAsOf = useCallback(
+    (ms: number | null) => {
+      setSearchParams(
+        (prev) => {
+          const params = new URLSearchParams(prev)
+          if (ms === null) params.delete("asof")
+          else params.set("asof", String(Math.round(ms)))
+          return params
+        },
+        { replace: true },
+      )
+    },
+    [setSearchParams],
+  )
 
   return (
     <div className="flex h-[calc(100vh-3.5rem)] flex-col gap-4 p-4">
@@ -172,6 +217,14 @@ export default function GraphPage() {
         })}
       </div>
 
+      <ColorModeBar
+        neurons={graph?.neurons ?? []}
+        mode={colorMode}
+        asOfMs={asOfMs}
+        onMode={setColorMode}
+        onAsOf={setAsOf}
+      />
+
       <QueryNotice
         isError={graphQuery.isError}
         error={graphQuery.error}
@@ -192,7 +245,11 @@ export default function GraphPage() {
               <button
                 type="button"
                 className="font-medium text-primary underline-offset-4 hover:underline"
-                onClick={() => navigate("/living-brain?replay=1")}
+                onClick={() => {
+                  const params = new URLSearchParams(searchParams)
+                  params.set("replay", "1")
+                  navigate(`/living-brain?${params.toString()}`)
+                }}
               >
                 {t("recall.show3d")}
               </button>
@@ -228,6 +285,8 @@ export default function GraphPage() {
                 focusId={selectedId}
                 trail={replay ? trail : null}
                 revealedHop={revealedHop}
+                colorMode={colorMode}
+                asOfMs={asOfMs}
                 onNodeClick={(id) => selectNeuron(id)}
               />
             ) : (

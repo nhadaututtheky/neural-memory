@@ -1558,6 +1558,16 @@ class ExtendedStorage:
 
     # ========== Lifecycle State Operations ==========
 
+    async def get_neuron_lifecycle_states(self, neuron_ids: list[str]) -> dict[str, str]:
+        """Return ``lifecycle_state`` for the given neurons.
+
+        The column lives on the neuron row and is not part of the ``Neuron``
+        object, so a graph view has to ask for it. Missing ids are omitted.
+        The default is empty; SQL storage fills it in one query.
+        """
+        del neuron_ids
+        return {}
+
     async def update_neuron_lifecycle(
         self,
         neuron_id: str,

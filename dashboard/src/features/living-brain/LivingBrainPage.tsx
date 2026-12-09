@@ -24,6 +24,15 @@ import { useLivingBrainStore } from "./stores/livingBrainStore"
 import { useBrainSettings } from "./stores/brainSettingsStore"
 import { loadRecallTrail } from "@/features/recall/recall-trail"
 import { useReplayHop } from "@/features/recall/use-replay-hop"
+import { ColorModeBar } from "@/features/graph/ColorModeBar"
+import {
+  colorForMode,
+  hasTierChoice,
+  hasTrustChoice,
+  readColorMode,
+  visibleAt,
+  type ColorMode,
+} from "@/lib/graph-appearance"
 import type { BrainLayout, PositionedNeuron } from "./engine/types"
 import { DocsLink } from "@/components/common/HelpLink"
 
@@ -84,11 +93,78 @@ function LivingBrainStage({
     LIVING_BRAIN_NODE_LIMIT,
   )
   const navigate = useNavigate()
-  const [searchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams()
   const reducedMotion = useReducedMotion()
   const replay = searchParams.get("replay") === "1"
   const trailSteps = useMemo(() => (replay ? loadRecallTrail() : null), [replay])
   const revealedHop = useReplayHop(trailSteps, reducedMotion)
+  const requestedColor = readColorMode(searchParams.get("color"))
+  const asOfParam = searchParams.get("asof")
+  const asOfMs = asOfParam !== null && Number.isFinite(Number(asOfParam)) ? Number(asOfParam) : null
+  const colorable = useMemo(
+    () =>
+      (layout?.neurons ?? []).map((neuron) => ({
+        type: neuron.type,
+        metadata: neuron.metadata,
+        lifecycle_state: neuron.lifecycleState,
+        created_at: neuron.createdAt,
+      })),
+    [layout],
+  )
+  const colorMode: ColorMode =
+    requestedColor === "tier" && !hasTierChoice(colorable)
+      ? "type"
+      : requestedColor === "trust" && !hasTrustChoice(colorable)
+        ? "type"
+        : requestedColor
+  const displayLayout = useMemo<BrainLayout | null>(() => {
+    if (!layout) return null
+    return {
+      ...layout,
+      neurons: layout.neurons.map((neuron) => ({
+        ...neuron,
+        color: colorForMode(
+          {
+            type: neuron.type,
+            metadata: neuron.metadata,
+            lifecycle_state: neuron.lifecycleState,
+            created_at: neuron.createdAt,
+          },
+          colorMode,
+        ),
+        visible: visibleAt(neuron.createdAt, asOfMs),
+      })),
+    }
+  }, [layout, colorMode, asOfMs])
+
+  const setColorMode = useCallback(
+    (next: ColorMode) => {
+      setSearchParams(
+        (prev) => {
+          const params = new URLSearchParams(prev)
+          if (next === "type") params.delete("color")
+          else params.set("color", next)
+          return params
+        },
+        { replace: true },
+      )
+    },
+    [setSearchParams],
+  )
+  const setAsOf = useCallback(
+    (ms: number | null) => {
+      setSearchParams(
+        (prev) => {
+          const params = new URLSearchParams(prev)
+          if (ms === null) params.delete("asof")
+          else params.set("asof", String(Math.round(ms)))
+          return params
+        },
+        { replace: true },
+      )
+    },
+    [setSearchParams],
+  )
 
   const trail = useMemo(() => {
     if (!trailSteps?.length) return null
@@ -180,10 +256,10 @@ function LivingBrainStage({
         totalSynapses={totalSynapses}
         onModeChange={(next) => {
           if (next === "2d") {
-            const params = new URLSearchParams()
+            const params = new URLSearchParams(searchParams)
             const focus = searchParams.get("focus")
             if (focus) params.set("focus", focus)
-            if (replay) params.set("replay", "1")
+            else params.delete("focus")
             const query = params.toString()
             navigate(`/graph${query ? `?${query}` : ""}`)
             return
@@ -192,6 +268,14 @@ function LivingBrainStage({
         }}
         onRequestRender={requestRender}
         getCanvasEl={getCanvasEl}
+      />
+
+      <ColorModeBar
+        neurons={colorable}
+        mode={colorMode}
+        asOfMs={asOfMs}
+        onMode={setColorMode}
+        onAsOf={setAsOf}
       />
 
       {replay && trailSteps && trailSteps.length > 0 && (
@@ -226,7 +310,7 @@ function LivingBrainStage({
                 onPointerLeave={() => setHovered(null)}
               >
                 <BrainCanvas
-                  layout={layout}
+                  layout={displayLayout ?? layout}
                   onNodeClick={handleCanvasClick}
                   reducedMotion={reducedMotion}
                   showBrainShell={brainShell}

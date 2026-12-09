@@ -53,6 +53,10 @@ export function useLivingBrain(limit = 500): UseLivingBrainResult {
         z: pos?.z ?? 0,
         radius: radiusForConnections(c),
         color: neuronColor(n.type),
+        metadata: n.metadata ?? {},
+        lifecycleState: n.lifecycle_state ?? null,
+        createdAt: n.created_at ?? null,
+        visible: true,
       }
     })
 

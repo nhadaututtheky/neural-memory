@@ -174,7 +174,22 @@
     "selectNode": "Select a neuron to see its content, trust, tier, and neighbors.",
     "partial": "This page is {{shown}} of {{total}} neurons. Raise the limit to load more of the brain.",
     "replay": "Playing the recall path, {{count}} neurons, one hop every quarter second.",
-    "replayMissing": "None of those neurons are on this page. Raise the limit."
+    "replayMissing": "None of those neurons are on this page. Raise the limit.",
+    "colorGroup": "Color neurons by",
+    "colorLegend": "Colors in this mode",
+    "colorType": "Type",
+    "colorTier": "Tier",
+    "colorTrust": "Trust",
+    "tierUnavailable": "Nothing on this page has a tier yet.",
+    "trustUnavailable": "Nothing on this page has a trust score yet.",
+    "asOfLabel": "Show memories up to this time",
+    "asOfCount": "{{shown}} of {{loaded}} neurons on this page are this old or older.",
+    "band": {
+      "low": "low trust",
+      "mid": "mid trust",
+      "high": "high trust",
+      "unscored": "unscored"
+    }
   },
   "recall": {
     "title": "Recall",

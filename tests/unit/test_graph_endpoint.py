@@ -76,6 +76,10 @@ def test_graph_returns_edges_between_the_page_and_real_totals(client: TestClient
     body = response.json()
 
     assert [neuron["id"] for neuron in body["neurons"]] == ["a0", "a1", "a2"]
+    for neuron in body["neurons"]:
+        assert isinstance(neuron["created_at"], str) and neuron["created_at"]
+        assert neuron["lifecycle_state"] == "active"
+        assert isinstance(neuron["metadata"], dict)
     assert body["total_neurons"] == 5
     assert body["total_synapses"] == 4
     assert [synapse["id"] for synapse in body["synapses"]] == [
