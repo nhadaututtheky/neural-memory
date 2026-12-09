@@ -217,7 +217,9 @@ def shared_activate(
                     timeout=aiohttp.ClientTimeout(total=15),
                 ) as resp:
                     data = await resp.json()
-                    if resp.status != 200:
+                    # Require an explicit valid:true — a 200 with valid:false
+                    # must never persist a Pro tier.
+                    if resp.status != 200 or not data.get("valid"):
                         return {
                             "success": False,
                             "error": data.get("error", f"Activation failed ({resp.status})"),
