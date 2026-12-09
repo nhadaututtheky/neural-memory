@@ -335,13 +335,20 @@ Zero LLM calls, zero API cost. [Full benchmarks →](docs/benchmarks.md) ·
 
 ---
 
+## Use with Rune
+
+[Rune](https://github.com/Rune-kit/rune) (`@rune-kit/rune`) is a skill mesh for how an agent works. Neural Memory is what that work remembers across sessions. Rune ships a `neural-memory` skill (`skills/neural-memory/SKILL.md`). Cook recalls from it at Step 0.5 and stores learnings at the end. Fix, debug, and rescue store fix and error patterns the same way.
+
+[Use with Rune](https://neuralmemory.theio.vn/guides/use-with-rune/)
+
 ## Documentation
 
 | Guide | Description |
 |-------|-------------|
 | [Quickstart Guide](https://neuralmemory.theio.vn/guides/quickstart-guide/) | Interactive guide with animated demos |
+| [Use with Rune](https://neuralmemory.theio.vn/guides/use-with-rune/) | How Rune’s neural-memory skill recalls and stores |
 | [Pro Quickstart](https://neuralmemory.theio.vn/guides/pro-quickstart/) | Get started with Pro features |
-| [CLI Reference](https://neuralmemory.theio.vn/getting-started/cli-reference/) | All 82 CLI commands |
+| [CLI Reference](https://neuralmemory.theio.vn/getting-started/cli-reference/) | All 83 CLI commands |
 | [MCP Tools Reference](https://neuralmemory.theio.vn/api/mcp-tools/) | All 63 MCP tools with parameters |
 | [Cloud Sync](https://neuralmemory.theio.vn/guides/cloud-sync/) | Multi-device sync setup |
 | [Brain Health Guide](https://neuralmemory.theio.vn/guides/brain-health/) | Understanding and improving brain health |

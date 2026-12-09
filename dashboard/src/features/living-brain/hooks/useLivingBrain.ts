@@ -14,6 +14,8 @@ interface UseLivingBrainResult {
   layout: BrainLayout | null
   isLoading: boolean
   error: unknown
+  totalNeurons: number
+  totalSynapses: number
 }
 
 const layoutCache = new WeakMap<object, BrainLayout>()
@@ -51,6 +53,10 @@ export function useLivingBrain(limit = 500): UseLivingBrainResult {
         z: pos?.z ?? 0,
         radius: radiusForConnections(c),
         color: neuronColor(n.type),
+        metadata: n.metadata ?? {},
+        lifecycleState: n.lifecycle_state ?? null,
+        createdAt: n.created_at ?? null,
+        visible: true,
       }
     })
 
@@ -83,5 +89,11 @@ export function useLivingBrain(limit = 500): UseLivingBrainResult {
     return result
   }, [data])
 
-  return { layout, isLoading, error }
+  return {
+    layout,
+    isLoading,
+    error,
+    totalNeurons: data?.total_neurons ?? 0,
+    totalSynapses: data?.total_synapses ?? 0,
+  }
 }

@@ -5,6 +5,7 @@ from __future__ import annotations
 import time
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
+from datetime import datetime
 from pathlib import Path
 from typing import Annotated, Any, cast
 
@@ -664,6 +665,16 @@ async def _notification_once(storage: NeuralStorage, config: Any, maint: Any) ->
         )
 
 
+def _graph_created_at(value: datetime | None) -> str | None:
+    """ISO-8601 for a graph neuron. Naive values are UTC."""
+    if value is None:
+        return None
+    text = value.isoformat()
+    if value.tzinfo is None and not text.endswith("Z"):
+        return f"{text}Z"
+    return text
+
+
 def create_app(
     title: str = "NeuralMemory",
     description: str = "Reflex-based memory system for AI agents",
@@ -851,20 +862,21 @@ def create_app(
 
         capped_limit = min(limit, 2000)
 
-        # Fetch paginated neurons (offset + limit + 1 to detect if more exist)
-        all_neurons = await storage.find_neurons(limit=offset + capped_limit)
-        paginated = all_neurons[offset : offset + capped_limit]
+        # SQL LIMIT/OFFSET. Asking for offset+limit and slicing in Python
+        # stopped at find_neurons' 10,000-row cap, so a 50,000-neuron brain
+        # could not page past the first 10,000.
+        paginated = await storage.find_neurons(limit=capped_limit, offset=offset)
 
-        # Report the TRUE total neuron count (not just the number fetched on this
-        # page). Previously total_neurons == len(all_neurons), capped at
-        # offset+limit, so a paginating client under-counted pages and stopped
-        # early (audit #80). Use the storage stats count_query when available.
-        total_neurons = len(all_neurons)
+        # Brain-wide counts, not the length of this page. synapse_count used to
+        # be len() of a 10,000-row fetch, so a 124k-edge brain reported 10,000.
+        total_neurons = offset + len(paginated)
+        total_synapses = 0
         brain_id = storage.brain_id
         if brain_id:
             try:
                 stats_full = await storage.get_stats(brain_id)
                 total_neurons = int(stats_full.get("neuron_count", total_neurons))
+                total_synapses = int(stats_full.get("synapse_count", 0))
             except Exception:
                 import logging
 
@@ -872,17 +884,24 @@ def create_app(
                     "get_graph_data: get_stats failed, using page length", exc_info=True
                 )
 
-        # Fetch synapses with a capped limit
-        synapses = await storage.get_all_synapses()
-        capped_synapses = synapses[:2000] if len(synapses) > 2000 else synapses
-        total_synapses = len(synapses)
-        fibers = await storage.get_fibers(limit=1000)
+        # Synapses with both endpoints on this page, strongest first. One query,
+        # then a cap so the client never receives an unbounded line list.
+        graph_edge_cap = 2000
 
-        # Build neuron ID set for filtering synapses to visible nodes
-        neuron_ids = {n.id for n in paginated}
-        visible_synapses = [
-            s for s in capped_synapses if s.source_id in neuron_ids and s.target_id in neuron_ids
-        ]
+        neuron_ids = [n.id for n in paginated]
+        try:
+            lifecycle_states = await storage.get_neuron_lifecycle_states(neuron_ids)
+        except Exception:
+            import logging
+
+            logging.getLogger(__name__).debug(
+                "get_graph_data: lifecycle lookup failed", exc_info=True
+            )
+            lifecycle_states = {}
+        fetched = await storage.get_synapses_among(neuron_ids, limit=graph_edge_cap + 1)
+        synapses_truncated = len(fetched) > graph_edge_cap
+        visible_synapses = fetched[:graph_edge_cap]
+        fibers = await storage.get_fibers(limit=1000)
 
         return {
             "neurons": [
@@ -891,6 +910,8 @@ def create_app(
                     "type": n.type.value,
                     "content": _mask_sensitive(n.content or ""),
                     "metadata": _mask_sensitive(n.metadata or {}),
+                    "created_at": _graph_created_at(n.created_at),
+                    "lifecycle_state": lifecycle_states.get(n.id),
                 }
                 for n in paginated
             ],
@@ -915,11 +936,46 @@ def create_app(
             ],
             "total_neurons": total_neurons,
             "total_synapses": total_synapses,
+            "synapses_truncated": synapses_truncated,
             "stats": {
                 "neuron_count": len(paginated),
                 "synapse_count": len(visible_synapses),
                 "fiber_count": len(fibers),
             },
+        }
+
+    @app.post(
+        "/api/graph/edges", tags=["visualization"], dependencies=[Depends(require_local_request)]
+    )
+    async def graph_edges_among(
+        body: dict[str, Any],
+        storage: NeuralStorage = Depends(shared_get_storage),
+    ) -> dict[str, Any]:
+        """Edges among a focused set. The level-of-detail view asks for this
+        instead of downloading every synapse in a 10k or 50k brain.
+        """
+        from fastapi import HTTPException
+
+        raw = body.get("neuron_ids")
+        if not isinstance(raw, list):
+            raise HTTPException(status_code=400, detail="neuron_ids is required")
+        neuron_ids = [neuron_id for neuron_id in raw if isinstance(neuron_id, str)][:500]
+        fetched = await storage.get_synapses_among(neuron_ids, limit=2001)
+        truncated = len(fetched) > 2000
+        visible = fetched[:2000]
+        return {
+            "synapses": [
+                {
+                    "id": synapse.id,
+                    "source_id": synapse.source_id,
+                    "target_id": synapse.target_id,
+                    "type": synapse.type.value,
+                    "weight": synapse.weight,
+                    "direction": synapse.direction.value,
+                }
+                for synapse in visible
+            ],
+            "synapses_truncated": truncated,
         }
 
     # React SPA dist directory

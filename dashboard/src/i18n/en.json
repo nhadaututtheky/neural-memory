@@ -147,7 +147,13 @@
     "title": "Neural Graph",
     "nodes": "Nodes:",
     "networkVisualization": "Network Visualization",
-    "nodesCount": "{{nodes}} nodes, {{edges}} edges",
+    "nodesCount": "{{nodes}} of {{nodeTotal}} neurons · {{edges}} of {{edgeTotal}} synapses",
+    "spatial": "spatial",
+    "sensory": "sensory",
+    "intent": "intent",
+    "hypothesis": "hypothesis",
+    "prediction": "prediction",
+    "schema": "schema",
     "noNeurons": "No neurons found in this brain.",
     "concept": "concept",
     "entity": "entity",
@@ -166,7 +172,28 @@
     "noMatches": "Nothing matches this search. Clear it to see the whole loaded graph.",
     "detail": "Memory detail",
     "selectNode": "Select a neuron to see its content, trust, tier, and neighbors.",
-    "partial": "Showing {{shown}} of {{total}} neurons. Raise the limit to load more."
+    "partial": "This page is {{shown}} of {{total}} neurons. Raise the limit to load more of the brain.",
+    "replay": "Playing the recall path, {{count}} neurons, one hop every quarter second.",
+    "replayMissing": "None of those neurons are on this page. Raise the limit.",
+    "colorGroup": "Color neurons by",
+    "colorLegend": "Colors in this mode",
+    "colorType": "Type",
+    "colorTier": "Tier",
+    "colorTrust": "Trust",
+    "tierUnavailable": "Nothing on this page has a tier yet.",
+    "trustUnavailable": "Nothing on this page has a trust score yet.",
+    "asOfLabel": "Show memories up to this time",
+    "asOfCount": "{{shown}} of {{loaded}} neurons on this page are this old or older.",
+    "communities": "Communities",
+    "communityAll": "All",
+    "communityHint": "Names are hints from the links, not titles.",
+    "hint": "hint",
+    "band": {
+      "low": "low trust",
+      "mid": "mid trust",
+      "high": "high trust",
+      "unscored": "unscored"
+    }
   },
   "recall": {
     "title": "Recall",
@@ -189,7 +216,9 @@
     "latency": "{{ms}} ms",
     "activated": "{{count}} neurons activated",
     "spreading": "Spreading activation",
-    "noActivation": "This query did not return per-neuron activation levels."
+    "noActivation": "This query did not return per-neuron activation levels.",
+    "show": "Show this recall",
+    "show3d": "Watch in 3D"
   },
   "memory": {
     "tier": "Tier {{tier}}",
@@ -198,7 +227,13 @@
     "tags": "Tags: {{tags}}",
     "neighbors": "Neighbors",
     "noContent": "This neuron has no text.",
-    "openInGraph": "Open in graph"
+    "openInGraph": "Open in graph",
+    "feedbackHint": "Was this the memory you meant?",
+    "feedbackWrong": "This recall was wrong",
+    "feedbackRight": "This recall was right",
+    "feedbackStored": "Saved. Trust color updates. Free recall ranking changes only for instructions and workflows.",
+    "feedbackRanked": "Saved. Free recall already uses this success rate when it ranks instructions and workflows.",
+    "feedbackError": "Could not save that."
   },
   "livingBrain": {
     "title": "Living Brain",
@@ -221,10 +256,10 @@
     "settings": {
       "button": "Settings",
       "label": "Display settings",
-      "effects": "Visual effects",
+      "effects": "Auto-rotate",
       "brainShell": "Brain shell",
-      "activationPulse": "Activation pulse",
-      "labels": "Neuron labels"
+      "activationPulse": "Ambient pulse",
+      "labels": "Hover labels"
     },
     "share": {
       "button": "Share PNG",
@@ -232,6 +267,11 @@
       "done": "Saved",
       "error": "Export failed"
     },
+    "replay": "This recall path stays highlighted. Share PNG saves this frame.",
+    "lodNote": "The whole brain is points. Focus a topic for spheres and edges.",
+    "lodWaiting": "{{nodes}} of {{nodeTotal}} neurons · {{synapseTotal}} synapses",
+    "lodEdges": "{{nodes}} of {{nodeTotal}} neurons · {{edges}} edges in this focus.",
+    "lodPickTopic": "Pick a topic chip to draw that cluster’s edges.",
     "upsell": {
       "badge": "Pro",
       "title": "Living Brain is a Pro feature",

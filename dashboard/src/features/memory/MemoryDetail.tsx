@@ -4,6 +4,7 @@ import { useNeuronDetail } from "@/api/hooks/useDashboard"
 import { Badge } from "@/components/ui/badge"
 import { Skeleton } from "@/components/ui/skeleton"
 import { QueryNotice } from "@/components/common/QueryNotice"
+import { RecallVerdict } from "./RecallVerdict"
 
 export function MemoryDetail({
   neuronId,
@@ -65,6 +66,7 @@ export function MemoryDetail({
         </p>
       )}
       <p className="font-mono text-sm text-muted-foreground">{data.id}</p>
+      <RecallVerdict neuronId={data.id} />
       {data.neighbors.length > 0 && (
         <div>
           <p className="mb-2 text-sm font-medium">{t("memory.neighbors")}</p>

@@ -9,8 +9,10 @@ interface Props {
   description: string;
   path?: string;
   ogType?: string;
+  /** One-viewport page: no document scroll on desktop, no footer. */
+  screen?: boolean;
 }
-const { title, description, path = "/", ogType = "website" } = Astro.props;
+const { title, description, path = "/", ogType = "website", screen = false } = Astro.props;
 const canonical = new URL(path, Astro.site).href;
 const image = new URL("/og-card.png", Astro.site).href;
 const md = path === "/" ? "/index.md" : `${path.replace(/\/$/, "")}.md`;
@@ -57,11 +59,11 @@ const md = path === "/" ? "/index.md" : `${path.replace(/\/$/, "")}.md`;
     <meta name="twitter:image" content={image} />
     <slot name="head" />
   </head>
-  <body>
+  <body class={screen ? "screen-page" : undefined}>
     <a class="skip" href="#main">Skip to content</a>
     <SiteHeader path={path} />
     <main id="main"><slot /></main>
-    <SiteFooter />
+    {!screen && <SiteFooter />}
     <script>
       const menu = document.getElementById("site-menu");
       document.getElementById("menu-open")?.addEventListener("click", () => menu?.showModal());

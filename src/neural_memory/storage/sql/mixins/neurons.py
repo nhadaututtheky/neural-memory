@@ -869,6 +869,20 @@ class NeuronMixin:
 
     # ========== Lifecycle State ==========
 
+    async def get_neuron_lifecycle_states(self, neuron_ids: list[str]) -> dict[str, str]:
+        """One query for the lifecycle column of the neurons on a graph page."""
+        if not neuron_ids:
+            return {}
+        d = self._dialect
+        brain_id = self._get_brain_id()
+        clause, params = d.in_clause(2, neuron_ids)
+        rows = await d.fetch_all(
+            "SELECT id, COALESCE(lifecycle_state, 'active') AS lifecycle_state "
+            f"FROM neurons WHERE brain_id = {d.ph(1)} AND id {clause}",
+            [brain_id, *params],
+        )
+        return {str(row["id"]): str(row["lifecycle_state"] or "active") for row in rows}
+
     async def update_neuron_lifecycle(self, neuron_id: str, lifecycle_state: str) -> None:
         """Update the lifecycle_state column for a neuron."""
         d = self._dialect

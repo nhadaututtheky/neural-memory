@@ -137,7 +137,13 @@
     "title": "Đồ thị Neural",
     "nodes": "Nút:",
     "networkVisualization": "Trực quan hóa mạng",
-    "nodesCount": "{{nodes}} nút, {{edges}} cạnh",
+    "nodesCount": "{{nodes}} / {{nodeTotal}} neuron · {{edges}} / {{edgeTotal}} synapse",
+    "spatial": "không gian",
+    "sensory": "cảm giác",
+    "intent": "ý định",
+    "hypothesis": "giả thuyết",
+    "prediction": "dự đoán",
+    "schema": "lược đồ",
     "noNeurons": "Không tìm thấy neuron nào trong bộ não này.",
     "concept": "khái niệm",
     "entity": "thực thể",
@@ -148,7 +154,32 @@
     "relation": "quan hệ",
     "attribute": "thuộc tính",
     "view2D": "2D",
-    "view3D": "Não Sống"
+    "view3D": "Não Sống",
+    "replay": "Đang phát đường truy hồi, {{count}} neuron, mỗi bước một phần tư giây.",
+    "replayMissing": "Không neuron nào của lần truy hồi này nằm trên trang đã tải. Hãy tăng giới hạn.",
+    "colorGroup": "Tô màu neuron theo",
+    "colorLegend": "Màu của chế độ này",
+    "colorType": "Loại",
+    "colorTier": "Tầng",
+    "colorTrust": "Độ tin cậy",
+    "tierUnavailable": "Trang này chưa có tầng nào.",
+    "trustUnavailable": "Trang này chưa có điểm tin cậy.",
+    "asOfLabel": "Hiện ký ức đến thời điểm này",
+    "asOfCount": "{{shown}} / {{loaded}} neuron trên trang này cũ bằng hoặc cũ hơn mốc này.",
+    "communities": "Cụm",
+    "communityAll": "Tất cả",
+    "communityHint": "Tên chỉ là gợi ý từ các liên kết, không phải tiêu đề.",
+    "hint": "gợi ý",
+    "band": {
+      "low": "tin cậy thấp",
+      "mid": "tin cậy vừa",
+      "high": "tin cậy cao",
+      "unscored": "chưa chấm"
+    }
+  },
+  "recall": {
+    "show": "Xem lần truy hồi này",
+    "show3d": "Xem trong 3D"
   },
   "livingBrain": {
     "title": "Não Sống",
@@ -171,10 +202,10 @@
     "settings": {
       "button": "Cài đặt",
       "label": "Cài đặt hiển thị",
-      "effects": "Hiệu ứng",
+      "effects": "Tự xoay",
       "brainShell": "Vỏ não",
-      "activationPulse": "Xung hoạt hóa",
-      "labels": "Nhãn neuron"
+      "activationPulse": "Xung trang trí",
+      "labels": "Nhãn khi trỏ"
     },
     "share": {
       "button": "Lưu PNG",
@@ -182,6 +213,11 @@
       "done": "Đã lưu",
       "error": "Xuất lỗi"
     },
+    "replay": "Đường truy hồi này được giữ sáng. Lưu PNG chụp khung hình này.",
+    "lodNote": "Cả bộ não là các điểm. Chọn một chủ đề để thấy cầu và synapse.",
+    "lodWaiting": "{{nodes}} / {{nodeTotal}} neuron · {{synapseTotal}} synapse",
+    "lodEdges": "{{nodes}} / {{nodeTotal}} neuron · {{edges}} synapse trong vùng này.",
+    "lodPickTopic": "Chọn một chip chủ đề để vẽ synapse của cụm đó.",
     "upsell": {
       "badge": "Pro",
       "title": "Não Sống là tính năng Pro",

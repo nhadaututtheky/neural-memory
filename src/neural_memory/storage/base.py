@@ -410,6 +410,30 @@ class CoreStorage(ABC):
                 result[nid] = await self.get_synapses(target_id=nid)
         return result
 
+    async def get_synapses_among(
+        self,
+        neuron_ids: list[str],
+        *,
+        limit: int = 2000,
+    ) -> list[Synapse]:
+        """Synapses whose source and target are both in ``neuron_ids``.
+
+        Strongest weights first. ``limit`` caps the list. SQL backends override
+        this with one query; the default walks outgoing edges and keeps the
+        ones that stay inside the set.
+        """
+        if not neuron_ids or limit <= 0:
+            return []
+        allowed = set(neuron_ids)
+        grouped = await self.get_synapses_for_neurons(neuron_ids, direction="out")
+        found: dict[str, Synapse] = {}
+        for synapses in grouped.values():
+            for synapse in synapses:
+                if synapse.source_id in allowed and synapse.target_id in allowed:
+                    found[synapse.id] = synapse
+        ordered = sorted(found.values(), key=lambda synapse: synapse.weight, reverse=True)
+        return ordered[:limit]
+
     # ========== Graph Traversal ==========
 
     @abstractmethod
@@ -1533,6 +1557,16 @@ class ExtendedStorage:
         return  # No-op default; SQLite backend overrides.
 
     # ========== Lifecycle State Operations ==========
+
+    async def get_neuron_lifecycle_states(self, neuron_ids: list[str]) -> dict[str, str]:
+        """Return ``lifecycle_state`` for the given neurons.
+
+        The column lives on the neuron row and is not part of the ``Neuron``
+        object, so a graph view has to ask for it. Missing ids are omitted.
+        The default is empty; SQL storage fills it in one query.
+        """
+        del neuron_ids
+        return {}
 
     async def update_neuron_lifecycle(
         self,

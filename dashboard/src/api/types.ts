@@ -174,6 +174,8 @@ export interface GraphResponse {
   fibers: GraphFiber[]
   total_neurons: number
   total_synapses: number
+  /** True when edges among this page exceeded the server cap. */
+  synapses_truncated?: boolean
   stats: {
     neuron_count: number
     synapse_count: number
@@ -186,6 +188,8 @@ export interface GraphNeuron {
   content: string
   type: string
   metadata: Record<string, unknown>
+  created_at?: string | null
+  lifecycle_state?: string | null
 }
 
 export interface GraphSynapse {
@@ -599,6 +603,14 @@ export interface RecallActivation {
   activation: number
 }
 
+export interface RecallTrailStep {
+  id: string
+  hop: number
+  activation: number
+  content: string
+  type: string
+}
+
 export interface RecallResponse {
   query: string
   answer: string | null
@@ -609,6 +621,7 @@ export interface RecallResponse {
   context: string
   fibers: { id: string; summary: string }[]
   activated: RecallActivation[]
+  trail: RecallTrailStep[]
 }
 
 export interface ConsolidationPreview {

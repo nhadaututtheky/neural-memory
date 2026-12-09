@@ -384,7 +384,15 @@ Receive updates:
 
 #### GET /api/graph
 
-Get graph data for visualization.
+Get one page of the brain for the dashboard graphs.
+
+`neurons` is at most `limit` rows (1–2000), ordered by id. `total_neurons` is the brain-wide count, not the page length.
+
+`synapses` are the edges whose **both** endpoints are on this page, strongest weight first, capped at 2000. Edges that leave the page are omitted. `total_synapses` is the brain-wide `COUNT(*)`, including those omitted edges. `synapses_truncated` is true when the page has more internal edges than the cap.
+
+Each neuron keeps its `metadata`, plus `created_at` (UTC) and `lifecycle_state` (`active`, `warm`, `cool`, `compressed`, `archived`, or null when the column was not stored). The dashboard uses metadata `tier` / `trust` when those keys exist, and otherwise uses `lifecycle_state` for the tier color.
+
+`limit` stops at 2000. `offset` skips that many neurons in id order, so a brain larger than `find_neurons`' old 10,000-row cap can still be paged. Brains larger than 1,500 neurons are drawn by the Pro level-of-detail view, which pages this endpoint and does not run the force layout on the browser's main thread.
 
 **Response:**
 
@@ -395,7 +403,9 @@ Get graph data for visualization.
       "id": "n1",
       "type": "entity",
       "content": "Alice",
-      "metadata": {}
+      "metadata": {"tier": "warm", "trust": 0.8},
+      "created_at": "2026-11-02T10:00:00Z",
+      "lifecycle_state": "active"
     }
   ],
   "synapses": [
@@ -414,13 +424,26 @@ Get graph data for visualization.
       "neuron_count": 5
     }
   ],
+  "total_neurons": 1000,
+  "total_synapses": 2440,
+  "synapses_truncated": false,
   "stats": {
-    "neuron_count": 150,
-    "synapse_count": 280,
-    "fiber_count": 45
+    "neuron_count": 500,
+    "synapse_count": 1214,
+    "fiber_count": 0
   }
 }
 ```
+
+#### POST /api/graph/edges
+
+Edges whose endpoints are both in `neuron_ids` (at most 500 ids), strongest first, capped at 2000. The level-of-detail view calls this when a topic or neuron is focused, instead of downloading every synapse.
+
+```json
+{ "neuron_ids": ["n1", "n2"] }
+```
+
+The response is `{ "synapses": [ ... ], "synapses_truncated": false }` using the same synapse objects as `GET /api/graph`.
 
 ### Web Dashboard
 
@@ -441,6 +464,29 @@ Serve the legacy Alpine.js dashboard (backward compat).
 ---
 
 ## Dashboard API
+
+### Recall
+
+#### POST /api/dashboard/neuron/{neuron_id}/recall-feedback
+
+Records that the open neuron was the wrong or right memory. Body:
+`{"verdict": "wrong"}` or `{"verdict": "right"}`.
+
+The verdict is stored on the neuron (`metadata.recall_verdict`) for every
+type. The trust color uses it. When the neuron belongs to an instruction or
+workflow fiber, the same call updates that fiber's `success_rate`. Free
+recall already adds `(success_rate - 0.5) * min(1, executions / 10) * 0.3`
+to that fiber's score. There is no license check on either write. A neuron
+that is not an instruction returns `ranking: "stored_only"` and does not
+change rank.
+
+#### POST /api/dashboard/recall
+
+Runs spreading activation for the dashboard. Besides the answer, the response
+includes `trail`: the neurons that fired, in hop order. Hop is the length of
+the recorded activation path minus one. Neurons at the same hop are ordered by
+activation, strongest first. The list is capped at 40. The free graph plays
+this path. The Pro 3D view keeps it highlighted.
 
 ### Brain Files
 

@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import type { BrainLayout, PositionedNeuron } from "../engine/types"
 import { useLivingBrainStore } from "../stores/livingBrainStore"
+import { RecallVerdict } from "@/features/memory/RecallVerdict"
 
 interface NodeDetailPanelProps {
   layout: BrainLayout
@@ -91,10 +92,12 @@ export function NodeDetailPanel({
               <h3 className="mb-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 ID
               </h3>
-              <p className="break-all font-mono text-[11px] text-muted-foreground">
+              <p className="break-all font-mono text-sm text-muted-foreground">
                 {selected.id}
               </p>
             </section>
+
+            <RecallVerdict neuronId={selected.id} />
 
             {topNeighbors.length > 0 && (
               <section>

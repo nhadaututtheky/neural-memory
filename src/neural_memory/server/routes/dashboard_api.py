@@ -1662,6 +1662,27 @@ async def visualize_memory(
     return result
 
 
+class RecallFeedbackRequest(BaseModel):
+    """A person marking the open memory after a recall."""
+
+    verdict: Literal["wrong", "right"]
+
+
+def _fiber_instruction_kind(fiber: Any, typed: Any) -> str | None:
+    """instruction or workflow, from the typed row or the fiber metadata."""
+    if typed is not None:
+        value = getattr(getattr(typed, "memory_type", None), "value", None)
+        if value in ("instruction", "workflow"):
+            return str(value)
+    meta = getattr(fiber, "metadata", None) or {}
+    if isinstance(meta, dict):
+        for key in ("memory_type", "type"):
+            raw = meta.get(key)
+            if raw in ("instruction", "workflow"):
+                return str(raw)
+    return None
+
+
 class RecallRequest(BaseModel):
     """A recall-playground query."""
 
@@ -1860,6 +1881,65 @@ async def get_neuron_detail(
     }
 
 
+@router.post(
+    "/neuron/{neuron_id}/recall-feedback",
+    summary="Record that a recall of this neuron was right or wrong",
+)
+async def record_recall_feedback(
+    neuron_id: str,
+    body: RecallFeedbackRequest,
+    storage: Annotated[NeuralStorage, Depends(get_storage)],
+) -> dict[str, Any]:
+    """Store the verdict on the neuron. Free for every memory type.
+
+    Instruction and workflow fibers also update ``success_rate``. The free
+    retriever already adds that rate to the fiber score. Other memories are
+    stored for the trust color and do not move the ranking.
+    """
+    from neural_memory.engine.instruction_score import apply_instruction_outcome
+    from neural_memory.utils.timeutils import utcnow
+
+    neuron = await storage.get_neuron(neuron_id)
+    if neuron is None:
+        raise HTTPException(status_code=404, detail="Neuron not found")
+
+    updated = neuron.with_metadata(
+        recall_verdict=body.verdict,
+        recall_verdict_at=utcnow().isoformat(),
+    )
+    await storage.update_neuron(updated)
+
+    ranking = "stored_only"
+    success_rate: float | None = None
+    try:
+        fibers = await storage.find_fibers_batch([neuron_id], limit_per_neuron=8)
+    except Exception:
+        logger.debug("recall feedback fiber lookup failed", exc_info=True)
+        fibers = []
+    for fiber in fibers:
+        typed = None
+        try:
+            typed = await storage.get_typed_memory(fiber.id)
+        except Exception:
+            logger.debug("typed memory lookup failed for %s", fiber.id, exc_info=True)
+        if _fiber_instruction_kind(fiber, typed) is None:
+            continue
+        meta = dict(getattr(fiber, "metadata", None) or {})
+        recorded = apply_instruction_outcome(meta, success=body.verdict == "right")
+        await storage.update_fiber_metadata(fiber.id, recorded)
+        ranking = "free_instruction_score"
+        rate = recorded.get("success_rate")
+        if isinstance(rate, (int, float)):
+            success_rate = float(rate)
+
+    return {
+        "neuron_id": neuron_id,
+        "verdict": body.verdict,
+        "ranking": ranking,
+        "success_rate": success_rate,
+    }
+
+
 @router.post("/recall", summary="Run spreading-activation recall for the playground")
 async def recall_playground(
     body: RecallRequest,
@@ -1884,6 +1964,16 @@ async def recall_playground(
     levels = result.metadata.get("activation_levels") if isinstance(result.metadata, dict) else {}
     if not isinstance(levels, dict):
         levels = {}
+    raw_paths = result.metadata.get("activation_paths") if isinstance(result.metadata, dict) else {}
+    if not isinstance(raw_paths, dict):
+        raw_paths = {}
+
+    from neural_memory.engine.recall_trail import build_recall_trail
+
+    trail_rows = build_recall_trail(
+        {nid: float(level) for nid, level in levels.items() if isinstance(level, (int, float))},
+        raw_paths,
+    )
     ranked: list[tuple[str, float]] = []
     for nid, level in levels.items():
         if isinstance(nid, str) and isinstance(level, (int, float)):
@@ -1891,24 +1981,47 @@ async def recall_playground(
     ranked.sort(key=lambda item: item[1], reverse=True)
     ranked = ranked[:24]
 
+    batch_ids = list(
+        dict.fromkeys([row["id"] for row in trail_rows] + [nid for nid, _level in ranked])
+    )
     batch: dict[str, Any] = {}
-    if ranked:
+    if batch_ids:
         try:
-            raw_batch = await storage.get_neurons_batch([nid for nid, _level in ranked])
+            raw_batch = await storage.get_neurons_batch([str(nid) for nid in batch_ids])
             if isinstance(raw_batch, dict):
                 batch = raw_batch
         except Exception:
             logger.debug("recall neuron batch failed", exc_info=True)
 
+    def _neuron_fields(nid: str) -> tuple[str, str]:
+        neuron = batch.get(nid)
+        content = _mask_sensitive(getattr(neuron, "content", "") or "")
+        neuron_type = _enum_value(getattr(neuron, "type", "")) if neuron is not None else ""
+        return content, neuron_type
+
     activated = []
     for nid, level in ranked:
-        neuron = batch.get(nid)
+        content, neuron_type = _neuron_fields(nid)
         activated.append(
             {
                 "id": nid,
-                "content": _mask_sensitive(getattr(neuron, "content", "") or ""),
-                "type": _enum_value(getattr(neuron, "type", "")) if neuron is not None else "",
+                "content": content,
+                "type": neuron_type,
                 "activation": round(level, 4),
+            }
+        )
+
+    trail = []
+    for row in trail_rows:
+        nid = str(row["id"])
+        content, neuron_type = _neuron_fields(nid)
+        trail.append(
+            {
+                "id": nid,
+                "hop": row["hop"],
+                "activation": row["activation"],
+                "content": content,
+                "type": neuron_type,
             }
         )
 
@@ -1946,6 +2059,7 @@ async def recall_playground(
         "context": context,
         "fibers": fibers_out,
         "activated": activated,
+        "trail": trail,
     }
 
 

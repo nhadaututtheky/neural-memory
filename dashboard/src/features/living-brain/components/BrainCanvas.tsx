@@ -3,6 +3,8 @@ import { OrbitControls } from "@react-three/drei"
 import { Suspense, useEffect, useMemo, useRef } from "react"
 import * as THREE from "three"
 import { NeuronNodes } from "./NeuronNodes"
+import { NeuronLabels } from "./NeuronLabels"
+import { CommunityCaptions, type PlacedCaption } from "./CommunityCaptions"
 import { SynapseEdges } from "./SynapseEdges"
 import { BrainShell } from "./BrainShell"
 import { DEFAULT_BRAIN_RADII } from "../engine/force-3d"
@@ -33,6 +35,9 @@ interface BrainCanvasProps {
    * `frameloop="demand"` means the buffer may be stale between pulses.
    */
   onRegisterRenderer?: (fn: (() => void) | null) => void
+  trail?: ReadonlyMap<string, number> | null
+  revealedHop?: number
+  captions?: readonly PlacedCaption[]
 }
 
 function AutoRotate({ enabled, invalidate }: { enabled: boolean; invalidate: () => void }) {
@@ -143,6 +148,9 @@ export function BrainCanvas({
   pulseDurationMs,
   pulseKickTick = 0,
   onRegisterRenderer,
+  trail = null,
+  revealedHop = 0,
+  captions = [],
 }: BrainCanvasProps) {
   // Compute shell radii from the force-layout defaults, padded so the
   // mesh sits just outside the outermost node.
@@ -180,8 +188,12 @@ export function BrainCanvas({
           onNodeClick={onNodeClick}
           getPulses={getPulses}
           pulseDurationMs={pulseDurationMs}
+          trail={trail}
+          revealedHop={revealedHop}
         />
-        <SynapseEdges layout={layout} />
+        <NeuronLabels layout={layout} />
+        <CommunityCaptions captions={captions} />
+        <SynapseEdges layout={layout} trail={trail} revealedHop={revealedHop} />
       </Suspense>
 
       <CameraAutoFit radii={radii} />

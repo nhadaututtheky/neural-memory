@@ -9,6 +9,47 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Design note for fact validity windows.** `docs/design/validity-windows.md`
+  measures current recall on “what is true now” after a fact changes. The
+  note recommends not adding a new model: the window already lives on the
+  neuron, and `prefer_recent` does not remove the old fact.
+- **A read-only Markdown mirror of a brain.** `nmem mirror <dir>` writes one
+  file per memory, grouped by topic, with frontmatter and `[[wikilinks]]`.
+  SQLite stays the source of truth. The mirror is one-way: each file says so,
+  and the next sync overwrites local edits. Incremental sync rewrites only
+  files whose content changed. Free for every brain.
+- **Level-of-detail brain for more than 1,500 neurons.** The Pro view draws
+  the whole brain as points, placed by topic off the main thread. Low-poly
+  spheres and edges appear only for the focused topic or neighborhood. A
+  10,000-neuron brain is no longer a 500-node crop, and the force layout that
+  blocked the tab does not run. Each point buffer holds 2,000 vertices and
+  uploads on its own frame, so a growing brain never sends the whole cloud to
+  the GPU at once. Before a topic is focused, the header gives the brain-wide
+  synapse count, and a hint points at the topic chips where edges load. The
+  free graph stays capped.
+- **Community hints, a neighborhood focus, and “this recall was wrong.”**
+  Linked clusters get a hint name (the common topic, or a short slice of the
+  busiest neuron). The free graph shows them as chips. The 3D view prints the
+  hint on the cluster. Selecting a neuron fades everything outside its
+  neighborhood and keeps that neighborhood. Marking a recall wrong or right
+  is free for every neuron. `nmem_report_outcome` already changes free recall
+  ranking for instructions and workflows through `success_rate`; other
+  memories are stored for the trust color and do not move the rank. Nothing
+  here is license-gated.
+- **Color a graph by type, tier, or trust, and scrub it by time.** `GET /api/graph`
+  now returns `created_at` and `lifecycle_state` with the metadata it already
+  kept. Both graphs can color by type (always), by tier, or by trust when
+  that data is on the page. A scrubber hides neurons newer than the chosen
+  time. Type and the scrubber are free. Tier and trust appear when the page
+  has those values.
+- **Watch a recall on the graph.** `POST /api/dashboard/recall` returns `trail`,
+  the neurons that fired, ordered by hop then activation. The free graph plays
+  that path. The Pro 3D view keeps it highlighted so Share PNG captures the
+  frame. Reduced motion skips the steps and shows the finished path.
+- **Use with Rune.** A guide at `docs/guides/use-with-rune.md` for Rune’s
+  `neural-memory` skill: cook Step 0.5 recalls, and cook, fix, debug, and
+  rescue capture learnings. The benchmark section is explicitly empty until
+  a Rune plus Neural Memory arm exists. No numbers.
 - **Dashboard recall, graph explorer, and project cards.** `/recall` runs a
   query and lists spreading-activation results. The graph page searches,
   filters by neuron type, and opens a neighborhood with trust, tier, and
@@ -26,6 +67,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Dashboard graphs hid almost every synapse on a large brain.** `GET /api/graph`
+  took the first 10,000 synapse rows and then kept 2,000, so a 50,000-neuron
+  brain rendered as 24 edges and reported `total_synapses` as 10,000. The
+  route now loads the edges between the neurons on the page in one query,
+  caps that list at 2,000 strongest, and returns the real synapse count.
+  Both graph headers read "N of TOTAL".
+- **The 3D brain ignored clicks, and search did not open the neuron.** The
+  shell and the lines are no longer raycast targets, so hover and click hit
+  the neuron. Search focuses `?focus=` on the 2D graph and, from the living
+  brain, on the 3D view. Hover labels replace the switch that did nothing.
+  Auto-rotate is off unless you turn it on. The status bar no longer counts
+  a decorative pulse as brain activity. The type legend lists every stored
+  neuron type.
+- **`nmem_recall` `prefer_recent` did not change the result.** It called
+  `_replace` on a dataclass, which has no such method, so the newest-first
+  order was computed and thrown away. It now uses `dataclasses.replace`, the
+  same path as `min_trust`.
 - **Dashboard brain list used the name as the id and omitted the grade**, so
   delete missed imported brains and every grade rendered as F. Stats and the
   brain list now resolve the storage id and include the diagnostic grade.
@@ -72,6 +130,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Landing and Pro pages.** The home page demos `nmem_recall`, `nmem_remember`, and `nmem_recap` in the browser. The Pro page is one screen: a full-bleed galaxy and a tabbed panel for the six clusters, pricing, and checkout.
 - **Docs site is Astro + Starlight** (`website/`). The changelog page is
   generated from this file at build time, so there is no hand-copied
   `docs/changelog.md`. The docs workflow rebuilds when `CHANGELOG.md`,

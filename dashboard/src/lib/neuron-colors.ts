@@ -13,16 +13,27 @@
  * `--color-primary` in index.css.
  */
 
-/** Axis 1 — neuron types. Used by the graph, the 3D brain, and mindmaps. */
+/**
+ * Axis 1 — every stored NeuronType, plus `other` for an unknown value.
+ *
+ * `relation` and `attribute` used to live here. They are not neuron types, so
+ * the legend advertised two colors the API never sent, and spatial, sensory,
+ * intent, hypothesis, prediction, and schema all fell through to stone.
+ * Within this axis no hex is repeated.
+ */
 export const NEURON_TYPE_COLORS: Record<string, string> = {
-  concept: "#6366f1", // indigo
-  entity: "#06b6d4", // cyan
-  time: "#f59e0b", // amber
-  action: "#059669", // emerald
-  state: "#8b5cf6", // violet
-  relation: "#ec4899", // pink
-  attribute: "#14b8a6", // teal
-  other: "#a8a29e", // stone
+  concept: "#6366f1",
+  entity: "#06b6d4",
+  time: "#f59e0b",
+  action: "#059669",
+  state: "#8b5cf6",
+  spatial: "#db2777",
+  sensory: "#0d9488",
+  intent: "#ea580c",
+  hypothesis: "#be123c",
+  prediction: "#65a30d",
+  schema: "#0284c7",
+  other: "#a8a29e",
 }
 
 /**
@@ -47,11 +58,26 @@ export const MEMORY_TYPE_COLORS: Record<string, string> = {
   pattern: "#f97316", // orange
 }
 
-/** Axis 3 — storage tiers. Red/amber/blue reads as hot/warm/cold intuitively. */
+/**
+ * Axis 3 — storage tiers and lifecycle states.
+ *
+ * Hot/warm/cold are the memory tiers. active/cool/compressed/archived are the
+ * neuron lifecycle column. The vector tiers are the Pro compression ladder.
+ * No hex is repeated inside this axis.
+ */
 export const TIER_COLORS: Record<string, string> = {
   hot: "#ef4444",
   warm: "#f59e0b",
   cold: "#3b82f6",
+  active: "#10b981",
+  cool: "#06b6d4",
+  compressed: "#7c3aed",
+  archived: "#78716c",
+  float32: "#6366f1",
+  float16: "#0ea5e9",
+  int8: "#f97316",
+  binary: "#334155",
+  metadata: "#a855f7",
 }
 
 /**

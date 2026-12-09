@@ -163,3 +163,98 @@ async def narrow_result_to_fibers(
         new_ctx = ""
     # ``answer`` was derived from the unfiltered fibers; do not keep a stale one.
     return dc_replace(result, fibers_matched=list(kept_ids), context=new_ctx, answer=None)
+
+
+async def rerank_fiber_ids_by_recency(fiber_ids: list[str], storage: Any) -> list[str]:
+    """Re-order fiber ids newest-first.
+
+    Sort key: ``time_end`` when it is a datetime, otherwise ``created_at``.
+    A fiber that cannot be loaded sorts last (naive-UTC epoch, matching the
+    project's datetime contract).
+    """
+    from datetime import datetime as _dt
+
+    epoch = _dt.min  # noqa: DTZ901 — naive UTC sentinel matches the project contract
+
+    async def _ts(fid: str) -> _dt:
+        try:
+            fiber = await storage.get_fiber(fid)
+        except Exception:
+            return epoch
+        if fiber is None:
+            return epoch
+        end = getattr(fiber, "time_end", None)
+        if isinstance(end, _dt):
+            return end
+        created = getattr(fiber, "created_at", None)
+        if isinstance(created, _dt):
+            return created
+        return epoch
+
+    pairs = [(fid, await _ts(fid)) for fid in fiber_ids]
+    pairs.sort(key=lambda pair: pair[1], reverse=True)
+    return [fid for fid, _ts_value in pairs]
+
+
+async def apply_prefer_recent(
+    storage: Any,
+    result: RetrievalResult,
+    *,
+    max_tokens: int,
+    brain_id: str,
+    clean_for_prompt: bool,
+    rebuild_context: bool,
+) -> RetrievalResult:
+    """Reorder ``result`` newest-first.
+
+    ``RetrievalResult`` is a dataclass, so it has no ``_replace``. Assigning
+    through that method was a no-op and ``prefer_recent`` never changed the
+    result the caller saw. This uses ``dataclasses.replace``, the same path
+    as the trust and tier filters.
+    """
+    if not result.fibers_matched:
+        return result
+    reranked = await rerank_fiber_ids_by_recency(list(result.fibers_matched), storage)
+    result = dc_replace(result, fibers_matched=reranked)
+    if not rebuild_context:
+        return result
+
+    fibers_ordered: list[Any] = []
+    for fid in reranked:
+        fiber = await storage.get_fiber(fid)
+        if fiber:
+            fibers_ordered.append(fiber)
+    if not fibers_ordered:
+        return result
+
+    try:
+        from neural_memory.engine.activation import ActivationResult
+        from neural_memory.engine.retrieval_context import format_context
+
+        acts: dict[str, ActivationResult] = {}
+        for co in result.co_activations:
+            for nid in co.neuron_ids:
+                acts.setdefault(
+                    nid,
+                    ActivationResult(
+                        neuron_id=nid,
+                        activation_level=co.binding_strength,
+                        hop_distance=0,
+                        path=[nid],
+                        source_anchor=nid,
+                    ),
+                )
+        new_ctx, _tokens = await format_context(
+            storage=storage,
+            activations=acts,
+            fibers=fibers_ordered,
+            max_tokens=max_tokens,
+            brain_id=brain_id,
+            clean_for_prompt=clean_for_prompt,
+        )
+    except Exception:
+        logger.debug("prefer_recent context rebuild failed", exc_info=True)
+        return result
+    if not new_ctx:
+        return result
+    return dc_replace(result, context=new_ctx, answer=None)
