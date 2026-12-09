@@ -9,11 +9,12 @@ const title = "Neural Memory Pro — HNSW search, cone queries, Smart Merge";
 const description =
   "What Neural Memory Pro adds to the free core: HNSW vector search, cone queries, smart merge and 5-tier vector compression. $9/month. The free core stays complete.";
 const clusters = [
-  "Cone Queries",
-  "InfinityDB Engine",
-  "Smart Merge",
-  "5-Tier Lifecycle",
-  "Directional Compression",
+  { id: "cone", index: "1", name: "Cone Queries", color: "#e6a15a" },
+  { id: "merge", index: "2", name: "Smart Merge", color: "#9ece6a" },
+  { id: "compress", index: "3", name: "Directional Compression", color: "#f0a8a0" },
+  { id: "tiers", index: "4", name: "5-Tier Lifecycle", color: "#f3c48a" },
+  { id: "engine", index: "5", name: "InfinityDB Engine", color: "#7ddec8" },
+  { id: "pricing", index: "6", name: "Pricing", color: "#f3f1ea" },
 ];
 ---
 <Marketing title={title} description={description} path="/landing/pro/">
@@ -31,25 +32,199 @@ const clusters = [
     description,
   }).replace(/</g, "\\u003c")} />
   <div class="pro-sky" aria-hidden="true">
-    <canvas id="sky"></canvas>
+    <canvas id="sky" hidden></canvas>
   </div>
-  <div class="pro-page">
-    <div class="wrap pro-panel pro-hero">
-      <p class="eyebrow"><i></i> Optional upgrade · free core stays complete</p>
-      <h1>Your agent’s brain, upgraded.</h1>
-      <p class="lede">
-        Free Neural Memory is production-ready. You never have to pay. Pro is the path when a brain
-        passes about 10K memories and keyword recall starts missing related ones.
-      </p>
-      <p class="price-line">Pro $9/month · 219,000 VND · or $89/year</p>
-      <div class="actions">
-        <a class="btn btn-primary" href="#checkout">Get Pro — $9/mo</a>
-        <a class="btn btn-ghost" href="#details">Read the full comparison</a>
+  <div class="pro-page galaxy-stage">
+    <div class="wrap galaxy-hero">
+      <div class="galaxy-copy">
+        <p class="eyebrow"><i></i> Optional upgrade · free core stays complete</p>
+        <h1>Your agent’s brain, upgraded.</h1>
+        <p class="lede">
+          Free forever — 63 tools, unlimited memories. Pro is for semantic search and scale.
+          You never have to pay. Choose a region of the galaxy. The same text is in the sections below.
+        </p>
+        <p class="price-line">Pro $9/month · 219,000 VND · or $89/year</p>
+        <div class="actions">
+          <a class="btn btn-primary" href="#checkout">Get Pro — $9/mo</a>
+          <a class="btn btn-ghost" href="#feature-pricing">Pricing</a>
+        </div>
       </div>
-      <ul class="clusters">
-        {clusters.map((name) => <li>{name}</li>)}
-      </ul>
+      <div>
+        <div class="constellation" role="group" aria-label="Pro feature clusters">
+          {clusters.map((item) => (
+            <button type="button" data-feature={item.id} data-index={item.index} aria-controls={`feature-${item.id}`} aria-pressed="false">
+              <span class="dot" style={`background:${item.color}`} aria-hidden="true"></span>
+              {item.name}
+            </button>
+          ))}
+        </div>
+        <div id="cluster-detail" class="cluster-detail" aria-live="polite">
+          <p>Choose a region. Hover, focus, or tap a cluster. Keyboard users can tab through the six buttons.</p>
+        </div>
+      </div>
     </div>
+
+    <section class="wrap pro-panel feature" id="feature-cone">
+      <p class="kicker">Cone Queries</p>
+      <h2>Adjustable semantic recall</h2>
+      <div class="feature-summary">
+        <h3>Adjustable semantic recall</h3>
+        <p class="feature-lead">Cone Queries search a semantic cone around the query embedding. Narrow it for precision, widen it for exploration. A fresh keyword search found 2 of 7 relevant memories; the cone found 7 of 7.</p>
+        <p><a href="#feature-cone">Full Cone Queries section</a></p>
+      </div>
+      <p>Instead of matching keywords, Cone Queries search a <strong>semantic cone</strong> around your query embedding.</p>
+      <div class="stat-row">
+        <div><strong>7/7</strong> Relevant memories found</div>
+        <div><strong>2/7</strong> Free keyword match</div>
+      </div>
+      <p><strong>How scoring works:</strong> <code>combined_score = similarity × 0.7 + activation × 0.3</code></p>
+      <p>A memory can be semantically relevant even if rarely accessed. A frequently accessed memory gets a boost even at moderate similarity.</p>
+      <pre><code>nmem_cone_query(query="auth architecture", threshold=0.9)  # narrow, precise
+nmem_cone_query(query="auth architecture", threshold=0.6)  # wide, brainstorm</code></pre>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th scope="col">Threshold</th><th scope="col">Behavior</th></tr></thead>
+          <tbody>
+            <tr><td>0.60–0.70</td><td>Wide cone — more results, broader context</td></tr>
+            <tr><td>0.75–0.85</td><td>Balanced — default recall</td></tr>
+            <tr><td>0.90–0.95</td><td>Narrow — near-exact matches</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="wrap pro-panel feature" id="feature-merge">
+      <p class="kicker">Smart Merge</p>
+      <h2>Consolidation that scales</h2>
+      <div class="feature-summary">
+        <h3>Consolidation that scales</h3>
+        <p class="feature-lead">Free consolidation compares every pair of neurons, O(N²). At 5K neurons that is 12.5 million comparisons. Pro finds candidates with HNSW in O(N×k).</p>
+        <p><a href="#feature-merge">Full Smart Merge section</a></p>
+      </div>
+      <p>Pro uses HNSW neighbor search:</p>
+      <ol>
+        <li>Find k=10 nearest HNSW neighbors.</li>
+        <li>Mutual similarity check: A is near B and B is near A.</li>
+        <li>Cluster mutually similar neurons.</li>
+        <li>Rank by priority × activation. The highest becomes the anchor.</li>
+        <li>Merge low-ranked neurons into the anchor.</li>
+      </ol>
+      <div class="stat-row">
+        <div><strong>100×</strong> Projected at 100K neurons</div>
+        <div><strong>10s</strong> vs ~5 hours (projected)</div>
+      </div>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th scope="col">Neurons</th><th scope="col">Free</th><th scope="col">Pro</th></tr></thead>
+          <tbody>
+            <tr><td>1,000</td><td>~2s</td><td>~0.1s</td></tr>
+            <tr><td>10,000</td><td>~3 min</td><td>~1s</td></tr>
+            <tr><td>100,000*</td><td>~5 hours*</td><td>~10s*</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="claim-note">* Projected from the O(N²) vs O(N×k) difference. Measured runs go up to about 10K neurons. <a href="/benchmarks/">Methodology</a>.</p>
+      <pre><code>nmem_pro_merge(similarity_threshold=0.85, max_merges=20, dry_run=true)</code></pre>
+    </section>
+
+    <section class="wrap pro-panel feature" id="feature-compress">
+      <p class="kicker">Directional Compression</p>
+      <h2>Smarter memory trimming</h2>
+      <div class="feature-summary">
+        <h3>Smarter memory trimming</h3>
+        <p class="feature-lead">Free compression cuts sentences by entity density. Pro scores each sentence on the memory’s own embedding plus up to three related neurons, and keeps sentences that score on every axis.</p>
+        <p><a href="#feature-compress">Full Directional Compression section</a></p>
+      </div>
+      <p><code>score = primary_similarity × 0.6 + max(reference_similarities) × 0.4</code></p>
+      <p>A memory about “React performance optimization” relates to both React and performance. Free compression might keep only the React-heavy sentences. Pro keeps sentences that score high on both axes.</p>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th scope="col">Level</th><th scope="col">Content kept</th><th scope="col">When</th></tr></thead>
+          <tbody>
+            <tr><td>FULL</td><td>100%</td><td>Active memories</td></tr>
+            <tr><td>SUMMARY</td><td>66%</td><td>7–30 days old</td></tr>
+            <tr><td>ESSENCE</td><td>33%</td><td>30–90 days old</td></tr>
+            <tr><td>GHOST</td><td>First 5 words</td><td>Older than 90 days</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="wrap pro-panel feature" id="feature-tiers">
+      <p class="kicker">5-Tier Lifecycle</p>
+      <h2>Automatic memory lifecycle</h2>
+      <div class="feature-summary">
+        <h3>Automatic memory lifecycle</h3>
+        <p class="feature-lead">Pro stores vectors in five tiers, from 1,536 bytes down to none. Priority 8 or higher stays ACTIVE. Recent access promotes a memory. Ephemeral notes go straight to CRYSTAL.</p>
+        <p><a href="#feature-tiers">Full 5-tier section</a></p>
+      </div>
+      <div class="tier-line"><span>ACTIVE</span><i style="width:100%;color:#e6a15a"></i><span>1,536 B</span></div>
+      <div class="tier-line"><span>WARM</span><i style="width:50%;color:#c4b5fd"></i><span>768 B</span></div>
+      <div class="tier-line"><span>COOL</span><i style="width:25%;color:#7ddec8"></i><span>384 B</span></div>
+      <div class="tier-line"><span>FROZEN</span><i style="width:8%;color:#9ece6a"></i><span>48 B</span></div>
+      <div class="tier-line"><span>CRYSTAL</span><i style="width:2%;color:#b7b4aa"></i><span>0 B</span></div>
+      <p>Smart rules: priority ≥ 8 stays ACTIVE, recent access promotes the memory, ephemeral memories become CRYSTAL immediately.</p>
+      <div class="stat-row">
+        <div><strong>92%</strong> Modelled saving at 1M neurons</div>
+        <div><strong>120 MB</strong> vs 1.5 GB (modelled)</div>
+      </div>
+      <p class="claim-note">Modelled from the per-tier byte sizes, not measured on a 1M-neuron corpus. The saving depends on how memories sit across tiers.</p>
+    </section>
+
+    <section class="wrap pro-panel feature" id="feature-engine">
+      <p class="kicker">InfinityDB Engine</p>
+      <h2>Purpose-built for neural graphs</h2>
+      <div class="feature-summary">
+        <h3>Purpose-built for neural graphs</h3>
+        <p class="feature-lead">InfinityDB is not a wrapper around SQLite. Measured end-to-end recall p50 at about 5.5K neurons is 47ms versus 134ms on SQLite. The &lt;5ms figure is the HNSW index lookup alone.</p>
+        <p><a href="#feature-engine">Full InfinityDB section</a></p>
+      </div>
+      <pre><code>brain.inf     Header (magic + version + dimensions)
+brain.vec     Memory-mapped vectors (numpy mmap)
+brain.idx     HNSW index (M=16, ef=200)
+brain.graph   Directed synapse edges (msgpack)
+brain.meta    Neuron metadata (O(1) lookup)
+brain.fibers  Fiber collections
+brain.wal     Write-ahead log (idempotent replay)</code></pre>
+      <div class="stat-row">
+        <div><strong>&lt;5ms</strong> HNSW index lookup, not end-to-end recall</div>
+        <div><strong>2.8×</strong> 134ms → 47ms measured p50</div>
+      </div>
+      <p class="claim-note">Measured with <code>scripts/benchmark_backends.py</code>. <a href="/benchmarks/">Methodology</a>.</p>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th scope="col"></th><th scope="col">Free (SQLite)</th><th scope="col">Pro (InfinityDB)</th></tr></thead>
+          <tbody>
+            <tr><td>Recall</td><td>Keyword (FTS5)</td><td>Semantic (HNSW)</td></tr>
+            <tr><td>Recall p50 (~5.5K, measured)</td><td>134ms</td><td>47ms</td></tr>
+            <tr><td>Design target</td><td>~50K</td><td>1M+</td></tr>
+            <tr><td>Storage (1M, modelled)</td><td>~5 GB</td><td>~1 GB</td></tr>
+            <tr><td>Graph</td><td>SQL JOINs</td><td>Native BFS &lt;1ms</td></tr>
+            <tr><td>Crash recovery</td><td>SQLite WAL</td><td>Custom WAL + replay</td></tr>
+            <tr><td>MCP tools</td><td>63</td><td>63 + 3 Pro</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p><code>pip install neural-memory</code>. All 63 free tools keep working. Three new tools appear after activation.</p>
+    </section>
+
+    <section class="wrap pro-panel feature" id="feature-pricing">
+      <p class="kicker">Pricing</p>
+      <h2>Free users keep everything.</h2>
+      <div class="feature-summary">
+        <h3>Free users keep everything.</h3>
+        <p class="feature-lead">Free is $0: 63 tools, SQLite, spreading activation, 14 consolidation strategies, cloud sync on your own hub. Pro is $9/month or $89/year. Team is $29 per seat per month or $249 per seat per year. 30-day refund.</p>
+        <p><a href="#checkout">Buy a license</a></p>
+      </div>
+      <p>Pro is $9/month (219,000 VND) or $89/year. Team is $29 per seat per month (719,000 VND) or $249 per seat per year. The maintained pricing page lists 14 consolidation strategies in Free.</p>
+      <h3>After purchase</h3>
+      <pre><code>nmem shared activate --key NM-PRO-XXXX-XXXX-XXXX
+nmem storage status
+nmem migrate infinitydb
+nmem storage switch infinitydb
+nmem_sync_config(action="activate", license_key="NM-PRO-...")</code></pre>
+      <p>The license key arrives by email. Pro features activate when you restart the client. <a href="#checkout">Checkout is below</a>.</p>
+    </section>
 
     <article class="wrap pro-panel prose" id="details">
       <Content />
@@ -141,67 +316,55 @@ nmem shared status</code></pre>
 
   <script is:inline>
     (function () {
-      var canvas = document.getElementById("sky");
-      if (!canvas) return;
-      var ctx = canvas.getContext("2d");
       var reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
-      var running = false;
-      var stars = [];
-      function seed() {
-        stars = [];
-        var n = 70;
-        for (var i = 0; i < n; i++) {
-          var s = Math.sin(i * 12.9898) * 43758.5453;
-          var t = Math.sin(i * 78.233) * 24634.6345;
-          stars.push({
-            x: (s - Math.floor(s)),
-            y: (t - Math.floor(t)),
-            r: (i % 5 === 0) ? 1.6 : 0.8,
-            a: 0.25 + (i % 7) * 0.08
-          });
+      var narrow = window.matchMedia("(max-width: 760px)");
+      var saveData = navigator.connection && navigator.connection.saveData;
+      function allow() {
+        return !reduce.matches && !narrow.matches && !saveData;
+      }
+      function boot() {
+        if (!allow() || document.getElementById("galaxy-script")) return;
+        var s = document.createElement("script");
+        s.id = "galaxy-script";
+        s.src = "/scripts/galaxy.js";
+        s.defer = true;
+        document.body.appendChild(s);
+      }
+      requestAnimationFrame(function () { requestAnimationFrame(boot); });
+      function onChange() {
+        if (!allow() && window.__galaxyStop) window.__galaxyStop();
+        else boot();
+      }
+      reduce.addEventListener("change", onChange);
+      narrow.addEventListener("change", onChange);
+
+      var buttons = document.querySelectorAll(".constellation button");
+      var detail = document.getElementById("cluster-detail");
+      var motionOK = !reduce.matches;
+      reduce.addEventListener("change", function () { motionOK = !reduce.matches; });
+      function select(key, index, scroll) {
+        buttons.forEach(function (btn) {
+          btn.setAttribute("aria-pressed", btn.getAttribute("data-feature") === key ? "true" : "false");
+        });
+        document.querySelectorAll(".feature").forEach(function (section) {
+          section.classList.toggle("is-selected", section.id === "feature-" + key);
+        });
+        var section = document.getElementById("feature-" + key);
+        var summary = section && section.querySelector(".feature-summary");
+        if (summary && detail) {
+          detail.replaceChildren(summary.cloneNode(true));
+        }
+        document.dispatchEvent(new CustomEvent("pro-cluster", { detail: { index: Number(index) } }));
+        if (scroll && section) {
+          section.scrollIntoView({ behavior: motionOK ? "smooth" : "auto", block: "start" });
         }
       }
-      function size() {
-        var dpr = Math.min(window.devicePixelRatio || 1, 2);
-        canvas.width = Math.floor(canvas.clientWidth * dpr);
-        canvas.height = Math.floor(canvas.clientHeight * dpr);
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      }
-      function frame(now) {
-        var w = canvas.clientWidth;
-        var h = canvas.clientHeight;
-        ctx.clearRect(0, 0, w, h);
-        var drift = reduce.matches ? 0 : (now || 0) * 0.000012;
-        for (var i = 0; i < stars.length; i++) {
-          var s = stars[i];
-          var y = (s.y + drift) % 1;
-          ctx.globalAlpha = s.a;
-          ctx.fillStyle = i % 11 === 0 ? "#e6a15a" : "#f3f1ea";
-          ctx.beginPath();
-          ctx.arc(s.x * w, y * h, s.r, 0, Math.PI * 2);
-          ctx.fill();
-        }
-        ctx.globalAlpha = 1;
-        if (running && !reduce.matches) requestAnimationFrame(frame);
-      }
-      function start() {
-        if (running) return;
-        running = true;
-        requestAnimationFrame(frame);
-      }
-      function stop() { running = false; }
-      seed();
-      size();
-      frame(0);
-      if (!reduce.matches) start();
-      reduce.addEventListener("change", function () {
-        if (reduce.matches) { stop(); frame(0); }
-        else start();
-      });
-      window.addEventListener("resize", function () { size(); frame(0); });
-      document.addEventListener("visibilitychange", function () {
-        if (document.hidden) stop();
-        else if (!reduce.matches) start();
+      buttons.forEach(function (btn) {
+        var key = btn.getAttribute("data-feature");
+        var index = btn.getAttribute("data-index");
+        btn.addEventListener("mouseenter", function () { select(key, index, false); });
+        btn.addEventListener("focus", function () { select(key, index, false); });
+        btn.addEventListener("click", function () { select(key, index, true); });
       });
     })();
 
