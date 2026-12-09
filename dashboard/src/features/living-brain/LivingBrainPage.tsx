@@ -6,7 +6,8 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { LockSimple } from "@phosphor-icons/react"
-import { useIsPro } from "@/api/hooks/useDashboard"
+import { useGraph, useIsPro } from "@/api/hooks/useDashboard"
+import { LodStage } from "./lod/LodStage"
 import { openUpgradeModal } from "@/components/common/UpgradeModal"
 import { useLivingBrain } from "./hooks/useLivingBrain"
 import { useReducedMotion } from "./hooks/useReducedMotion"
@@ -82,7 +83,32 @@ export default function LivingBrainPage() {
     )
   }
 
-  return <LivingBrainStage onModeChange={handleModeChange} />
+  return <LivingBrainRouter onModeChange={handleModeChange} />
+}
+
+function LivingBrainRouter({
+  onModeChange,
+}: {
+  onModeChange: (m: GraphMode) => void
+}) {
+  const probe = useGraph(1)
+  if (!probe.data) {
+    return (
+      <div className="flex h-[calc(100vh-3.5rem)] items-center justify-center p-4">
+        <Skeleton className="h-full w-full" />
+      </div>
+    )
+  }
+  if (probe.data.total_neurons > 1500) {
+    return (
+      <LodStage
+        totalNeurons={probe.data.total_neurons}
+        totalSynapses={probe.data.total_synapses}
+        onModeChange={onModeChange}
+      />
+    )
+  }
+  return <LivingBrainStage onModeChange={onModeChange} />
 }
 
 function LivingBrainStage({
