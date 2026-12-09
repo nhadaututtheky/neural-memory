@@ -5,6 +5,7 @@ from __future__ import annotations
 import time
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
+from datetime import datetime
 from pathlib import Path
 from typing import Annotated, Any, cast
 
@@ -664,6 +665,16 @@ async def _notification_once(storage: NeuralStorage, config: Any, maint: Any) ->
         )
 
 
+def _graph_created_at(value: datetime | None) -> str | None:
+    """ISO-8601 for a graph neuron. Naive values are UTC."""
+    if value is None:
+        return None
+    text = value.isoformat()
+    if value.tzinfo is None and not text.endswith("Z"):
+        return f"{text}Z"
+    return text
+
+
 def create_app(
     title: str = "NeuralMemory",
     description: str = "Reflex-based memory system for AI agents",
@@ -877,6 +888,15 @@ def create_app(
         graph_edge_cap = 2000
 
         neuron_ids = [n.id for n in paginated]
+        try:
+            lifecycle_states = await storage.get_neuron_lifecycle_states(neuron_ids)
+        except Exception:
+            import logging
+
+            logging.getLogger(__name__).debug(
+                "get_graph_data: lifecycle lookup failed", exc_info=True
+            )
+            lifecycle_states = {}
         fetched = await storage.get_synapses_among(neuron_ids, limit=graph_edge_cap + 1)
         synapses_truncated = len(fetched) > graph_edge_cap
         visible_synapses = fetched[:graph_edge_cap]
@@ -889,6 +909,8 @@ def create_app(
                     "type": n.type.value,
                     "content": _mask_sensitive(n.content or ""),
                     "metadata": _mask_sensitive(n.metadata or {}),
+                    "created_at": _graph_created_at(n.created_at),
+                    "lifecycle_state": lifecycle_states.get(n.id),
                 }
                 for n in paginated
             ],

@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Color a graph by type, tier, or trust, and scrub it by time.** `GET /api/graph`
+  now returns `created_at` and `lifecycle_state` with the metadata it already
+  kept. Both graphs can color by type (always), by tier, or by trust when
+  that data is on the page. A scrubber hides neurons newer than the chosen
+  time. Type and the scrubber are free. Tier and trust appear when the page
+  has those values.
 - **Watch a recall on the graph.** `POST /api/dashboard/recall` returns `trail`,
   the neurons that fired, ordered by hop then activation. The free graph plays
   that path. The Pro 3D view keeps it highlighted so Share PNG captures the

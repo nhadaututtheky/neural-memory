@@ -22,7 +22,7 @@ function seedCoord(id: string, salt: number): number {
   for (let i = 0; i < id.length; i++) hash = (hash * 31 + id.charCodeAt(i)) >>> 0
   return (hash % 10000) / 100
 }
-import { NEURON_TYPE_COLORS as TYPE_COLORS } from "@/lib/neuron-colors"
+import { colorForMode, createdMs, type ColorMode } from "@/lib/graph-appearance"
 
 interface NetworkGraphProps {
   data: GraphResponse
@@ -31,6 +31,9 @@ interface NetworkGraphProps {
   trail?: RecallTrailStep[] | null
   /** Hops at or below this value are lit. The page advances it. */
   revealedHop?: number
+  colorMode?: ColorMode
+  /** Hide neurons created after this instant. Null shows the whole page. */
+  asOfMs?: number | null
   onNodeClick?: (nodeId: string, content: string, type: string) => void
 }
 
@@ -40,6 +43,8 @@ export function NetworkGraph({
   focusId = null,
   trail = null,
   revealedHop = 0,
+  colorMode = "type",
+  asOfMs = null,
   onNodeClick,
 }: NetworkGraphProps) {
   const containerRef = useRef<HTMLDivElement>(null)
@@ -63,7 +68,9 @@ export function NetworkGraph({
       g.addNode(neuron.id, {
         label: neuron.content.slice(0, 40) + (neuron.content.length > 40 ? "..." : ""),
         size,
-        color: TYPE_COLORS[neuron.type] ?? TYPE_COLORS.other,
+        color: colorForMode(neuron, "type"),
+        baseSize: size,
+        createdMs: createdMs(neuron.created_at),
         x: seedCoord(neuron.id, 1),
         y: seedCoord(neuron.id, 2),
         // Store full data for click handler
@@ -77,9 +84,12 @@ export function NetworkGraph({
     for (const synapse of data.synapses) {
       if (nodeSet.has(synapse.source_id) && nodeSet.has(synapse.target_id)) {
         try {
+          const edgeSize = Math.max(0.5, synapse.weight * 2)
           g.addEdge(synapse.source_id, synapse.target_id, {
-            size: Math.max(0.5, synapse.weight * 2),
+            size: edgeSize,
+            baseSize: edgeSize,
             color: "rgba(128, 128, 128, 0.3)",
+            baseColor: "rgba(128, 128, 128, 0.3)",
           })
         } catch {
           // Skip duplicate edges
@@ -136,38 +146,60 @@ export function NetworkGraph({
 
   useEffect(() => {
     const sigma = sigmaRef.current
-    if (!sigma || !trail || trail.length === 0) return
+    if (!sigma) return
 
-    const byId = new Map(trail.map((step) => [step.id, step.hop]))
+    const neurons = new Map(data.neurons.map((neuron) => [neuron.id, neuron]))
+    const trailById = trail?.length ? new Map(trail.map((step) => [step.id, step.hop])) : null
     const accent = canvasColor(
       getComputedStyle(document.documentElement).getPropertyValue("--nm-accent").trim(),
       "#2dd4bf",
     )
     const dim = "rgba(120, 113, 108, 0.35)"
-
     let lit = 0
-    graph.forEachNode((id) => {
-      const hop = byId.get(id)
-      const onTrail = hop !== undefined && hop <= revealedHop
-      if (onTrail) lit += 1
-      graph.setNodeAttribute(id, "color", onTrail ? accent : dim)
-      graph.setNodeAttribute(id, "size", onTrail ? 16 : 4)
+
+    graph.forEachNode((id, attrs) => {
+      const neuron = neurons.get(id)
+      const created = attrs.createdMs as number | null
+      const hide = asOfMs !== null && typeof created === "number" && created > asOfMs
+      let color = neuron ? colorForMode(neuron, colorMode) : String(attrs.color)
+      let size = Number(attrs.baseSize) || 4
+      if (trailById) {
+        const hop = trailById.get(id)
+        const onTrail = hop !== undefined && hop <= revealedHop
+        if (onTrail) lit += 1
+        color = onTrail ? accent : dim
+        size = onTrail ? 16 : 4
+      }
+      graph.setNodeAttribute(id, "hidden", hide)
+      graph.setNodeAttribute(id, "color", color)
+      graph.setNodeAttribute(id, "size", hide ? 0 : size)
     })
-    graph.forEachEdge((edge, _attrs, source, target) => {
-      const sourceHop = byId.get(source)
-      const targetHop = byId.get(target)
-      const shown =
-        sourceHop !== undefined &&
-        targetHop !== undefined &&
-        sourceHop <= revealedHop &&
-        targetHop <= revealedHop &&
-        Math.abs(sourceHop - targetHop) === 1
-      graph.setEdgeAttribute(edge, "color", shown ? accent : "rgba(128, 128, 128, 0.15)")
-      graph.setEdgeAttribute(edge, "size", shown ? 3 : 0.5)
+    graph.forEachEdge((edge, attrs, source, target) => {
+      const hide =
+        Boolean(graph.getNodeAttribute(source, "hidden")) ||
+        Boolean(graph.getNodeAttribute(target, "hidden"))
+      let color = String(attrs.baseColor ?? "rgba(128, 128, 128, 0.3)")
+      let size = Number(attrs.baseSize) || 0.5
+      if (trailById && !hide) {
+        const sourceHop = trailById.get(source)
+        const targetHop = trailById.get(target)
+        const shown =
+          sourceHop !== undefined &&
+          targetHop !== undefined &&
+          sourceHop <= revealedHop &&
+          targetHop <= revealedHop &&
+          Math.abs(sourceHop - targetHop) === 1
+        color = shown ? accent : "rgba(128, 128, 128, 0.15)"
+        size = shown ? 3 : 0.5
+      }
+      graph.setEdgeAttribute(edge, "hidden", hide)
+      graph.setEdgeAttribute(edge, "color", color)
+      graph.setEdgeAttribute(edge, "size", hide ? 0 : size)
     })
+    if (trailById) containerRef.current?.setAttribute("data-lit", String(lit))
+    else containerRef.current?.removeAttribute("data-lit")
     sigma.refresh()
-    containerRef.current?.setAttribute("data-lit", String(lit))
-  }, [trail, graph, revealedHop])
+  }, [graph, data.neurons, colorMode, asOfMs, trail, revealedHop])
 
   return (
     <div

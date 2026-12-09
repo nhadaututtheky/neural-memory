@@ -188,6 +188,8 @@ export interface GraphNeuron {
   content: string
   type: string
   metadata: Record<string, unknown>
+  created_at?: string | null
+  lifecycle_state?: string | null
 }
 
 export interface GraphSynapse {

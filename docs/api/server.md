@@ -390,6 +390,8 @@ Get one page of the brain for the dashboard graphs.
 
 `synapses` are the edges whose **both** endpoints are on this page, strongest weight first, capped at 2000. Edges that leave the page are omitted. `total_synapses` is the brain-wide `COUNT(*)`, including those omitted edges. `synapses_truncated` is true when the page has more internal edges than the cap.
 
+Each neuron keeps its `metadata`, plus `created_at` (UTC) and `lifecycle_state` (`active`, `warm`, `cool`, `compressed`, `archived`, or null when the column was not stored). The dashboard uses metadata `tier` / `trust` when those keys exist, and otherwise uses `lifecycle_state` for the tier color.
+
 **Response:**
 
 ```json
@@ -399,7 +401,9 @@ Get one page of the brain for the dashboard graphs.
       "id": "n1",
       "type": "entity",
       "content": "Alice",
-      "metadata": {}
+      "metadata": {"tier": "warm", "trust": 0.8},
+      "created_at": "2026-11-02T10:00:00Z",
+      "lifecycle_state": "active"
     }
   ],
   "synapses": [

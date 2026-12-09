@@ -17,6 +17,11 @@ export interface PositionedNeuron {
   z: number
   radius: number
   color: string
+  metadata: Record<string, unknown>
+  lifecycleState: string | null
+  createdAt: string | null
+  /** False when the time scrubber has hidden this neuron. */
+  visible?: boolean
 }
 
 export interface PositionedEdge {

@@ -82,7 +82,7 @@ function InstancedNeurons({
     const mesh = meshRef.current
     if (!mesh) return
     const n = neurons[index]
-    let baseScale = n.radius
+    let baseScale = n.visible === false ? 0 : n.radius
     const sel = selectedRef.current
     const hov = hoveredRef.current
     if (n.id === sel) baseScale *= SELECT_SCALE
