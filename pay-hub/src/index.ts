@@ -1,3 +1,12 @@
+/**
+ * WARNING: RETIRED — DO NOT DEPLOY.
+ *
+ * pay.theio.vn is served by D:\Project\Rune\Pay (Cloudflare Worker "xlabs-pay").
+ * This project previously shared that worker name; deploying it overwrote the
+ * live worker and broke all Neural Memory license activations (POST /verify -> 404).
+ * Its worker is now "neural-memory-pay-hub-legacy", with no route, and
+ * `npm run deploy` refuses to run. Edit D:\Project\Rune\Pay\src\worker.js instead.
+ */
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import type { AppEnv, Env, Order } from "./types.js";

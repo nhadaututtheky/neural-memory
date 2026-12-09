@@ -2,6 +2,23 @@
 
 Thank you for your interest in contributing to NeuralMemory! This document provides guidelines and instructions for contributing.
 
+## Licensing / `pay.theio.vn` — do not deploy `pay-hub/`
+
+`https://pay.theio.vn` is served by the Cloudflare Worker in `D:\Project\Rune\Pay` (worker name `xlabs-pay`), **not** by `pay-hub/`.
+
+The legacy `pay-hub/` is retired: its worker is `neural-memory-pay-hub-legacy`, it has no route, and its `npm run deploy` refuses to run. It used to share the name `xlabs-pay`, so deploying it silently overwrote the live worker and broke every Pro activation (`POST /verify` → 404).
+
+Live activation contract (CLI `nmem shared activate`, MCP `sync_config activate`, dashboard `/license/activate`):
+
+- `POST https://pay.theio.vn/verify` with JSON `{"key": "..."}`
+- valid → `200 {"valid": true, "tier": ..., "expires_at": ..., "features": [...]}`
+- invalid / expired → `403 {"valid": false}` — never `200` with `valid:false`
+- `expires_at: null` = lifetime; never treat it as expired
+- accepts both `NM-PRO-XXXX-XXXX-XXXX` and `nm_pro_xxxx_xxxx_xxxx`
+- lookup order: KV `LICENSES` → D1 `neural-memory-pay` → XLabs `admin.theio.vn/api/licenses`
+
+Any change touching `/verify` must be smoke-tested with a valid and an invalid key. See `D:\Project\Rune\Pay\AGENTS.md`.
+
 ## Code of Conduct
 
 Please be respectful and constructive in all interactions. We're building something together.
