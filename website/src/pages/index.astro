@@ -1,0 +1,313 @@
+---
+import Marketing from "../layouts/Marketing.astro";
+
+const title = "NeuralMemory — memory for AI agents that remembers why";
+const description =
+  "Open-source persistent memory for AI agents: an MCP server that stores memories as a neural graph and recalls them by spreading activation. Free, offline, MIT.";
+
+const clients = [
+  "Claude Code",
+  "Claude Desktop",
+  "Cursor",
+  "Codex CLI",
+  "Gemini CLI",
+  "VS Code",
+  "Copilot CLI",
+  "Windsurf",
+  "Cline",
+  "Kiro",
+  "OpenCode",
+  "Goose",
+  "Zed",
+  "Antigravity",
+  "Amp",
+  "Continue",
+  "Grok Bot",
+];
+
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "SoftwareApplication",
+      name: "NeuralMemory",
+      alternateName: ["Neural Memory", "neural-memory", "nmem"],
+      description,
+      url: "https://neuralmemory.theio.vn/",
+      applicationCategory: "DeveloperApplication",
+      applicationSubCategory: "AI agent memory (MCP server)",
+      operatingSystem: "Windows, macOS, Linux",
+      softwareRequirements: "Python 3.11+",
+      license: "https://opensource.org/licenses/MIT",
+      isAccessibleForFree: true,
+      offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+      downloadUrl: "https://pypi.org/project/neural-memory/",
+      installUrl: "https://neuralmemory.theio.vn/guides/quickstart-guide/",
+      codeRepository: "https://github.com/nhadaututtheky/neural-memory",
+      sameAs: [
+        "https://github.com/nhadaututtheky/neural-memory",
+        "https://pypi.org/project/neural-memory/",
+      ],
+    },
+    {
+      "@type": "SoftwareSourceCode",
+      name: "NeuralMemory",
+      codeRepository: "https://github.com/nhadaututtheky/neural-memory",
+      programmingLanguage: "Python",
+      runtimePlatform: "Python 3.11+",
+      license: "https://opensource.org/licenses/MIT",
+      isAccessibleForFree: true,
+    },
+    {
+      "@type": "FAQPage",
+      mainEntity: [
+        {
+          "@type": "Question",
+          name: "Is NeuralMemory free?",
+          acceptedAnswer: {
+            "@type": "Answer",
+            text: "Yes. The free core is MIT licensed and includes all 63 MCP tools, unlimited memories, and offline recall. You never have to pay.",
+          },
+        },
+        {
+          "@type": "Question",
+          name: "Does recall call an LLM or an embedding API?",
+          acceptedAnswer: {
+            "@type": "Answer",
+            text: "No. Encoding is rule-based and retrieval is spreading activation on the local graph. Optional local embeddings exist; the free core does not bill an embedding API.",
+          },
+        },
+        {
+          "@type": "Question",
+          name: "Should I use NeuralMemory or RAG?",
+          acceptedAnswer: {
+            "@type": "Answer",
+            text: "Use RAG to find a paragraph in a large document set. Use NeuralMemory when the question is why a decision happened. The two can run side by side.",
+          },
+        },
+        {
+          "@type": "Question",
+          name: "What if setup fails?",
+          acceptedAnswer: {
+            "@type": "Answer",
+            text: "Run nmem doctor. nmem doctor --fix repairs common problems. The quickstart guide lists the checks.",
+          },
+        },
+      ],
+    },
+  ],
+};
+---
+<Marketing title={title} description={description} path="/">
+  <script slot="head" type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
+  <div class="wrap hero">
+    <div>
+      <p class="eyebrow"><i></i> v4.64.0 · MIT · works offline</p>
+      <h1>Memory for AI agents that <em>remembers why.</em></h1>
+      <p class="lede">
+        Your agent forgets everything between sessions. NeuralMemory is an open-source MCP server
+        that stores what it learns as a graph of neurons and synapses, and recalls it by spreading
+        activation. No vector database. No embedding bill. One SQLite file on your machine.
+      </p>
+      <div class="commands">
+        <div class="command">
+          <code id="cmd-pip">pip install neural-memory && nmem init --full</code>
+          <button class="btn btn-primary" type="button" data-copy="cmd-pip"><span data-label>Copy</span></button>
+        </div>
+        <div class="command command-alt">
+          <code id="cmd-uvx">uvx --from neural-memory nmem-mcp</code>
+          <button class="btn btn-ghost" type="button" data-copy="cmd-uvx"><span data-label>Copy</span></button>
+        </div>
+        <div class="command command-alt">
+          <code id="cmd-npm">npx neural-memory-mcp</code>
+          <button class="btn btn-ghost" type="button" data-copy="cmd-npm"><span data-label>Copy</span></button>
+        </div>
+      </div>
+      <div class="actions">
+        <a class="btn btn-primary" href="/guides/quickstart-guide/">Start in 2 minutes</a>
+        <a class="btn btn-ghost" href="/concepts/how-it-works/">See how it works</a>
+      </div>
+    </div>
+    <div class="flow-card">
+      <p>One question, one traversal</p>
+      <ol class="nm-flow">
+        <li class="nm-flow__io">What did Alice suggest?</li>
+        <li><strong>1 · Decompose the query</strong><span>time hints, entities, intent</span></li>
+        <li><strong>2 · Find anchors</strong><span>the Alice neuron</span></li>
+        <li class="nm-flow__focus"><strong>3 · Spread activation</strong><span>energy flows along synapses</span></li>
+        <li><strong>4 · Find the intersection</strong><span>the most activated subgraph</span></li>
+        <li class="nm-flow__io">Alice suggested rate limiting</li>
+      </ol>
+    </div>
+  </div>
+
+  <div class="trust">
+    <div class="wrap">
+      <dl>
+        <div><dt>GitHub</dt><dd><a href="https://github.com/nhadaututtheky/neural-memory">246 stars</a></dd></div>
+        <div><dt>Glama</dt><dd><a href="https://glama.ai/mcp/servers/nhadaututtheky/neural-memory">Rated A</a></dd></div>
+        <div><dt>MCP Registry</dt><dd>io.github.nhadaututtheky/neural-memory</dd></div>
+        <div><dt>Clients</dt><dd>17 MCP clients</dd></div>
+        <div><dt>Runtime</dt><dd>Python 3.11+</dd></div>
+      </dl>
+    </div>
+  </div>
+
+  <section class="section" id="clients">
+    <div class="wrap">
+      <h2>Works with the clients you already run.</h2>
+      <p>One server, <code>nmem-mcp</code>. The config path, hooks, and rules file differ per agent. All 17 are in the setup matrix.</p>
+      <div class="clients">
+        {clients.map((name) => <span>{name}</span>)}
+      </div>
+      <a class="btn btn-ghost" href="/guides/clients/">Open the client matrix</a>
+    </div>
+  </section>
+
+  <section class="section band" id="how">
+    <div class="wrap">
+      <h2>Running in three steps.</h2>
+      <div class="steps">
+        <article>
+          <div class="step-no">01</div>
+          <h3>Install</h3>
+          <p><code>pip install neural-memory</code>. Python 3.11 or newer, on Windows, Linux, or macOS.</p>
+        </article>
+        <article>
+          <div class="step-no">02</div>
+          <h3>Set up everything</h3>
+          <p><code>nmem init --full</code> writes the config, brain, MCP entry, and hooks.</p>
+        </article>
+        <article>
+          <div class="step-no">03</div>
+          <h3>Restart the client</h3>
+          <p>Restart Claude Code, Cursor, or whichever client you added. Check with <code>nmem doctor</code>.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap">
+      <h2>Three tools. That is the day-to-day.</h2>
+      <p>63 MCP tools exist. A fresh install lists 10, so the context stays small. <code>nmem config tier full</code> lists all 63.</p>
+      <div class="bento">
+        <article>
+          <p class="kicker">nmem_recall</p>
+          <h3>Recall by association.</h3>
+          <p>Related memories surface even when the words do not match. One traversal, not a stack of similarity queries.</p>
+        </article>
+        <article>
+          <p class="kicker">nmem_remember</p>
+          <h3>Store a memory.</h3>
+          <p>Type, tags, and connections are detected from the sentence.</p>
+        </article>
+        <article>
+          <p class="kicker">nmem_recap</p>
+          <h3>Resume the session.</h3>
+          <p>At the start of a session, pick up where the last one stopped.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="section band">
+    <div class="wrap">
+      <h2>A graph, not a nearest sentence.</h2>
+      <p class="chain">outage ← CAUSED_BY ← JWT expiry ← SUGGESTED_BY ← Alice's review</p>
+      <div class="compare">
+        <article>
+          <h3>Search-based memory</h3>
+          <p>Similarity score. No explicit relationships. An embedding API on every query. Several queries for a multi-hop question.</p>
+        </article>
+        <article>
+          <h3>NeuralMemory</h3>
+          <p>Spreading activation. 24 relationship types, including CAUSED_BY, LEADS_TO, and RESOLVED_BY. No LLM required. One traversal.</p>
+        </article>
+      </div>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr><th></th><th>Search-based memory (RAG)</th><th>NeuralMemory</th></tr>
+          </thead>
+          <tbody>
+            <tr><th>Retrieval</th><td>Similarity score</td><td>Graph traversal</td></tr>
+            <tr><th>Relationships</th><td>None</td><td>24 explicit types</td></tr>
+            <tr><th>LLM / embeddings</th><td>Required</td><td>Not required. Fully offline</td></tr>
+            <tr><th>Multi-hop questions</th><td>Several queries</td><td>One traversal</td></tr>
+            <tr><th>Lifecycle</th><td>Static</td><td>Decay, reinforcement, consolidation</td></tr>
+            <tr><th>Cost per 1K queries</th><td>~$0.02</td><td>$0.00</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p><a href="/compare/">Honest comparison, including when NeuralMemory is the wrong choice</a></p>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap">
+      <h2>What people use it for.</h2>
+      <div class="cases">
+        <a href="/use-cases/coding-agent-memory/">
+          <span>01</span>
+          <span><strong>Coding agents that remember</strong><p>Decisions, fixes, and project conventions survive across sessions.</p></span>
+        </a>
+        <a href="/use-cases/decision-log/">
+          <span>02</span>
+          <span><strong>Why did we do that?</strong><p>A causal decision and incident log the agent can trace.</p></span>
+        </a>
+        <a href="/use-cases/document-knowledge/">
+          <span>03</span>
+          <span><strong>A brain from your documents</strong><p>Train from PDFs, DOCX, and Markdown, then recall by association.</p></span>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <section class="section band" id="pricing">
+    <div class="wrap">
+      <h2>Free is the whole product.</h2>
+      <p>You never have to pay. Pro is for brains that grow large enough that keyword recall starts missing related memories.</p>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr><th></th><th>Free (SQLite)</th><th>Pro (InfinityDB)</th></tr>
+          </thead>
+          <tbody>
+            <tr><th>Recall</th><td>Keyword match (FTS5) + spreading activation</td><td>Semantic similarity (HNSW) + spreading activation</td></tr>
+            <tr><th>Measured p50, ~5.5K neurons</th><td>134ms</td><td>47ms</td></tr>
+            <tr><th>Consolidation</th><td>O(N²)</td><td>O(N×k) Smart Merge</td></tr>
+            <tr><th>Compression</th><td>Text-level trimming</td><td>5-tier vector compression</td></tr>
+            <tr><th>Price</th><td>$0</td><td>$9/month (219,000 VND)</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="actions" style="margin-top:20px">
+        <a class="btn btn-primary" href="/landing/pro/">See what Pro adds</a>
+        <a class="btn btn-ghost" href="/landing/pricing/">Pricing</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="faq">
+    <div class="wrap">
+      <h2>Questions people actually ask.</h2>
+      <details open>
+        <summary>Is it free?</summary>
+        <p>Yes. MIT license, all 63 MCP tools, unlimited memories, offline. Pro is optional. Nothing in the free core is removed later.</p>
+      </details>
+      <details>
+        <summary>Does it call an LLM or an embedding API?</summary>
+        <p>Not for encoding or retrieval. The free core is rule-based decomposition plus spreading activation. Optional local embeddings are a separate setup if you want them.</p>
+      </details>
+      <details>
+        <summary>NeuralMemory or RAG?</summary>
+        <p>RAG is the better lookup when you need a paragraph from a large corpus. NeuralMemory is the better memory when the question is why something was decided. Many setups run both.</p>
+      </details>
+      <details>
+        <summary>Something is not working.</summary>
+        <p>Start with <code>nmem doctor</code>. <code>nmem doctor --fix</code> repairs the common failures. The <a href="/faq/">FAQ</a> has the rest.</p>
+      </details>
+    </div>
+  </section>
+</Marketing>

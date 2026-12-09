@@ -315,7 +315,7 @@ class TestQuickstartUrl:
         assert "quickstart" in QUICKSTART_URL
 
     def test_url_points_at_a_real_docs_page(self) -> None:
-        """The printed link must map to a page that mkdocs actually builds."""
+        """The printed link must map to a docs markdown page the site builds."""
         from pathlib import Path
 
         slug = QUICKSTART_URL.removeprefix("https://neuralmemory.theio.vn/").strip("/")

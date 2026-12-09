@@ -55,17 +55,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   diagram, visualize). Memory text and metadata now go through the same
   output-side masking as MCP tool results (`[safety] redact_output`,
   `auto_redact_min_severity`).
-- **Docs: Quickstart terminal animation played twice** ("nnmmeemm iinniitt"):
-  `init()` was registered on both `DOMContentLoaded` and Material's `document$`.
-  Initialisation is now once per element and a replay cancels the previous run.
+- **Docs: Quickstart terminal animation played twice** ("nnmmeemm iinniitt").
+  The published page runs `website/public/scripts/quickstart.js`, which
+  initialises each terminal once and cancels the previous run on replay.
 - **Docs: tool count** — "52 free tools" in `landing/pro.md` and
   `guides/pro-quickstart.md` now says 63, matching the server.
 
 ### Changed
 
-- **Docs changelog is generated from `CHANGELOG.md`** (new `mkdocs_hooks/changelog.py`)
-  instead of a hand-copied `docs/changelog.md` that stopped at 4.48.0; the docs
-  workflow also rebuilds when `CHANGELOG.md` changes.
+- **Docs site is Astro + Starlight** (`website/`). The changelog page is
+  generated from this file at build time, so there is no hand-copied
+  `docs/changelog.md`. The docs workflow rebuilds when `CHANGELOG.md`,
+  `docs/**`, or `website/**` change.
 - **OpenClaw plugin 1.18.0** (`integrations/neuralmemory`): registers the 4.x
   standard-tier core (`nmem_recap`, `nmem_todo`, `nmem_auto` added; `nmem_auto`
   was advertised in the system prompt but not registered), declares the

@@ -5,17 +5,16 @@ on:
     branches:
       - main
     paths:
-      - 'docs/**'
-      - 'CHANGELOG.md'
-      - 'mkdocs_hooks/**'
-      - 'mkdocs.yml'
-      - '.github/workflows/docs.yml'
+      - "docs/**"
+      - "CHANGELOG.md"
+      - "website/**"
+      - ".github/workflows/docs.yml"
   pull_request:
     paths:
-      - 'docs/**'
-      - 'CHANGELOG.md'
-      - 'mkdocs_hooks/**'
-      - 'mkdocs.yml'
+      - "docs/**"
+      - "CHANGELOG.md"
+      - "website/**"
+      - ".github/workflows/docs.yml"
   workflow_dispatch:
 
 permissions:
@@ -28,25 +27,27 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-        with:
-          fetch-depth: 0
 
-      - name: Set up Python
-        uses: actions/setup-python@v6
+      - name: Set up Node
+        uses: actions/setup-node@v4
         with:
-          python-version: '3.11'
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: website/package-lock.json
 
-      - name: Install dependencies
+      - name: Install and build
+        working-directory: website
+        env:
+          ASTRO_TELEMETRY_DISABLED: "1"
         run: |
-          pip install -e ".[docs]"
-
-      - name: Build documentation
-        run: mkdocs build --strict
+          npm ci
+          npm run build
+          npm run check:links
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v4
         with:
-          path: site/
+          path: website/dist
 
   deploy:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'

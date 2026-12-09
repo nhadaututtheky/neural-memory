@@ -1,0 +1,320 @@
+---
+import { getEntry, render } from "astro:content";
+import Marketing from "../../layouts/Marketing.astro";
+
+const entry = await getEntry("prose", "pro");
+if (!entry) throw new Error("Pro article missing. Run prepare-content.");
+const { Content } = await render(entry);
+const title = "Neural Memory Pro — HNSW search, cone queries, Smart Merge";
+const description =
+  "What Neural Memory Pro adds to the free core: HNSW vector search, cone queries, smart merge and 5-tier vector compression. $9/month. The free core stays complete.";
+const clusters = [
+  "Cone Queries",
+  "InfinityDB Engine",
+  "Smart Merge",
+  "5-Tier Lifecycle",
+  "Directional Compression",
+];
+---
+<Marketing title={title} description={description} path="/landing/pro/">
+  <script slot="head" type="application/ld+json" is:inline set:html={JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    name: "Neural Memory Pro",
+    applicationCategory: "DeveloperApplication",
+    operatingSystem: "Windows, macOS, Linux",
+    offers: [
+      { "@type": "Offer", name: "Pro monthly", price: "9", priceCurrency: "USD" },
+      { "@type": "Offer", name: "Pro yearly", price: "89", priceCurrency: "USD" },
+    ],
+    isAccessibleForFree: false,
+    description,
+  }).replace(/</g, "\\u003c")} />
+  <div class="pro-sky" aria-hidden="true">
+    <canvas id="sky"></canvas>
+  </div>
+  <div class="pro-page">
+    <div class="wrap pro-panel pro-hero">
+      <p class="eyebrow"><i></i> Optional upgrade · free core stays complete</p>
+      <h1>Your agent’s brain, upgraded.</h1>
+      <p class="lede">
+        Free Neural Memory is production-ready. You never have to pay. Pro is the path when a brain
+        passes about 10K memories and keyword recall starts missing related ones.
+      </p>
+      <p class="price-line">Pro $9/month · 219,000 VND · or $89/year</p>
+      <div class="actions">
+        <a class="btn btn-primary" href="#checkout">Get Pro — $9/mo</a>
+        <a class="btn btn-ghost" href="#details">Read the full comparison</a>
+      </div>
+      <ul class="clusters">
+        {clusters.map((name) => <li>{name}</li>)}
+      </ul>
+    </div>
+
+    <article class="wrap pro-panel prose" id="details">
+      <Content />
+    </article>
+
+    <section class="wrap pro-panel" id="checkout">
+      <h2>Buy a license.</h2>
+      <p>International checkout uses Polar.sh. Vietnam checkout is a Sepay bank QR. A license key arrives by email. 30-day money-back guarantee.</p>
+      <div class="bill" role="group" aria-label="Billing period">
+        <button class="btn btn-ghost" type="button" id="bill-month" aria-pressed="true">Monthly</button>
+        <button class="btn btn-ghost" type="button" id="bill-year" aria-pressed="false">Yearly · 2 months free</button>
+      </div>
+      <div class="plans">
+        <article class="plan">
+          <h3>Free</h3>
+          <p class="amt">$0</p>
+          <ul>
+            <li>63 MCP tools</li>
+            <li>SQLite, FTS5, spreading activation</li>
+            <li>14 consolidation strategies</li>
+            <li>Cloud sync on your own hub</li>
+          </ul>
+          <a class="btn btn-ghost" href="/guides/quickstart-guide/">Install free</a>
+        </article>
+        <article class="plan plan-pro">
+          <h3>Pro</h3>
+          <p class="amt" id="pro-price">$9<span style="font-size:16px">/month</span></p>
+          <p id="pro-vnd">219,000 VND</p>
+          <ul>
+            <li>InfinityDB and HNSW search</li>
+            <li>Cone queries, Smart Merge</li>
+            <li>Directional and 5-tier compression</li>
+            <li>3 Pro tools, Merkle delta sync</li>
+          </ul>
+          <button class="btn btn-primary" type="button" id="pay-card">Pay by card</button>
+          <button class="btn btn-ghost" type="button" id="pay-bank">Pay by bank transfer</button>
+        </article>
+        <article class="plan">
+          <h3>Team</h3>
+          <p class="amt">$29<span style="font-size:16px">/seat/month</span></p>
+          <p>719,000 VND · $249/seat/year</p>
+          <ul>
+            <li>Everything in Pro</li>
+            <li>Shared brain hub and sync</li>
+            <li>Roles, audit log, self-hosted Docker</li>
+          </ul>
+          <a class="btn btn-ghost" href="mailto:enterprise@theio.vn">Contact us</a>
+        </article>
+      </div>
+      <h3>After the key arrives</h3>
+      <pre><code>pip install neural-memory
+nmem shared activate --key NM-PRO-XXXX-XXXX-XXXX
+nmem shared status</code></pre>
+    </section>
+  </div>
+
+  <dialog class="checkout-dialog" id="polar-dialog" aria-labelledby="polar-title">
+    <h2 id="polar-title">Get Neural Memory Pro</h2>
+    <p id="polar-sub"></p>
+    <form id="polar-form">
+      <label for="polar-email">Email (for the license key)</label>
+      <input id="polar-email" name="email" type="email" autocomplete="email" required />
+      <label for="polar-github">GitHub username (optional, for the repo invite)</label>
+      <input id="polar-github" name="github" type="text" autocomplete="username" />
+      <p class="form-error" id="polar-error" role="alert"></p>
+      <button class="btn btn-primary" type="submit" id="polar-submit">Continue to payment</button>
+    </form>
+    <button class="btn btn-ghost" type="button" id="polar-close">Close</button>
+  </dialog>
+
+  <dialog class="checkout-dialog" id="sepay-dialog" aria-labelledby="sepay-title">
+    <h2 id="sepay-title">Bank transfer</h2>
+    <div id="sepay-step-email">
+      <label for="sepay-email">Email (to receive the license key)</label>
+      <input id="sepay-email" type="email" autocomplete="email" required />
+      <label for="sepay-github">GitHub username (optional)</label>
+      <input id="sepay-github" type="text" autocomplete="username" />
+      <p class="form-error" id="sepay-error" role="alert"></p>
+      <button class="btn btn-primary" type="button" id="sepay-register">Create transfer code</button>
+    </div>
+    <div id="sepay-step-qr" hidden>
+      <img id="sepay-qr" class="qr" width="220" height="220" alt="Sepay transfer QR code" />
+      <p>Amount: <strong id="sepay-amount"></strong></p>
+      <p>Transfer description: <strong id="sepay-content"></strong></p>
+      <p>The license key is emailed within a few minutes after the transfer. Keep the description intact.</p>
+    </div>
+    <button class="btn btn-ghost" type="button" id="sepay-close">Close</button>
+  </dialog>
+
+  <script is:inline>
+    (function () {
+      var canvas = document.getElementById("sky");
+      if (!canvas) return;
+      var ctx = canvas.getContext("2d");
+      var reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
+      var running = false;
+      var stars = [];
+      function seed() {
+        stars = [];
+        var n = 70;
+        for (var i = 0; i < n; i++) {
+          var s = Math.sin(i * 12.9898) * 43758.5453;
+          var t = Math.sin(i * 78.233) * 24634.6345;
+          stars.push({
+            x: (s - Math.floor(s)),
+            y: (t - Math.floor(t)),
+            r: (i % 5 === 0) ? 1.6 : 0.8,
+            a: 0.25 + (i % 7) * 0.08
+          });
+        }
+      }
+      function size() {
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.floor(canvas.clientWidth * dpr);
+        canvas.height = Math.floor(canvas.clientHeight * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      function frame(now) {
+        var w = canvas.clientWidth;
+        var h = canvas.clientHeight;
+        ctx.clearRect(0, 0, w, h);
+        var drift = reduce.matches ? 0 : (now || 0) * 0.000012;
+        for (var i = 0; i < stars.length; i++) {
+          var s = stars[i];
+          var y = (s.y + drift) % 1;
+          ctx.globalAlpha = s.a;
+          ctx.fillStyle = i % 11 === 0 ? "#e6a15a" : "#f3f1ea";
+          ctx.beginPath();
+          ctx.arc(s.x * w, y * h, s.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+        if (running && !reduce.matches) requestAnimationFrame(frame);
+      }
+      function start() {
+        if (running) return;
+        running = true;
+        requestAnimationFrame(frame);
+      }
+      function stop() { running = false; }
+      seed();
+      size();
+      frame(0);
+      if (!reduce.matches) start();
+      reduce.addEventListener("change", function () {
+        if (reduce.matches) { stop(); frame(0); }
+        else start();
+      });
+      window.addEventListener("resize", function () { size(); frame(0); });
+      document.addEventListener("visibilitychange", function () {
+        if (document.hidden) stop();
+        else if (!reduce.matches) start();
+      });
+    })();
+
+    (function () {
+      var PRODUCTS = {
+        "NM-PRO-MONTHLY": { name: "Neural Memory Pro — Monthly", price: 219000, usd: "$9/mo" },
+        "NM-PRO-YEARLY": { name: "Neural Memory Pro — Yearly", price: 2190000, usd: "$89/yr" }
+      };
+      var product = "NM-PRO-MONTHLY";
+      var PAY = "https://pay.theio.vn";
+      var monthBtn = document.getElementById("bill-month");
+      var yearBtn = document.getElementById("bill-year");
+      function setBill(yearly) {
+        product = yearly ? "NM-PRO-YEARLY" : "NM-PRO-MONTHLY";
+        monthBtn.setAttribute("aria-pressed", yearly ? "false" : "true");
+        yearBtn.setAttribute("aria-pressed", yearly ? "true" : "false");
+        document.getElementById("pro-price").innerHTML = yearly
+          ? "$89<span style=\"font-size:16px\">/year</span>"
+          : "$9<span style=\"font-size:16px\">/month</span>";
+        document.getElementById("pro-vnd").textContent = yearly ? "2,190,000 VND" : "219,000 VND";
+      }
+      monthBtn.addEventListener("click", function () { setBill(false); });
+      yearBtn.addEventListener("click", function () { setBill(true); });
+
+      var polar = document.getElementById("polar-dialog");
+      var sepay = document.getElementById("sepay-dialog");
+      document.getElementById("pay-card").addEventListener("click", function () {
+        document.getElementById("polar-sub").textContent = PRODUCTS[product].name + " · " + PRODUCTS[product].usd;
+        document.getElementById("polar-error").textContent = "";
+        polar.showModal();
+      });
+      document.getElementById("polar-close").addEventListener("click", function () { polar.close(); });
+      document.getElementById("polar-form").addEventListener("submit", async function (e) {
+        e.preventDefault();
+        var btn = document.getElementById("polar-submit");
+        var err = document.getElementById("polar-error");
+        btn.disabled = true;
+        btn.textContent = "Creating checkout…";
+        err.textContent = "";
+        try {
+          var res = await fetch(PAY + "/checkout/polar", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              product: product,
+              email: document.getElementById("polar-email").value,
+              githubUsername: document.getElementById("polar-github").value || undefined
+            })
+          });
+          var data = await res.json();
+          if (!data.url) throw new Error(data.error || "Checkout failed. The payment service did not return a link.");
+          window.location.href = data.url;
+        } catch (ex) {
+          err.textContent = ex.message || "Checkout failed. Try again, or mail enterprise@theio.vn.";
+          btn.disabled = false;
+          btn.textContent = "Continue to payment";
+        }
+      });
+
+      document.getElementById("pay-bank").addEventListener("click", function () {
+        document.getElementById("sepay-error").textContent = "";
+        document.getElementById("sepay-step-email").hidden = false;
+        document.getElementById("sepay-step-qr").hidden = true;
+        sepay.showModal();
+      });
+      document.getElementById("sepay-close").addEventListener("click", function () { sepay.close(); });
+      document.getElementById("sepay-register").addEventListener("click", async function () {
+        var email = document.getElementById("sepay-email").value.trim();
+        var err = document.getElementById("sepay-error");
+        var btn = document.getElementById("sepay-register");
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+          err.textContent = "Enter a valid email so the license key has somewhere to go.";
+          return;
+        }
+        btn.disabled = true;
+        btn.textContent = "Creating code…";
+        err.textContent = "";
+        var chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+        var code = product;
+        var bytes = new Uint8Array(8);
+        crypto.getRandomValues(bytes);
+        for (var i = 0; i < bytes.length; i++) code += chars[bytes[i] % chars.length];
+        code = product + "-" + code.slice(product.length);
+        try {
+          var res = await fetch(PAY + "/order/register", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              orderCode: code,
+              product: product,
+              email: email,
+              githubUsername: document.getElementById("sepay-github").value.trim() || undefined,
+              source: "sepay"
+            })
+          });
+          if (!res.ok) {
+            var data = await res.json().catch(function () { return {}; });
+            throw new Error(data.error || "Could not register the transfer. Try again.");
+          }
+          var info = PRODUCTS[product];
+          var qr = "https://qr.sepay.vn/img?acc=04162263666&bank=TPBank&amount=" + info.price + "&des=" + encodeURIComponent(code) + "&template=compact";
+          document.getElementById("sepay-qr").src = qr;
+          document.getElementById("sepay-amount").textContent = new Intl.NumberFormat("vi-VN").format(info.price) + " VND";
+          document.getElementById("sepay-content").textContent = code;
+          document.getElementById("sepay-step-email").hidden = true;
+          document.getElementById("sepay-step-qr").hidden = false;
+        } catch (ex) {
+          err.textContent = ex.message || "Connection failed. Try again.";
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "Create transfer code";
+        }
+      });
+    })();
+  </script>
+</Marketing>

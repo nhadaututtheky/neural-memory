@@ -1,0 +1,23 @@
+---
+import arrow from "@phosphor-icons/core/assets/regular/arrow-right.svg?raw";
+import copy from "@phosphor-icons/core/assets/regular/copy.svg?raw";
+import check from "@phosphor-icons/core/assets/regular/check.svg?raw";
+import github from "@phosphor-icons/core/assets/regular/github-logo.svg?raw";
+import list from "@phosphor-icons/core/assets/regular/list.svg?raw";
+import x from "@phosphor-icons/core/assets/regular/x.svg?raw";
+import sun from "@phosphor-icons/core/assets/regular/sun.svg?raw";
+import moon from "@phosphor-icons/core/assets/regular/moon.svg?raw";
+import star from "@phosphor-icons/core/assets/regular/star.svg?raw";
+
+const icons: Record<string, string> = { arrow, copy, check, github, list, x, sun, moon, star };
+interface Props {
+  name: keyof typeof icons;
+  size?: number;
+}
+const { name, size = 20 } = Astro.props;
+const svg = (icons[name] ?? "").replace(
+  "<svg ",
+  `<svg width="${size}" height="${size}" aria-hidden="true" focusable="false" `,
+);
+---
+<Fragment set:html={svg} />

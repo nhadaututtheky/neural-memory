@@ -169,13 +169,7 @@ dev = [
     # Test suite exercises server routes + sync clients
     "neural-memory[server,sync]",
 ]
-docs = [
-    "mkdocs>=1.5",
-    "mkdocs-material>=9.5",
-    "mkdocstrings[python]>=0.24",
-    "mike>=2.0",
-    "mkdocs-llmstxt>=0.5",
-]
+# The public site is the Astro project in website/. There is no MkDocs extra.
 
 [project.urls]
 Homepage = "https://neuralmemory.theio.vn"
@@ -183,7 +177,7 @@ Documentation = "https://neuralmemory.theio.vn"
 Repository = "https://github.com/nhadaututtheky/neural-memory"
 Issues = "https://github.com/nhadaututtheky/neural-memory/issues"
 Changelog = "https://github.com/nhadaututtheky/neural-memory/blob/main/CHANGELOG.md"
-"Get Pro" = "https://neuralmemory.theio.vn/landing/pro-landing.html"
+"Get Pro" = "https://neuralmemory.theio.vn/landing/pro/"
 
 [project.scripts]
 neural-memory = "neural_memory.cli:main"

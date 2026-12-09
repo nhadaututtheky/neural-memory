@@ -1,0 +1,73 @@
+---
+import Default from "@astrojs/starlight/components/Head.astro";
+import meta from "../../data/page-meta.json";
+
+const route = Astro.locals.starlightRoute;
+const slug = String(route.id || "");
+const data = route.entry?.data;
+const title = data?.title ? `${data.title} — NeuralMemory` : "NeuralMemory";
+const description = data?.description || "";
+const origin = Astro.site ?? new URL("https://neuralmemory.theio.vn");
+const canonical = new URL(slug ? `/${slug}/` : "/", origin).href;
+const image = new URL("/og-card.png", origin).href;
+const crumbs = slug.split("/").filter(Boolean);
+const blocks: Record<string, unknown>[] = [
+  {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Home", item: new URL("/", origin).href },
+      ...crumbs.map((part, i) => ({
+        "@type": "ListItem",
+        position: i + 2,
+        name: part.replace(/-/g, " "),
+        item: new URL(`/${crumbs.slice(0, i + 1).join("/")}/`, origin).href,
+      })),
+    ],
+  },
+];
+if (slug === "faq" && meta.faq?.length) {
+  blocks.push({
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: meta.faq.map((item: { q: string; a: string }) => ({
+      "@type": "Question",
+      name: item.q,
+      acceptedAnswer: { "@type": "Answer", text: item.a },
+    })),
+  });
+}
+if (meta.howto && meta.howto.slug === slug) {
+  blocks.push({
+    "@context": "https://schema.org",
+    "@type": "HowTo",
+    name: meta.howto.title,
+    description: meta.howto.description,
+    totalTime: meta.howto.time,
+    tool: [{ "@type": "HowToTool", name: "Python 3.11+" }],
+    step: meta.howto.steps.map((step: { name: string; text: string }, i: number) => ({
+      "@type": "HowToStep",
+      position: i + 1,
+      name: step.name,
+      text: step.text,
+    })),
+  });
+}
+const json = JSON.stringify(blocks.length === 1 ? blocks[0] : blocks).replace(/</g, "\\u003c");
+const mdHref = slug ? `/${slug}.md` : "/index.md";
+---
+<Default />
+<meta property="og:type" content="article" />
+<meta property="og:site_name" content="NeuralMemory" />
+<meta property="og:title" content={title} />
+<meta property="og:description" content={description} />
+<meta property="og:url" content={canonical} />
+<meta property="og:image" content={image} />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content={title} />
+<meta name="twitter:description" content={description} />
+<meta name="twitter:image" content={image} />
+{slug && slug !== "404" && <link rel="alternate" type="text/markdown" href={mdHref} />}
+<script type="application/ld+json" set:html={json} />

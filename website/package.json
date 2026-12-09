@@ -1,0 +1,23 @@
+{
+  "name": "neuralmemory-website",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "prepare:content": "node scripts/prepare-content.mjs",
+    "dev": "node scripts/prepare-content.mjs && astro dev --host 0.0.0.0",
+    "build": "node scripts/prepare-content.mjs && astro build",
+    "preview": "astro preview --host 0.0.0.0 --port 4321",
+    "check:links": "node scripts/check-links.mjs"
+  },
+  "dependencies": {
+    "@astrojs/sitemap": "^3.6.1",
+    "@astrojs/starlight": "^0.37.1",
+    "@fontsource/be-vietnam-pro": "^5.2.8",
+    "@fontsource/jetbrains-mono": "^5.2.8",
+    "@fontsource/source-sans-3": "^5.2.8",
+    "@fontsource/space-grotesk": "^5.2.8",
+    "@phosphor-icons/core": "^2.1.1",
+    "astro": "^5.16.6",
+    "sharp": "^0.34.5"
+  }
+}
