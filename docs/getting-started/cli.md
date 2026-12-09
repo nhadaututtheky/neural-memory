@@ -258,6 +258,19 @@ Switch to a brain.
 nmem brain use NAME
 ```
 
+### nmem mirror
+
+Write a one-way Markdown mirror of the current brain. SQLite stays the
+source of truth. Each memory becomes one file, grouped by topic, with
+frontmatter and `[[wikilinks]]` so the folder opens in Obsidian and diffs
+in git. Edits to those files are never read back. See
+[Markdown mirror](../guides/markdown-mirror.md).
+
+```bash
+nmem mirror ./vault
+nmem mirror ./vault --name work --full
+```
+
 ### nmem brain export
 
 Export brain to file.

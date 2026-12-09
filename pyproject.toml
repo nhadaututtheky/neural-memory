@@ -258,6 +258,7 @@ ignore = [
 "src/neural_memory/utils/simhash.py" = ["S324"]  # MD5 for fingerprint, not crypto
 "src/neural_memory/storage/sqlite_*.py" = ["S608"] # SQL with hardcoded column names
 "src/neural_memory/storage/sql/**" = ["S608"]      # parameterized SQL via dialect placeholders
+"src/neural_memory/mirror/sync.py" = ["S608"]    # parameterized SQL via dialect placeholders
 "src/neural_memory/cli/**" = ["T201", "S603", "S607", "S310", "E402", "S104"]  # CLI: print, subprocess, url open, deferred imports, bind check
 "src/neural_memory/safety/sensitive.py" = ["S105"] # pattern names, not actual secrets
 "src/neural_memory/engine/db_introspector.py" = ["S608"]  # identifier-validated SQL
