@@ -21,13 +21,18 @@ const LEGEND_KEYS = Object.keys(NEURON_TYPE_COLORS)
 export default function GraphPage() {
   const [limit, setLimit] = useState<number>(250)
   const graphQuery = useGraph(limit)
-  const [searchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams()
   const focusFromUrl = searchParams.get("focus")
   const [query, setQuery] = useState("")
   const deferredQuery = useDeferredValue(query)
   const [types, setTypes] = useState<string[]>([])
   const [neighborhood, setNeighborhood] = useState(Boolean(focusFromUrl))
-  const [selectedId, setSelectedId] = useState<string | null>(focusFromUrl)
+  const [trackedFocus, setTrackedFocus] = useState(focusFromUrl)
+  if (focusFromUrl !== trackedFocus) {
+    setTrackedFocus(focusFromUrl)
+    if (focusFromUrl) setNeighborhood(true)
+  }
+  const selectedId = focusFromUrl
   const [mode, setMode] = useState<GraphMode>(() => {
     if (typeof window === "undefined") return "2d"
     return (window.localStorage.getItem(MODE_STORAGE_KEY) as GraphMode) ?? "2d"
@@ -51,12 +56,31 @@ export default function GraphPage() {
     })
   }, [graphQuery.data, deferredQuery, types, neighborhood, selectedId])
 
+  const selectNeuron = useCallback(
+    (id: string | null) => {
+      if (id) setNeighborhood(true)
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev)
+          if (id) next.set("focus", id)
+          else next.delete("focus")
+          return next
+        },
+        { replace: true },
+      )
+    },
+    [setSearchParams],
+  )
+
   const handleModeChange = useCallback(
     (next: GraphMode) => {
       setMode(next)
-      if (next === "3d") navigate("/living-brain")
+      if (next === "3d") {
+        const focus = selectedId ? `?focus=${encodeURIComponent(selectedId)}` : ""
+        navigate(`/living-brain${focus}`)
+      }
     },
-    [navigate],
+    [navigate, selectedId],
   )
 
   const toggleType = (key: string) => {
@@ -123,7 +147,7 @@ export default function GraphPage() {
               type="button"
               aria-pressed={types.includes(key)}
               onClick={() => toggleType(key)}
-              className={`inline-flex items-center gap-2 rounded-full border px-3 text-sm ${
+              className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-3 text-sm sm:min-h-8 ${
                 active ? "border-primary bg-primary/10" : "border-border opacity-50"
               }`}
             >
@@ -150,11 +174,13 @@ export default function GraphPage() {
           <CardHeader className="flex shrink-0 flex-row items-center justify-between px-4 py-3">
             <CardTitle className="flex items-center gap-2 text-sm">
               {t("graph.networkVisualization")}
-              {filtered && (
-                <span className="font-normal text-muted-foreground">
+              {graph && (
+                <span className="font-mono text-sm font-normal text-muted-foreground">
                   {t("graph.nodesCount", {
-                    nodes: filtered.neurons.length.toLocaleString(),
-                    edges: filtered.synapses.length.toLocaleString(),
+                    nodes: graph.neurons.length.toLocaleString(),
+                    nodeTotal: graph.total_neurons.toLocaleString(),
+                    edges: graph.synapses.length.toLocaleString(),
+                    edgeTotal: graph.total_synapses.toLocaleString(),
                   })}
                 </span>
               )}
@@ -168,7 +194,7 @@ export default function GraphPage() {
                 data={filtered}
                 height="100%"
                 focusId={selectedId}
-                onNodeClick={(id) => setSelectedId(id)}
+                onNodeClick={(id) => selectNeuron(id)}
               />
             ) : (
               <div className="flex h-full min-h-[240px] flex-col items-center justify-center gap-2 rounded-lg border border-border bg-muted/30 px-4 text-center">
@@ -187,7 +213,7 @@ export default function GraphPage() {
           </CardHeader>
           <CardContent>
             {selectedId ? (
-              <MemoryDetail neuronId={selectedId} onSelect={setSelectedId} />
+              <MemoryDetail neuronId={selectedId} onSelect={selectNeuron} />
             ) : (
               <p className="text-sm text-muted-foreground">{t("graph.selectNode")}</p>
             )}

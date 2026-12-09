@@ -10,8 +10,10 @@ from neural_memory.core.memory_types import MemoryType
 from neural_memory.engine.hooks import HookEvent
 from neural_memory.engine.result_filters import (
     VALID_RECALL_TIERS,
+    apply_prefer_recent,
     filter_fiber_ids_by_trust_and_tier,
     narrow_result_to_fibers,
+    rerank_fiber_ids_by_recency,
 )
 from neural_memory.engine.retrieval import DepthLevel
 from neural_memory.mcp.constants import MAX_HOT_CONTEXT_MEMORIES, MAX_TOKEN_BUDGET
@@ -27,36 +29,8 @@ logger = logging.getLogger(__name__)
 
 
 async def _rerank_by_recency(fiber_ids: list[str], storage: Any) -> list[str]:
-    """Re-order fiber IDs by recency (newest first).
-
-    Sort key per fiber: ``time_end`` if set, else ``created_at``. Fibers that
-    can't be fetched fall to the end with a naive-UTC epoch sentinel (project
-    uses naive UTC throughout — see CLAUDE.md datetime contract).
-
-    Pure helper — no side effects, safe to call multiple times.
-    """
-    from datetime import datetime as _dt
-
-    epoch = _dt.min  # noqa: DTZ901 — naive UTC sentinel matches project datetime contract
-
-    async def _ts(fid: str) -> _dt:
-        try:
-            fiber = await storage.get_fiber(fid)
-        except Exception:
-            return epoch
-        if fiber is None:
-            return epoch
-        end = getattr(fiber, "time_end", None)
-        if isinstance(end, _dt):
-            return end
-        created = getattr(fiber, "created_at", None)
-        if isinstance(created, _dt):
-            return created
-        return epoch
-
-    pairs = [(fid, await _ts(fid)) for fid in fiber_ids]
-    pairs.sort(key=lambda p: p[1], reverse=True)
-    return [p[0] for p in pairs]
+    """Newest-first fiber ids. Kept for callers that imported this name."""
+    return await rerank_fiber_ids_by_recency(fiber_ids, storage)
 
 
 class RecallHandler:
@@ -656,47 +630,17 @@ class RecallHandler:
         )
         if prefer_recent_active:
             try:
-                reranked = await _rerank_by_recency(list(result.fibers_matched), storage)
-                if hasattr(result, "_replace"):
-                    result = result._replace(fibers_matched=reranked)
-
-                # Rebuild context only when there's no budget pass coming (the
-                # budget path below handles its own ordering). Skips exact mode
-                # since that path doesn't use result.context.
+                # A later budget pass rebuilds context itself. Exact mode does
+                # not read result.context.
                 budget_will_rebuild = args.get("recall_token_budget") is not None
-                if not budget_will_rebuild and recall_mode != "exact":
-                    fibers_ordered: list[Any] = []
-                    for fid in reranked:
-                        f = await storage.get_fiber(fid)
-                        if f:
-                            fibers_ordered.append(f)
-                    if fibers_ordered:
-                        from neural_memory.engine.activation import ActivationResult
-                        from neural_memory.engine.retrieval_context import format_context
-
-                        acts: dict[str, ActivationResult] = {}
-                        for co in result.co_activations:
-                            for nid in co.neuron_ids:
-                                acts.setdefault(
-                                    nid,
-                                    ActivationResult(
-                                        neuron_id=nid,
-                                        activation_level=co.binding_strength,
-                                        hop_distance=0,
-                                        path=[nid],
-                                        source_anchor=nid,
-                                    ),
-                                )
-                        new_ctx, _ = await format_context(
-                            storage=storage,
-                            activations=acts,
-                            fibers=fibers_ordered,
-                            max_tokens=max_tokens,
-                            brain_id=brain_id,
-                            clean_for_prompt=clean_for_prompt,
-                        )
-                        if new_ctx and hasattr(result, "_replace"):
-                            result = result._replace(context=new_ctx)
+                result = await apply_prefer_recent(
+                    storage,
+                    result,
+                    max_tokens=max_tokens,
+                    brain_id=brain_id,
+                    clean_for_prompt=clean_for_prompt,
+                    rebuild_context=not budget_will_rebuild and recall_mode != "exact",
+                )
             except Exception:
                 logger.debug("prefer_recent rerank failed, keeping default order", exc_info=True)
 

@@ -1,4 +1,4 @@
-import { useEffect } from "react"
+import { useEffect, useRef } from "react"
 import { useSearchParams } from "react-router-dom"
 
 const FOCUS_PARAM = "focus"
@@ -21,6 +21,9 @@ export function useFocusDeepLink({
 }: UseFocusDeepLinkOptions): void {
   const [params, setParams] = useSearchParams()
   const urlFocus = params.get(FOCUS_PARAM)
+  // The id the URL asked for and state has accepted. Until that happens,
+  // a null selection must not wipe `?focus=` — that race dropped search links.
+  const adopted = useRef<string | null>(selectedId)
 
   // URL → state: apply `?focus=` once per URL change, only if the id exists.
   // If the id is invalid AND the layout is loaded (knownIds non-empty), strip
@@ -30,6 +33,7 @@ export function useFocusDeepLink({
     if (!urlFocus) return
     if (urlFocus === selectedId) return
     if (knownIds.has(urlFocus)) {
+      adopted.current = urlFocus
       onApply(urlFocus)
       return
     }
@@ -50,7 +54,15 @@ export function useFocusDeepLink({
   // State → URL: mirror current selection via functional updater so we don't
   // have to close over `params` (stale on browser back/forward nav).
   useEffect(() => {
-    if (selectedId === urlFocus) return
+    if (selectedId === urlFocus) {
+      adopted.current = selectedId
+      return
+    }
+    if (selectedId) {
+      adopted.current = selectedId
+    } else if (urlFocus && adopted.current !== urlFocus) {
+      return
+    }
     setParams(
       (prev) => {
         const next = new URLSearchParams(prev)

@@ -3,6 +3,7 @@ import { OrbitControls } from "@react-three/drei"
 import { Suspense, useEffect, useMemo, useRef } from "react"
 import * as THREE from "three"
 import { NeuronNodes } from "./NeuronNodes"
+import { NeuronLabels } from "./NeuronLabels"
 import { SynapseEdges } from "./SynapseEdges"
 import { BrainShell } from "./BrainShell"
 import { DEFAULT_BRAIN_RADII } from "../engine/force-3d"
@@ -181,6 +182,7 @@ export function BrainCanvas({
           getPulses={getPulses}
           pulseDurationMs={pulseDurationMs}
         />
+        <NeuronLabels layout={layout} />
         <SynapseEdges layout={layout} />
       </Suspense>
 

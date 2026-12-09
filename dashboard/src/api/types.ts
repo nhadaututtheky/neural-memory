@@ -174,6 +174,8 @@ export interface GraphResponse {
   fibers: GraphFiber[]
   total_neurons: number
   total_synapses: number
+  /** True when edges among this page exceeded the server cap. */
+  synapses_truncated?: boolean
   stats: {
     neuron_count: number
     synapse_count: number

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { Command } from "cmdk"
-import { useNavigate } from "react-router-dom"
+import { useLocation, useNavigate } from "react-router-dom"
 import { useFibers, useIsPro } from "@/api/hooks/useDashboard"
 import { api } from "@/api/client"
 import { useTranslation } from "react-i18next"
@@ -63,6 +63,7 @@ export function CommandPalette() {
   const [searching, setSearching] = useState(false)
   const debounceRef = useRef<ReturnType<typeof setTimeout>>(null)
   const navigate = useNavigate()
+  const location = useLocation()
   const isPro = useIsPro()
   const { data: fiberList } = useFibers()
   const { t } = useTranslation()
@@ -248,7 +249,9 @@ export function CommandPalette() {
                       key={neuron.id}
                       value={`neuron-${neuron.id}`}
                       onSelect={() => {
-                        navigate(`/graph`)
+                        const onLiving = location.pathname.startsWith("/living-brain")
+                        const base = isPro && onLiving ? "/living-brain" : "/graph"
+                        navigate(`${base}?focus=${encodeURIComponent(neuron.id)}`)
                         setOpen(false)
                       }}
                       className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm cursor-pointer aria-selected:bg-accent"

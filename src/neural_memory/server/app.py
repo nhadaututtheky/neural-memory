@@ -855,16 +855,16 @@ def create_app(
         all_neurons = await storage.find_neurons(limit=offset + capped_limit)
         paginated = all_neurons[offset : offset + capped_limit]
 
-        # Report the TRUE total neuron count (not just the number fetched on this
-        # page). Previously total_neurons == len(all_neurons), capped at
-        # offset+limit, so a paginating client under-counted pages and stopped
-        # early (audit #80). Use the storage stats count_query when available.
+        # Brain-wide counts, not the length of this page. synapse_count used to
+        # be len() of a 10,000-row fetch, so a 124k-edge brain reported 10,000.
         total_neurons = len(all_neurons)
+        total_synapses = 0
         brain_id = storage.brain_id
         if brain_id:
             try:
                 stats_full = await storage.get_stats(brain_id)
                 total_neurons = int(stats_full.get("neuron_count", total_neurons))
+                total_synapses = int(stats_full.get("synapse_count", 0))
             except Exception:
                 import logging
 
@@ -872,17 +872,15 @@ def create_app(
                     "get_graph_data: get_stats failed, using page length", exc_info=True
                 )
 
-        # Fetch synapses with a capped limit
-        synapses = await storage.get_all_synapses()
-        capped_synapses = synapses[:2000] if len(synapses) > 2000 else synapses
-        total_synapses = len(synapses)
-        fibers = await storage.get_fibers(limit=1000)
+        # Synapses with both endpoints on this page, strongest first. One query,
+        # then a cap so the client never receives an unbounded line list.
+        graph_edge_cap = 2000
 
-        # Build neuron ID set for filtering synapses to visible nodes
-        neuron_ids = {n.id for n in paginated}
-        visible_synapses = [
-            s for s in capped_synapses if s.source_id in neuron_ids and s.target_id in neuron_ids
-        ]
+        neuron_ids = [n.id for n in paginated]
+        fetched = await storage.get_synapses_among(neuron_ids, limit=graph_edge_cap + 1)
+        synapses_truncated = len(fetched) > graph_edge_cap
+        visible_synapses = fetched[:graph_edge_cap]
+        fibers = await storage.get_fibers(limit=1000)
 
         return {
             "neurons": [
@@ -915,6 +913,7 @@ def create_app(
             ],
             "total_neurons": total_neurons,
             "total_synapses": total_synapses,
+            "synapses_truncated": synapses_truncated,
             "stats": {
                 "neuron_count": len(paginated),
                 "synapse_count": len(visible_synapses),

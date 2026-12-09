@@ -78,6 +78,54 @@ async def test_rerank_keeps_unknown_fibers_at_end() -> None:
     assert out[-1] == "missing"
 
 
+@pytest.mark.asyncio
+async def test_apply_prefer_recent_updates_dataclass_result(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """RetrievalResult has no _replace, so the old assignment never stuck."""
+    from unittest.mock import AsyncMock
+
+    from neural_memory.engine.result_filters import apply_prefer_recent
+    from neural_memory.engine.retrieval_types import DepthLevel, RetrievalResult, Subgraph
+
+    now = utcnow()
+    fibers = {
+        "old": _StubFiber("old", created_at=now - timedelta(days=10)),
+        "new": _StubFiber("new", created_at=now - timedelta(hours=1)),
+    }
+    storage = AsyncMock()
+    storage.get_fiber = AsyncMock(side_effect=lambda fid: fibers.get(fid))
+    monkeypatch.setattr(
+        "neural_memory.engine.retrieval_context.format_context",
+        AsyncMock(return_value=("newest first", 3)),
+    )
+
+    result = RetrievalResult(
+        answer="stale",
+        confidence=0.5,
+        depth_used=DepthLevel.CONTEXT,
+        neurons_activated=2,
+        fibers_matched=["old", "new"],
+        subgraph=Subgraph(neuron_ids=["n"], synapse_ids=[], anchor_ids=["n"]),
+        context="oldest first",
+        latency_ms=1.0,
+    )
+    assert not hasattr(result, "_replace")
+
+    updated = await apply_prefer_recent(
+        storage,
+        result,
+        max_tokens=200,
+        brain_id="brain",
+        clean_for_prompt=False,
+        rebuild_context=True,
+    )
+    assert updated.fibers_matched == ["new", "old"]
+    assert updated.context == "newest first"
+    assert updated.answer is None
+    assert result.fibers_matched == ["old", "new"]
+
+
 def test_prefer_recent_in_schema() -> None:
     """Schema exposes the prefer_recent flag on nmem_recall."""
     from neural_memory.mcp.tool_schemas import _ALL_TOOL_SCHEMAS

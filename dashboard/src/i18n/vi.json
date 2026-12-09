@@ -137,7 +137,13 @@
     "title": "Đồ thị Neural",
     "nodes": "Nút:",
     "networkVisualization": "Trực quan hóa mạng",
-    "nodesCount": "{{nodes}} nút, {{edges}} cạnh",
+    "nodesCount": "{{nodes}} / {{nodeTotal}} neuron · {{edges}} / {{edgeTotal}} synapse",
+    "spatial": "không gian",
+    "sensory": "cảm giác",
+    "intent": "ý định",
+    "hypothesis": "giả thuyết",
+    "prediction": "dự đoán",
+    "schema": "lược đồ",
     "noNeurons": "Không tìm thấy neuron nào trong bộ não này.",
     "concept": "khái niệm",
     "entity": "thực thể",
@@ -171,10 +177,10 @@
     "settings": {
       "button": "Cài đặt",
       "label": "Cài đặt hiển thị",
-      "effects": "Hiệu ứng",
+      "effects": "Tự xoay",
       "brainShell": "Vỏ não",
-      "activationPulse": "Xung hoạt hóa",
-      "labels": "Nhãn neuron"
+      "activationPulse": "Xung trang trí",
+      "labels": "Nhãn khi trỏ"
     },
     "share": {
       "button": "Lưu PNG",
