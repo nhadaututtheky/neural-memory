@@ -339,8 +339,12 @@ class SynapseMixin:
         d = self._dialect
         brain_id = self._get_brain_id()
         src_clause, src_params = d.in_clause(2, neuron_ids)
+        tgt_params: list[Any]
         if d.name == "postgres":
-            tgt_clause, tgt_params = src_clause, []
+            # One array param, referenced twice. A second placeholder would
+            # not match the bound argument count.
+            tgt_clause = src_clause
+            tgt_params = []
         else:
             tgt_clause, tgt_params = d.in_clause(2 + len(src_params), neuron_ids)
         limit_index = 2 + len(src_params) + len(tgt_params)

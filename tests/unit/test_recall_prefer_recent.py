@@ -79,7 +79,9 @@ async def test_rerank_keeps_unknown_fibers_at_end() -> None:
 
 
 @pytest.mark.asyncio
-async def test_apply_prefer_recent_updates_dataclass_result(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_apply_prefer_recent_updates_dataclass_result(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """RetrievalResult has no _replace, so the old assignment never stuck."""
     from unittest.mock import AsyncMock
 
