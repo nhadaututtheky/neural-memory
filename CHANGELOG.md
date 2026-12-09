@@ -13,7 +13,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the whole brain as points, placed by topic off the main thread. Low-poly
   spheres and edges appear only for the focused topic or neighborhood. A
   10,000-neuron brain is no longer a 500-node crop, and the force layout that
-  blocked the tab does not run. The free graph stays capped.
+  blocked the tab does not run. Each point buffer holds 2,000 vertices and
+  uploads on its own frame, so a growing brain never sends the whole cloud to
+  the GPU at once. Before a topic is focused, the header gives the brain-wide
+  synapse count, and a hint points at the topic chips where edges load. The
+  free graph stays capped.
 - **Community hints, a neighborhood focus, and “this recall was wrong.”**
   Linked clusters get a hint name (the common topic, or a short slice of the
   busiest neuron). The free graph shows them as chips. The 3D view prints the

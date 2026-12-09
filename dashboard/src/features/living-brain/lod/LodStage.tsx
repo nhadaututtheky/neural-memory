@@ -23,6 +23,7 @@ import { nearestIndices, placeByTopic, topicOf } from "./place"
 
 const EMPTY_SEGMENTS = new Float32Array()
 const PAGE = 2000
+const UPLOAD_SLICE = 2000
 const SPHERE_CAP = 160
 const EDGE_CAP = 400
 const BG = "#0a0908"
@@ -82,7 +83,10 @@ function PointCloud({
   keep: Float32Array
 }) {
   const invalidate = useThree((s) => s.invalidate)
-  const geometry = useMemo(() => new THREE.BufferGeometry(), [])
+  const invalidateRef = useRef(invalidate)
+  useEffect(() => {
+    invalidateRef.current = invalidate
+  }, [invalidate])
   const material = useMemo(
     () =>
       new THREE.ShaderMaterial({
@@ -117,23 +121,67 @@ function PointCloud({
       }),
     [],
   )
+  const chunksRef = useRef<THREE.BufferGeometry[]>([])
+  const [chunks, setChunks] = useState<THREE.BufferGeometry[]>([])
 
   useEffect(() => {
-    geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3))
-    geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3))
-    geometry.setAttribute("aKeep", new THREE.BufferAttribute(keep, 1))
-    geometry.computeBoundingSphere()
-    invalidate()
-  }, [geometry, material, positions, colors, keep, invalidate])
+    const count = positions.length / 3
+    if (count === 0) return
+    let cursor = 0
+    let frame = 0
+    const step = () => {
+      const chunkIndex = Math.floor(cursor / UPLOAD_SLICE)
+      if (chunksRef.current.length <= chunkIndex) {
+        const geo = new THREE.BufferGeometry()
+        geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(UPLOAD_SLICE * 3), 3))
+        geo.setAttribute("color", new THREE.BufferAttribute(new Float32Array(UPLOAD_SLICE * 3), 3))
+        geo.setAttribute("aKeep", new THREE.BufferAttribute(new Float32Array(UPLOAD_SLICE), 1))
+        geo.setDrawRange(0, 0)
+        chunksRef.current = [...chunksRef.current, geo]
+        setChunks(chunksRef.current)
+      }
+      const geo = chunksRef.current[chunkIndex]
+      const local = cursor % UPLOAD_SLICE
+      const end = Math.min(count, cursor + UPLOAD_SLICE - local)
+      const span = end - cursor
+      const positionAttr = geo.getAttribute("position") as THREE.BufferAttribute
+      const colorAttr = geo.getAttribute("color") as THREE.BufferAttribute
+      const keepAttr = geo.getAttribute("aKeep") as THREE.BufferAttribute
+      positionAttr.set(positions.subarray(cursor * 3, end * 3), local * 3)
+      positionAttr.addUpdateRange(local * 3, span * 3)
+      positionAttr.needsUpdate = true
+      colorAttr.set(colors.subarray(cursor * 3, end * 3), local * 3)
+      colorAttr.addUpdateRange(local * 3, span * 3)
+      colorAttr.needsUpdate = true
+      keepAttr.set(keep.subarray(cursor, end), local)
+      keepAttr.addUpdateRange(local, span)
+      keepAttr.needsUpdate = true
+      geo.setDrawRange(0, local + span)
+      cursor = end
+      invalidateRef.current()
+      if (cursor < count) frame = requestAnimationFrame(step)
+      else {
+        for (let i = chunkIndex + 1; i < chunksRef.current.length; i++) chunksRef.current[i].setDrawRange(0, 0)
+      }
+    }
+    frame = requestAnimationFrame(step)
+    return () => cancelAnimationFrame(frame)
+  }, [positions, colors, keep])
 
   useEffect(() => {
     return () => {
-      geometry.dispose()
+      for (const geo of chunksRef.current) geo.dispose()
       material.dispose()
     }
-  }, [geometry, material])
+  }, [material])
 
-  return <points geometry={geometry} material={material} frustumCulled={false} raycast={() => null} />
+  return (
+    <>
+      {chunks.map((geo, index) => (
+        <points key={index} geometry={geo} material={material} frustumCulled={false} raycast={() => null} />
+      ))}
+    </>
+  )
 }
 
 function FocusSpheres({
@@ -251,6 +299,7 @@ export function LodStage({ totalNeurons, totalSynapses, onModeChange }: LodStage
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const [neurons, setNeurons] = useState<LodNeuron[]>([])
+  const [canvasOn, setCanvasOn] = useState(false)
   const [positions, setPositions] = useState<Float32Array>(() => new Float32Array())
   const [selected, setSelected] = useState<number | null>(null)
   const [edgeState, setEdgeState] = useState<{ key: string; segments: Float32Array }>({
@@ -303,6 +352,13 @@ export function LodStage({ totalNeurons, totalSynapses, onModeChange }: LodStage
       worker?.close()
     }
   }, [totalNeurons])
+
+  const hasPoints = neurons.length > 0
+  useEffect(() => {
+    if (!hasPoints) return
+    const frame = requestAnimationFrame(() => setCanvasOn(true))
+    return () => cancelAnimationFrame(frame)
+  }, [hasPoints])
 
   const requested = readColorMode(searchParams.get("color"))
   const colorMode: ColorMode = requested
@@ -477,12 +533,17 @@ export function LodStage({ totalNeurons, totalSynapses, onModeChange }: LodStage
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <span className="w-full font-mono text-sm text-muted-foreground sm:w-auto">
-            {t("graph.nodesCount", {
-              nodes: neurons.length.toLocaleString(),
-              nodeTotal: totalNeurons.toLocaleString(),
-              edges: Math.floor(segments.length / 6).toLocaleString(),
-              edgeTotal: totalSynapses.toLocaleString(),
-            })}
+            {topic || selected !== null
+              ? t("livingBrain.lodEdges", {
+                  nodes: neurons.length.toLocaleString(),
+                  nodeTotal: totalNeurons.toLocaleString(),
+                  edges: Math.floor(segments.length / 6).toLocaleString(),
+                })
+              : t("livingBrain.lodWaiting", {
+                  nodes: neurons.length.toLocaleString(),
+                  nodeTotal: totalNeurons.toLocaleString(),
+                  synapseTotal: totalSynapses.toLocaleString(),
+                })}
           </span>
           <ShareBrain
             getCanvasEl={() => canvasRef.current?.querySelector("canvas") ?? null}
@@ -502,6 +563,9 @@ export function LodStage({ totalNeurons, totalSynapses, onModeChange }: LodStage
         </div>
       </div>
       <CommunityChips captions={chips} activeId={topic} onSelect={setTopic} />
+      {!topic && selected === null && (
+        <p className="text-sm text-muted-foreground">{t("livingBrain.lodPickTopic")}</p>
+      )}
       {colorable.length > 0 && createdBounds(colorable) && (
         <ColorModeBar
           neurons={colorable}
@@ -517,7 +581,7 @@ export function LodStage({ totalNeurons, totalSynapses, onModeChange }: LodStage
         data-lod-count={neurons.length}
         data-lod={neurons.length > 0 ? "ready" : "loading"}
       >
-        {neurons.length > 0 && (
+        {canvasOn && neurons.length > 0 && (
           <Canvas
             frameloop="demand"
             dpr={1}

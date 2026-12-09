@@ -269,6 +269,9 @@
     },
     "replay": "This recall path stays highlighted. Share PNG saves this frame.",
     "lodNote": "The whole brain is points. Focus a topic for spheres and edges.",
+    "lodWaiting": "{{nodes}} of {{nodeTotal}} neurons · {{synapseTotal}} synapses",
+    "lodEdges": "{{nodes}} of {{nodeTotal}} neurons · {{edges}} edges in this focus.",
+    "lodPickTopic": "Pick a topic chip to draw that cluster’s edges.",
     "upsell": {
       "badge": "Pro",
       "title": "Living Brain is a Pro feature",
