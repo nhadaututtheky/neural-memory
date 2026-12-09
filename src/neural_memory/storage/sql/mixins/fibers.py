@@ -275,9 +275,13 @@ class FiberMixin:
 
         if contains_neuron is not None:
             params.append(contains_neuron)
+            # Correlate on the outer row instead of re-using ``ph(1)``: SQLite
+            # placeholders are positional ``?``, so re-using an index would add
+            # a placeholder without a matching bound value.
             where_parts.append(
-                f"id IN (SELECT fiber_id FROM fiber_neurons "
-                f"WHERE brain_id = {d.ph(1)} AND neuron_id = {d.ph(n)})"
+                "EXISTS (SELECT 1 FROM fiber_neurons fn "
+                "WHERE fn.brain_id = fibers.brain_id AND fn.fiber_id = fibers.id "
+                f"AND fn.neuron_id = {d.ph(n)})"
             )
             n += 1
 
