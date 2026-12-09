@@ -34,9 +34,18 @@ export type ToolDefinition = {
  */
 export declare function createToolsFromMcp(mcp: NeuralMemoryMcpClient): Promise<ToolDefinition[]>;
 /**
- * Fallback: create minimal hardcoded tools if MCP tools/list fails.
- * Ensures the plugin still works even if the MCP server is an older version.
+ * Tools registered synchronously at plugin load (OpenClaw freezes the tool
+ * list after register(), so MCP `tools/list` discovery cannot add to it).
+ *
+ * This mirrors the neural-memory 4.64 **standard** tier — the tools a fresh
+ * install exposes — minus the ones that are only useful in long-lived
+ * sessions (nmem_session, nmem_eternal, nmem_situation, nmem_remember_batch).
+ * Every other server tool stays callable by name through the MCP process.
+ *
+ * Keep names/params in sync with `src/neural_memory/mcp/tool_schemas.py`;
+ * `tests/unit/test_openclaw_plugin_parity.py` fails when a name drifts.
  */
+export declare const FALLBACK_TOOL_NAMES: readonly ["nmem_remember", "nmem_recall", "nmem_context", "nmem_recap", "nmem_todo", "nmem_auto", "nmem_stats", "nmem_health"];
 export declare function createFallbackTools(mcp: NeuralMemoryMcpClient): ToolDefinition[];
 /**
  * Create backward-compatible shim tools that map legacy OpenClaw memory-core
