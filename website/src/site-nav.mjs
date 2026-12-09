@@ -35,6 +35,7 @@ export const nav = [
       ["Brain Health Guide", "guides/brain-health"],
       ["Agent Memory Governance", "guides/agent-memory-governance"],
       ["OpenClaw Plugin", "guides/openclaw-plugin"],
+      ["Use with Rune", "guides/use-with-rune"],
       ["Memory Layer Unification", "guides/memory-layer-unification"],
       ["Cognitive Reasoning", "guides/cognitive-reasoning"],
       ["Temporal Recall Recipes", "guides/temporal-recipes"],

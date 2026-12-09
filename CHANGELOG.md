@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Use with Rune.** A guide at `docs/guides/use-with-rune.md` for Rune’s
+  `neural-memory` skill: cook Step 0.5 recalls, and cook, fix, debug, and
+  rescue capture learnings. The benchmark section is explicitly empty until
+  a Rune plus Neural Memory arm exists. No numbers.
 - **Dashboard recall, graph explorer, and project cards.** `/recall` runs a
   query and lists spreading-activation results. The graph page searches,
   filters by neuron type, and opens a neighborhood with trust, tier, and
