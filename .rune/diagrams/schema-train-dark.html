@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Training a brain from a schema</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Source+Sans+3:wght@400;600&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Source Sans 3", system-ui, sans-serif;
+      background: #14151c;
+      color: #f3f1ea;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 48px 32px;
+    }
+    .frame { max-width: 560px; width: 100%; }
+    .eyebrow {
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: #c2c0b8;
+      margin-bottom: 8px;
+    }
+    h1 {
+      font-family: "Space Grotesk", system-ui, sans-serif;
+      font-size: 28px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      margin-bottom: 24px;
+    }
+    svg { width: 100%; height: auto; display: block; }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">Flowchart · schema</p>
+    <h1>Training a brain from a schema</h1>
+    <svg role="img" aria-labelledby="schema-train-title schema-train-desc" viewBox="0 0 560 456" xmlns="http://www.w3.org/2000/svg">
+  <title id="schema-train-title">Training a brain from a schema</title>
+  <desc id="schema-train-desc">SQLite structure is read, turned into synapse types, and encoded. Rows of data are not imported.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+      <polygon points="0 0, 8 3, 0 6" fill="currentColor"/>
+    </marker>
+    <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+      <polygon points="0 0, 8 3, 0 6" fill="currentColor"/>
+    </marker>
+    <marker id="arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+      <polygon points="0 0, 8 3, 0 6" fill="currentColor"/>
+    </marker>
+  </defs>
+  <line x1="280" y1="96" x2="280" y2="136" stroke="#c2c0b8" stroke-width="1.2" marker-end="url(#arrow)"/>
+  <line x1="280" y1="208" x2="280" y2="248" stroke="#c2c0b8" stroke-width="1.2" marker-end="url(#arrow)"/>
+  <line x1="280" y1="320" x2="280" y2="360" stroke="#e6a15a" stroke-width="1.2" marker-end="url(#arrow-accent)"/>
+  <rect x="120" y="24" width="320" height="72" rx="36" fill="#1c1e28" stroke="#f3f1ea" stroke-width="1.2"/>
+  <text x="280" y="56" text-anchor="middle" font-family="Source Sans 3, sans-serif" font-size="16" font-weight="600" fill="#f3f1ea">SQLite database</text>
+  <text x="280" y="80" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="14" fill="#c2c0b8">tables already on disk</text>
+  <rect x="120" y="136" width="320" height="72" rx="8" fill="#1c1e28" stroke="#f3f1ea" stroke-width="1.2"/>
+  <text x="280" y="168" text-anchor="middle" font-family="Source Sans 3, sans-serif" font-size="16" font-weight="600" fill="#f3f1ea">SchemaIntrospector</text>
+  <text x="280" y="192" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="14" fill="#c2c0b8">tables, columns, FKs, indexes</text>
+  <rect x="120" y="248" width="320" height="72" rx="8" fill="#1c1e28" stroke="#f3f1ea" stroke-width="1.2"/>
+  <text x="280" y="280" text-anchor="middle" font-family="Source Sans 3, sans-serif" font-size="16" font-weight="600" fill="#f3f1ea">KnowledgeExtractor</text>
+  <text x="280" y="304" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="14" fill="#c2c0b8">FKs become synapse types</text>
+  <rect x="120" y="360" width="320" height="72" rx="36" fill="#3a2c1c" stroke="#e6a15a" stroke-width="1.2"/>
+  <text x="280" y="392" text-anchor="middle" font-family="Source Sans 3, sans-serif" font-size="16" font-weight="600" fill="#f3f1ea">DBTrainer</text>
+  <text x="280" y="416" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="14" fill="#c2c0b8">batch-encode neurons and synapses</text>
+</svg>
+  </div>
+</body>
+</html>

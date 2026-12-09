@@ -1,0 +1,105 @@
+---
+import "../styles/theme.css";
+import "../styles/marketing.css";
+import SiteHeader from "../components/SiteHeader.astro";
+import SiteFooter from "../components/SiteFooter.astro";
+
+interface Props {
+  title: string;
+  description: string;
+  path?: string;
+  ogType?: string;
+}
+const { title, description, path = "/", ogType = "website" } = Astro.props;
+const canonical = new URL(path, Astro.site).href;
+const image = new URL("/og-card.png", Astro.site).href;
+const md = path === "/" ? "/index.md" : `${path.replace(/\/$/, "")}.md`;
+---
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <script is:inline>
+      (function () {
+        var q = new URLSearchParams(location.search).get("theme");
+        if (q === "light" || q === "dark") localStorage.setItem("starlight-theme", q);
+        var stored = localStorage.getItem("starlight-theme");
+        if (!stored) {
+          stored = "dark";
+          localStorage.setItem("starlight-theme", "dark");
+        }
+        var theme = stored;
+        if (stored === "auto") {
+          theme = matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+        }
+        if (theme !== "light" && theme !== "dark") theme = "dark";
+        document.documentElement.dataset.theme = theme;
+      })();
+    </script>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="alternate" type="text/markdown" href={md} />
+    <meta property="og:type" content={ogType} />
+    <meta property="og:site_name" content="NeuralMemory" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={image} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="NeuralMemory — memory for AI agents that remembers why" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={image} />
+    <slot name="head" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <SiteHeader path={path} />
+    <main id="main"><slot /></main>
+    <SiteFooter />
+    <script>
+      const menu = document.getElementById("site-menu");
+      document.getElementById("menu-open")?.addEventListener("click", () => menu?.showModal());
+      document.getElementById("menu-close")?.addEventListener("click", () => menu?.close());
+      menu?.querySelectorAll("a").forEach((a) => a.addEventListener("click", () => menu.close()));
+      const themeBtn = document.getElementById("theme-toggle");
+      const label = () =>
+        document.documentElement.dataset.theme === "light" ? "Switch to dark theme" : "Switch to light theme";
+      if (themeBtn) themeBtn.setAttribute("aria-label", label());
+      themeBtn?.addEventListener("click", () => {
+        const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
+        document.documentElement.dataset.theme = next;
+        localStorage.setItem("starlight-theme", next);
+        themeBtn.setAttribute("aria-label", label());
+      });
+      document.querySelectorAll("[data-copy]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const id = btn.getAttribute("data-copy");
+          const text = (id && document.getElementById(id)?.textContent) || "";
+          const labelEl = btn.querySelector("[data-label]");
+          const original = labelEl?.textContent || "Copy";
+          try {
+            await navigator.clipboard.writeText(text.trim());
+            if (labelEl) labelEl.textContent = "Copied";
+          } catch {
+            if (labelEl) labelEl.textContent = "Copy failed";
+          }
+          window.setTimeout(() => {
+            if (labelEl) labelEl.textContent = original;
+          }, 1600);
+        });
+      });
+      const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+      const mark = () => {
+        document.documentElement.classList.toggle("qs-motion", !motion.matches);
+      };
+      mark();
+      motion.addEventListener("change", mark);
+    </script>
+  </body>
+</html>

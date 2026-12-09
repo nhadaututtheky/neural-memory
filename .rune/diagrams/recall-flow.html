@@ -3,90 +3,80 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Recall flow</title>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
+  <title>How a question becomes an answer</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Source+Sans+3:wght@400;600&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-    :root {
-      --color-paper: #f6f3ec;
-      --color-ink: #241f1a;
-      --color-muted: #6f675f;
-      --color-accent: #0f766e;
-      --font-sans: "Inter", system-ui, sans-serif;
-      --font-serif: "Space Grotesk", system-ui, sans-serif;
-      --font-mono: "JetBrains Mono", ui-monospace, monospace;
-    }
     body {
-      font-family: var(--font-sans);
-      background: var(--color-paper);
-      color: var(--color-ink);
+      font-family: "Source Sans 3", system-ui, sans-serif;
+      background: #f4f1ea;
+      color: #1c1b22;
       min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
       padding: 48px 32px;
     }
-    .frame { max-width: 1080px; margin: 0 auto; }
+    .frame { max-width: 560px; width: 100%; }
     .eyebrow {
-      font-family: var(--font-mono);
+      font-family: "JetBrains Mono", ui-monospace, monospace;
       font-size: 12px;
-      letter-spacing: 0.16em;
+      font-weight: 500;
+      letter-spacing: 0.18em;
       text-transform: uppercase;
-      color: var(--color-muted);
+      color: #4a483f;
       margin-bottom: 8px;
     }
     h1 {
-      font-family: var(--font-serif);
-      font-size: 32px;
+      font-family: "Space Grotesk", system-ui, sans-serif;
+      font-size: 28px;
       font-weight: 600;
-      line-height: 1.2;
-      margin-bottom: 16px;
+      letter-spacing: -0.02em;
+      margin-bottom: 24px;
     }
-    p.note { max-width: 720px; margin-bottom: 24px; line-height: 1.5; }
     svg { width: 100%; height: auto; display: block; }
   </style>
 </head>
 <body>
   <div class="frame">
-    <p class="eyebrow">Data flow · diagram</p>
-    <h1>A recall question crosses four steps</h1>
-    <p class="note">The dashboard sends the question to the local API. The reflex pipeline reads the brain and returns neurons ranked by activation. Secrets are masked before the response is drawn.</p>
-    <svg viewBox="0 0 1000 320" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="recall-flow-title recall-flow-desc">
-      <title id="recall-flow-title">Recall question through the dashboard API</title>
-      <desc id="recall-flow-desc">Dashboard sends a query to the API, the pipeline reads storage, and the result returns ranked neurons.</desc>
-      <defs>
-        <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#6f675f"/></marker>
-        <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#0f766e"/></marker>
-        <marker id="arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#2e5aa8"/></marker>
-      </defs>
-      <line x1="168" y1="152" x2="224" y2="152" stroke="#6f675f" stroke-width="1.2" marker-end="url(#arrow)"/>
-      <line x1="376" y1="152" x2="432" y2="152" stroke="#6f675f" stroke-width="1.2" marker-end="url(#arrow)"/>
-      <line x1="584" y1="152" x2="640" y2="152" stroke="#6f675f" stroke-width="1.2" marker-end="url(#arrow)"/>
-      <line x1="792" y1="152" x2="848" y2="152" stroke="#0f766e" stroke-width="1.5" marker-end="url(#arrow-accent)"/>
-
-      <rect x="176" y="132" width="40" height="12" fill="#f6f3ec"/>
-      <rect x="384" y="132" width="40" height="12" fill="#f6f3ec"/>
-      <rect x="592" y="132" width="40" height="12" fill="#f6f3ec"/>
-      <rect x="800" y="132" width="40" height="12" fill="#f6f3ec"/>
-      <text x="196" y="142" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#6f675f">query</text>
-      <text x="404" y="142" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#6f675f">recall</text>
-      <text x="612" y="142" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#6f675f">read</text>
-      <text x="820" y="142" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#0f766e">ranks</text>
-
-      <rect x="16" y="112" width="152" height="80" rx="8" fill="#fbf9f4" stroke="#6f675f" stroke-width="1.2"/>
-      <rect x="224" y="112" width="152" height="80" rx="8" fill="#fbf9f4" stroke="#6f675f" stroke-width="1.2"/>
-      <rect x="432" y="112" width="152" height="80" rx="8" fill="#fbf9f4" stroke="#6f675f" stroke-width="1.2"/>
-      <rect x="640" y="112" width="152" height="80" rx="8" fill="#fbf9f4" stroke="#6f675f" stroke-width="1.2"/>
-      <rect x="848" y="112" width="136" height="80" rx="8" fill="#fbf9f4" stroke="#0f766e" stroke-width="2"/>
-
-      <text x="92" y="148" text-anchor="middle" font-family="Space Grotesk, sans-serif" font-size="16" font-weight="600" fill="#241f1a">Dashboard</text>
-      <text x="92" y="168" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" fill="#6f675f">Recall form</text>
-      <text x="300" y="148" text-anchor="middle" font-family="Space Grotesk, sans-serif" font-size="16" font-weight="600" fill="#241f1a">API</text>
-      <text x="300" y="168" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" fill="#6f675f">POST /recall</text>
-      <text x="508" y="148" text-anchor="middle" font-family="Space Grotesk, sans-serif" font-size="16" font-weight="600" fill="#241f1a">Pipeline</text>
-      <text x="508" y="168" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" fill="#6f675f">activation</text>
-      <text x="716" y="148" text-anchor="middle" font-family="Space Grotesk, sans-serif" font-size="16" font-weight="600" fill="#241f1a">Storage</text>
-      <text x="716" y="168" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" fill="#6f675f">brain file</text>
-      <text x="916" y="148" text-anchor="middle" font-family="Space Grotesk, sans-serif" font-size="16" font-weight="600" fill="#0f766e">Result</text>
-      <text x="916" y="168" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" fill="#6f675f">ranked</text>
-    </svg>
+    <p class="eyebrow">Flowchart · recall</p>
+    <h1>How a question becomes an answer</h1>
+    <svg role="img" aria-labelledby="recall-flow-title recall-flow-desc" viewBox="0 0 560 680" xmlns="http://www.w3.org/2000/svg">
+  <title id="recall-flow-title">How a question becomes an answer</title>
+  <desc id="recall-flow-desc">Query decompose, anchor, spread, intersection, answer.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+      <polygon points="0 0, 8 3, 0 6" fill="currentColor"/>
+    </marker>
+    <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+      <polygon points="0 0, 8 3, 0 6" fill="currentColor"/>
+    </marker>
+    <marker id="arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+      <polygon points="0 0, 8 3, 0 6" fill="currentColor"/>
+    </marker>
+  </defs>
+  <line x1="280" y1="96" x2="280" y2="136" stroke="#4a483f" stroke-width="1.2" marker-end="url(#arrow)"/>
+  <line x1="280" y1="208" x2="280" y2="248" stroke="#4a483f" stroke-width="1.2" marker-end="url(#arrow)"/>
+  <line x1="280" y1="320" x2="280" y2="360" stroke="#8a4e12" stroke-width="1.2" marker-end="url(#arrow-accent)"/>
+  <line x1="280" y1="432" x2="280" y2="472" stroke="#4a483f" stroke-width="1.2" marker-end="url(#arrow)"/>
+  <line x1="280" y1="544" x2="280" y2="584" stroke="#4a483f" stroke-width="1.2" marker-end="url(#arrow)"/>
+  <rect x="120" y="24" width="320" height="72" rx="36" fill="#fbf9f4" stroke="#1c1b22" stroke-width="1.2"/>
+  <text x="280" y="68" text-anchor="middle" font-family="Source Sans 3, sans-serif" font-size="16" font-weight="600" fill="#1c1b22">What did Alice suggest?</text>
+  <rect x="120" y="136" width="320" height="72" rx="8" fill="#fbf9f4" stroke="#1c1b22" stroke-width="1.2"/>
+  <text x="280" y="168" text-anchor="middle" font-family="Source Sans 3, sans-serif" font-size="16" font-weight="600" fill="#1c1b22">1 · Decompose the query</text>
+  <text x="280" y="192" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="14" fill="#4a483f">time hints, entities, intent</text>
+  <rect x="120" y="248" width="320" height="72" rx="8" fill="#fbf9f4" stroke="#1c1b22" stroke-width="1.2"/>
+  <text x="280" y="280" text-anchor="middle" font-family="Source Sans 3, sans-serif" font-size="16" font-weight="600" fill="#1c1b22">2 · Find anchors</text>
+  <text x="280" y="304" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="14" fill="#4a483f">the Alice neuron</text>
+  <rect x="120" y="360" width="320" height="72" rx="8" fill="#f3e6d4" stroke="#8a4e12" stroke-width="1.2"/>
+  <text x="280" y="392" text-anchor="middle" font-family="Source Sans 3, sans-serif" font-size="16" font-weight="600" fill="#1c1b22">3 · Spread activation</text>
+  <text x="280" y="416" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="14" fill="#4a483f">energy flows along synapses</text>
+  <rect x="120" y="472" width="320" height="72" rx="8" fill="#fbf9f4" stroke="#1c1b22" stroke-width="1.2"/>
+  <text x="280" y="504" text-anchor="middle" font-family="Source Sans 3, sans-serif" font-size="16" font-weight="600" fill="#1c1b22">4 · Find the intersection</text>
+  <text x="280" y="528" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="14" fill="#4a483f">the most activated subgraph</text>
+  <rect x="120" y="584" width="320" height="72" rx="36" fill="#fbf9f4" stroke="#1c1b22" stroke-width="1.2"/>
+  <text x="280" y="628" text-anchor="middle" font-family="Source Sans 3, sans-serif" font-size="16" font-weight="600" fill="#1c1b22">Alice suggested rate limiting</text>
+</svg>
   </div>
 </body>
 </html>

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="NeuralMemory">
+  <rect width="32" height="32" rx="8" fill="#e6a15a"/>
+  <circle cx="9" cy="17" r="2.2" fill="#1a120c"/>
+  <circle cx="17" cy="10" r="2.2" fill="#1a120c"/>
+  <circle cx="23" cy="20" r="2.6" fill="#1a120c"/>
+  <path d="M11 16.2H15.2M11.4 17.6L20.6 19.4" stroke="#1a120c" stroke-width="1.5" stroke-linecap="round" fill="none"/>
+</svg>

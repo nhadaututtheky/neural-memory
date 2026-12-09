@@ -1,0 +1,53 @@
+---
+import Icon from "./Icon.astro";
+interface Props { path?: string }
+const { path = "/" } = Astro.props;
+const links = [
+  ["Docs", "/getting-started/installation/"],
+  ["How it works", "/concepts/how-it-works/"],
+  ["Clients", "/guides/clients/"],
+  ["Compare", "/compare/"],
+  ["Pricing", "/landing/pricing/"],
+  ["Pro", "/landing/pro/"],
+];
+---
+<header class="site-header">
+  <a class="brand" href="/">
+    <img src="/favicon.svg" width="32" height="32" alt="" />
+    NeuralMemory
+  </a>
+  <nav class="site-nav" aria-label="Primary">
+    {links.map(([label, href]) => (
+      <a href={href} aria-current={path === href ? "page" : undefined}>{label}</a>
+    ))}
+  </nav>
+  <div class="header-actions">
+    <a class="icon-btn" href="https://github.com/nhadaututtheky/neural-memory" aria-label="NeuralMemory on GitHub, 246 stars">
+      <Icon name="github" />
+    </a>
+    <button class="icon-btn" type="button" id="theme-toggle" aria-label="Switch color theme">
+      <span class="when-dark"><Icon name="sun" /></span>
+      <span class="when-light"><Icon name="moon" /></span>
+    </button>
+    <a class="btn btn-primary header-cta" href="/guides/quickstart-guide/">Start in 2 minutes</a>
+    <button class="icon-btn menu-open" type="button" id="menu-open" aria-label="Open menu">
+      <Icon name="list" />
+    </button>
+  </div>
+</header>
+<dialog class="menu" id="site-menu" aria-label="Menu">
+  <div class="menu-head">
+    <strong>NeuralMemory</strong>
+    <button class="icon-btn" type="button" id="menu-close" aria-label="Close menu"><Icon name="x" /></button>
+  </div>
+  <nav class="menu-list" aria-label="Mobile">
+    {links.map(([label, href]) => <a href={href}>{label}</a>)}
+    <a href="/guides/quickstart-guide/">Start in 2 minutes</a>
+    <a href="https://github.com/nhadaututtheky/neural-memory">GitHub · 246 stars</a>
+  </nav>
+</dialog>
+<style>
+  .when-light { display: none; }
+  :global([data-theme="light"]) .when-dark { display: none; }
+  :global([data-theme="light"]) .when-light { display: inline-flex; }
+</style>
