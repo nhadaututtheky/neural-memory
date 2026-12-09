@@ -154,7 +154,7 @@ def build_app(
             # A JSON-RPC response from the client (e.g. to a server request).
             return Response(status_code=202)
 
-        response = await handle_message(server, message)
+        response = await handle_message(server, message, transport="http")
         if response is None:
             # Notification accepted — no body.
             return Response(status_code=202)

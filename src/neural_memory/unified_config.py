@@ -603,6 +603,7 @@ class MaintenanceConfig:
 
 
 _VALID_TOOL_TIERS = frozenset({"minimal", "standard", "full"})
+_VALID_PARAMETERS_ALIAS = frozenset({"auto", "always", "never"})
 
 
 @dataclass(frozen=True)
@@ -615,23 +616,35 @@ class ToolTierConfig:
     Fresh installs / new UnifiedConfig() default to **standard** (10 tools).
     Existing configs that omit ``[tool_tier]`` or the ``tier`` key load as
     **full** for backward compatibility (Phase 7 REQ-31).
+
+    ``parameters_alias`` controls the ``parameters`` copy of ``inputSchema``
+    emitted for OpenAI-compatible bridges. JSON has no references, so the
+    copy duplicates every schema on the wire:
+
+    - ``auto`` (default): on for Streamable HTTP, off for stdio.
+    - ``always``: keep it on every transport (pre-5.0 behaviour).
+    - ``never``: MCP-native only; smallest ``tools/list`` payload.
     """
 
     tier: str = "standard"
+    parameters_alias: str = "auto"
 
     def to_dict(self) -> dict[str, Any]:
-        return {"tier": self.tier}
+        return {"tier": self.tier, "parameters_alias": self.parameters_alias}
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> ToolTierConfig:
+        alias = str(data.get("parameters_alias", "auto")).lower().strip()
+        if alias not in _VALID_PARAMETERS_ALIAS:
+            alias = "auto"
         # Missing key on disk → preserve full discovery for existing installs
         if not data or "tier" not in data:
-            return cls(tier="full")
+            return cls(tier="full", parameters_alias=alias)
         raw = str(data.get("tier", "standard")).lower().strip()
         if raw not in _VALID_TOOL_TIERS:
             # Unknown tier: safe fallback to full (max surface, warn via caller)
             raw = "full"
-        return cls(tier=raw)
+        return cls(tier=raw, parameters_alias=alias)
 
 
 @dataclass(frozen=True)
@@ -1807,6 +1820,7 @@ class UnifiedConfig:
             "# MCP tool tier (minimal/standard/full)",
             "[tool_tier]",
             f'tier = "{self.tool_tier.tier}"',
+            f'parameters_alias = "{self.tool_tier.parameters_alias}"',
             "",
             "# MCP response compaction",
             "[response]",

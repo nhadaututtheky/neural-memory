@@ -716,7 +716,16 @@ Fresh installs expose the **standard** tier (10 tools) to keep token overhead lo
 ```toml
 [tool_tier]
 tier = "standard"   # minimal | standard | full
+parameters_alias = "auto"   # auto | always | never
 ```
+
+`parameters_alias` controls the OpenAI-style `parameters` copy of `inputSchema`.
+The MCP spec only defines `inputSchema`, and JSON has no references, so the copy
+sends every schema twice over the wire:
+
+- `auto` (default) — emit it for Streamable HTTP (where OpenAI-compatible bridges attach), skip it for stdio.
+- `always` — pre-4.64 behaviour on every transport.
+- `never` — smallest payload; MCP-native clients only.
 
 Or via CLI:
 
@@ -728,11 +737,12 @@ nmem config tier full         # reset to full
 
 | Tier | Tools | Approx. schema size* |
 |------|-------|-------------|
-| `minimal` | 4 | ~6.5K tokens |
-| `standard` (default for new installs) | 10 | ~9.3K tokens |
-| `full` | 63 | ~36K tokens |
+| `minimal` | 4 | ~3.3K tokens |
+| `standard` (default for new installs) | 10 | ~4.9K tokens |
+| `full` | 63 | ~19.5K tokens |
 
-\* JSON schema characters ÷ 4, measured on v4.63.
+\* JSON schema characters ÷ 4, stdio payload with `parameters_alias = "auto"`,
+measured on v4.64. Add ~2x for `always`.
 
 **Tier contents:**
 

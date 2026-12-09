@@ -19,7 +19,7 @@ pip install neural-memory
 
 This installs the **base profile** (≤4 direct runtime deps: `aiosqlite`, `typer`, `rich`, `networkx`) with CLI, MCP stdio, SQLite, and in-memory storage.
 
-Fresh installs default MCP tool discovery to the **standard** tier (10 tools). Existing configs without `[tool_tier]` keep **full** discovery for compatibility.
+Fresh installs default MCP tool discovery to the **standard** tier (10 tools). Existing configs without `[tool_tier]` keep **full** discovery for compatibility. On stdio the server now skips the OpenAI-style `parameters` copy of `inputSchema`, halving the `tools/list` payload; Streamable HTTP keeps it for OpenAI-compatible bridges.
 
 ## Optional Dependencies
 

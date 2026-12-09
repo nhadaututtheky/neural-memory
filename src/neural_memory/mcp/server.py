@@ -314,12 +314,31 @@ class MCPServer(
             return get_system_prompt(compact=True)
         return None
 
-    def get_tools(self) -> list[dict[str, Any]]:
+    def _include_parameters_alias(self, transport: str) -> bool:
+        """Decide whether to emit the OpenAI-style ``parameters`` copy.
+
+        ``auto`` (default) keeps it for Streamable HTTP, where OpenAI-compatible
+        bridges attach, and drops it for stdio, where MCP-native clients read
+        ``inputSchema`` and the duplicate only doubles the payload.
+        """
+        try:
+            mode = self.config.tool_tier.parameters_alias
+        except AttributeError:
+            mode = "auto"
+        if mode == "always":
+            return True
+        if mode == "never":
+            return False
+        return transport == "http"
+
+    def get_tools(self, *, transport: str = "stdio") -> list[dict[str, Any]]:
         """Return list of available MCP tools, filtered by tier + plugin tools."""
         from neural_memory.plugins import get_plugin_tools
 
         tier = self.config.tool_tier.tier
-        tools = get_tool_schemas_for_tier(tier)
+        tools = get_tool_schemas_for_tier(
+            tier, parameters_alias=self._include_parameters_alias(transport)
+        )
         tools.extend(get_plugin_tools())
         return tools
 
@@ -548,8 +567,14 @@ def negotiate_protocol_version(requested: Any) -> str:
     return LATEST_PROTOCOL_VERSION
 
 
-async def handle_message(server: MCPServer, message: dict[str, Any]) -> dict[str, Any]:
-    """Handle a single MCP message."""
+async def handle_message(
+    server: MCPServer, message: dict[str, Any], *, transport: str = "stdio"
+) -> dict[str, Any]:
+    """Handle a single MCP message.
+
+    ``transport`` selects transport-specific schema shaping (see
+    ``MCPServer.get_tools``). It does not change protocol behaviour.
+    """
     method = message.get("method", "")
     msg_id = message.get("id")
     params = message.get("params", {})
@@ -596,7 +621,11 @@ async def handle_message(server: MCPServer, message: dict[str, Any]) -> dict[str
         return {"jsonrpc": "2.0", "id": msg_id, "result": {}}
 
     elif method == "tools/list":
-        return {"jsonrpc": "2.0", "id": msg_id, "result": {"tools": server.get_tools()}}
+        return {
+            "jsonrpc": "2.0",
+            "id": msg_id,
+            "result": {"tools": server.get_tools(transport=transport)},
+        }
 
     elif method == "resources/list":
         return {"jsonrpc": "2.0", "id": msg_id, "result": {"resources": server.get_resources()}}

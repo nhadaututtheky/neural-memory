@@ -51,12 +51,18 @@ _INJECTED_PARAMS: dict[str, dict[str, Any]] = {
 }
 
 
-def _with_parameters_alias(schemas: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def _with_parameters_alias(
+    schemas: list[dict[str, Any]], *, parameters_alias: bool = True
+) -> list[dict[str, Any]]:
     """Add ``parameters`` as an alias for ``inputSchema`` on each tool.
 
     MCP clients read ``inputSchema``, but OpenAI-compatible bridges
     (Cursor, LiteLLM, etc.) read ``parameters``.  Including both keys
     prevents HTTP 400 errors when tools are forwarded to OpenAI API.
+
+    JSON has no references, so the alias literally duplicates every
+    ``inputSchema`` on the wire.  Pass ``parameters_alias=False`` for
+    MCP-native transports to halve the ``tools/list`` payload.
 
     Also injects ``compact`` and ``token_budget`` parameters into every tool schema.
     """
@@ -72,7 +78,7 @@ def _with_parameters_alias(schemas: list[dict[str, Any]]) -> list[dict[str, Any]
                     props[param_name] = param_schema
             schema["properties"] = props
             t["inputSchema"] = schema
-        if "inputSchema" in t and "parameters" not in t:
+        if parameters_alias and "inputSchema" in t and "parameters" not in t:
             t["parameters"] = t["inputSchema"]
         out.append(t)
     return out
@@ -83,12 +89,15 @@ def get_tool_schemas() -> list[dict[str, Any]]:
     return _with_parameters_alias(_ALL_TOOL_SCHEMAS)
 
 
-def get_tool_schemas_for_tier(tier: str) -> list[dict[str, Any]]:
+def get_tool_schemas_for_tier(tier: str, *, parameters_alias: bool = True) -> list[dict[str, Any]]:
     """Return tool schemas filtered by tier.
 
     Args:
         tier: One of "minimal", "standard", "full".
               Unknown values default to "full".
+        parameters_alias: Also emit a ``parameters`` copy of ``inputSchema``
+              for OpenAI-compatible bridges. Disable for MCP-native clients
+              to avoid sending every schema twice.
 
     Returns:
         List of tool schema dicts for the requested tier.
@@ -96,8 +105,11 @@ def get_tool_schemas_for_tier(tier: str) -> list[dict[str, Any]]:
     allowed = TOOL_TIERS.get(tier)
     if allowed is None:
         # "full" or unknown → return all
-        return _with_parameters_alias(_ALL_TOOL_SCHEMAS)
-    return _with_parameters_alias([t for t in _ALL_TOOL_SCHEMAS if t["name"] in allowed])
+        return _with_parameters_alias(_ALL_TOOL_SCHEMAS, parameters_alias=parameters_alias)
+    return _with_parameters_alias(
+        [t for t in _ALL_TOOL_SCHEMAS if t["name"] in allowed],
+        parameters_alias=parameters_alias,
+    )
 
 
 _ALL_TOOL_SCHEMAS: list[dict[str, Any]] = [

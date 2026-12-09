@@ -110,9 +110,10 @@ def tier_cmd(
         nmem config tier standard
         nmem config tier full
     """
+    from dataclasses import replace
+
     from neural_memory.unified_config import (
         _VALID_TOOL_TIERS,
-        ToolTierConfig,
         UnifiedConfig,
     )
 
@@ -120,6 +121,7 @@ def tier_cmd(
 
     if show or not name:
         typer.echo(f"Current tool tier: {config.tool_tier.tier}")
+        typer.echo(f"Parameters alias: {config.tool_tier.parameters_alias}")
         typer.echo(f"Valid tiers: {', '.join(sorted(_VALID_TOOL_TIERS))}")
         return
 
@@ -129,6 +131,7 @@ def tier_cmd(
         typer.echo(f"Valid tiers: {', '.join(sorted(_VALID_TOOL_TIERS))}")
         raise typer.Exit(1)
 
-    config.tool_tier = ToolTierConfig(tier=tier_value)
+    # Preserve parameters_alias: changing the tier must not reset it.
+    config.tool_tier = replace(config.tool_tier, tier=tier_value)
     config.save()
     typer.secho(f"Tool tier set to: {tier_value}", fg=typer.colors.GREEN)
