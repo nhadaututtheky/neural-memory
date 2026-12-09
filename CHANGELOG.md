@@ -56,6 +56,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   provenance. Overview lists projects. Health can preview consolidation
   without deleting anything.
 
+### Changed
+
+- **`tools/list` no longer sends every schema twice on stdio.** The
+  OpenAI-style `parameters` copy of `inputSchema` is now transport-aware via
+  `[tool_tier] parameters_alias` (`auto` | `always` | `never`, default
+  `auto`): skipped for stdio, kept for Streamable HTTP bridges. The default
+  `standard` payload drops from ~37 KB to ~20 KB (-47%), `full` from ~144 KB
+  to ~78 KB. Set `"always"` to restore the previous behaviour.
+
 ### Fixed
 
 - **Dashboard graphs hid almost every synapse on a large brain.** `GET /api/graph`

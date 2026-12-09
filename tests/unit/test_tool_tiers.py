@@ -58,7 +58,7 @@ class TestToolTierConfig:
 
     def test_to_dict(self) -> None:
         cfg = ToolTierConfig(tier="standard")
-        assert cfg.to_dict() == {"tier": "standard"}
+        assert cfg.to_dict() == {"tier": "standard", "parameters_alias": "auto"}
 
     def test_frozen(self) -> None:
         cfg = ToolTierConfig(tier="full")
