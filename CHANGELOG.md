@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Design note for fact validity windows.** `docs/design/validity-windows.md`
+  measures current recall on “what is true now” after a fact changes. The
+  note recommends not adding a new model: the window already lives on the
+  neuron, and `prefer_recent` does not remove the old fact.
 - **A read-only Markdown mirror of a brain.** `nmem mirror <dir>` writes one
   file per memory, grouped by topic, with frontmatter and `[[wikilinks]]`.
   SQLite stays the source of truth. The mirror is one-way: each file says so,
