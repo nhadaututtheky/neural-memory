@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.65.0] - 2026-12-09
+
+Dashboard release: a level-of-detail brain for 10,000-neuron graphs, a one-way Markdown mirror, recall filters that actually filter, and `tools/list` halved on stdio.
+
 ### Added
 
 - **Design note for fact validity windows.** `docs/design/validity-windows.md`
@@ -64,6 +68,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `auto`): skipped for stdio, kept for Streamable HTTP bridges. The default
   `standard` payload drops from ~37 KB to ~20 KB (-47%), `full` from ~144 KB
   to ~78 KB. Set `"always"` to restore the previous behaviour.
+- **Landing and Pro pages.** The home page demos `nmem_recall`, `nmem_remember`, and `nmem_recap` in the browser. The Pro page is one screen: a full-bleed galaxy and a tabbed panel for the six clusters, pricing, and checkout.
+- **Docs site is Astro + Starlight** (`website/`). The changelog page is
+  generated from this file at build time, so there is no hand-copied
+  `docs/changelog.md`. The docs workflow rebuilds when `CHANGELOG.md`,
+  `docs/**`, or `website/**` change.
+- **OpenClaw plugin 1.18.0** (`integrations/neuralmemory`): registers the 4.x
+  standard-tier core (`nmem_recap`, `nmem_todo`, `nmem_auto` added; `nmem_auto`
+  was advertised in the system prompt but not registered), declares the
+  parameters the prompt tells agents to use (`ephemeral`, `compact`,
+  `token_budget`) plus `project`, `tier`, `min_trust`, `boundary`; forwards
+  `NMEM_PROJECT`, `NMEM_BRAIN`, `NMEM_AGENT_ID`, `NEURALMEMORY_SOURCE`; README
+  documents stdio vs the 4.64 HTTP transport. Its test-suite is repaired
+  (newline-delimited framing, current `createFallbackTools` API) and a Python
+  parity test checks the plugin's tool names/params against the server.
 
 ### Fixed
 
@@ -127,23 +145,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   initialises each terminal once and cancels the previous run on replay.
 - **Docs: tool count** — "52 free tools" in `landing/pro.md` and
   `guides/pro-quickstart.md` now says 63, matching the server.
-
-### Changed
-
-- **Landing and Pro pages.** The home page demos `nmem_recall`, `nmem_remember`, and `nmem_recap` in the browser. The Pro page is one screen: a full-bleed galaxy and a tabbed panel for the six clusters, pricing, and checkout.
-- **Docs site is Astro + Starlight** (`website/`). The changelog page is
-  generated from this file at build time, so there is no hand-copied
-  `docs/changelog.md`. The docs workflow rebuilds when `CHANGELOG.md`,
-  `docs/**`, or `website/**` change.
-- **OpenClaw plugin 1.18.0** (`integrations/neuralmemory`): registers the 4.x
-  standard-tier core (`nmem_recap`, `nmem_todo`, `nmem_auto` added; `nmem_auto`
-  was advertised in the system prompt but not registered), declares the
-  parameters the prompt tells agents to use (`ephemeral`, `compact`,
-  `token_budget`) plus `project`, `tier`, `min_trust`, `boundary`; forwards
-  `NMEM_PROJECT`, `NMEM_BRAIN`, `NMEM_AGENT_ID`, `NEURALMEMORY_SOURCE`; README
-  documents stdio vs the 4.64 HTTP transport. Its test-suite is repaired
-  (newline-delimited framing, current `createFallbackTools` API) and a Python
-  parity test checks the plugin's tool names/params against the server.
 
 ## [4.64.0] — 2026-12-08
 
