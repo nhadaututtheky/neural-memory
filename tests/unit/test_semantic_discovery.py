@@ -379,5 +379,118 @@ class TestProviderCache:
             model_name="test-model",
             revision="pinned-revision",
         )
-        assert ("sentence_transformer", "test-model", "pinned-revision") in _provider_cache
+        assert ("sentence_transformer", "test-model", "pinned-revision", "") in _provider_cache
         _provider_cache.clear()
+
+
+class TestEmbeddingBaseUrl:
+    """``embedding_base_url`` must reach OpenAI-compatible / Ollama providers."""
+
+    def setup_method(self) -> None:
+        _provider_cache.clear()
+
+    def teardown_method(self) -> None:
+        _provider_cache.clear()
+
+    def test_openai_receives_base_url(self) -> None:
+        from neural_memory.engine.semantic_discovery import _create_provider
+
+        config = BrainConfig(
+            embedding_provider="openai",
+            embedding_model="text-embedding-3-small",
+            embedding_base_url="http://localhost:1234/v1",
+        )
+        with patch("neural_memory.engine.embedding.openai_embedding.OpenAIEmbedding") as mock_cls:
+            _create_provider(config)
+        mock_cls.assert_called_once_with(
+            model="text-embedding-3-small", base_url="http://localhost:1234/v1"
+        )
+
+    def test_openai_without_base_url_uses_provider_default(self) -> None:
+        from neural_memory.engine.semantic_discovery import _create_provider
+
+        config = BrainConfig(embedding_provider="openai", embedding_model="m")
+        with patch("neural_memory.engine.embedding.openai_embedding.OpenAIEmbedding") as mock_cls:
+            _create_provider(config)
+        mock_cls.assert_called_once_with(model="m", base_url=None)
+
+    def test_ollama_and_openrouter_receive_base_url(self) -> None:
+        from neural_memory.engine.semantic_discovery import _create_provider
+
+        with patch("neural_memory.engine.embedding.ollama_embedding.OllamaEmbedding") as ollama:
+            _create_provider(
+                BrainConfig(
+                    embedding_provider="ollama",
+                    embedding_model="nomic",
+                    embedding_base_url="http://gpu-box:11434",
+                )
+            )
+        ollama.assert_called_once_with(model="nomic", base_url="http://gpu-box:11434")
+
+        with patch(
+            "neural_memory.engine.embedding.openrouter_embedding.OpenRouterEmbedding"
+        ) as router:
+            _create_provider(
+                BrainConfig(
+                    embedding_provider="openrouter",
+                    embedding_model="m",
+                    embedding_base_url="https://proxy.example/v1",
+                )
+            )
+        router.assert_called_once_with(model="m", base_url="https://proxy.example/v1")
+
+    def test_cache_separates_endpoints(self) -> None:
+        from unittest.mock import MagicMock
+
+        from neural_memory.engine.semantic_discovery import _create_provider
+
+        with patch(
+            "neural_memory.engine.embedding.openai_embedding.OpenAIEmbedding",
+            side_effect=lambda **kw: MagicMock(),
+        ) as mock_cls:
+            a = _create_provider(
+                BrainConfig(
+                    embedding_provider="openai",
+                    embedding_model="m",
+                    embedding_base_url="http://a/v1",
+                )
+            )
+            b = _create_provider(
+                BrainConfig(
+                    embedding_provider="openai",
+                    embedding_model="m",
+                    embedding_base_url="http://b/v1",
+                )
+            )
+        assert a is not b
+        assert mock_cls.call_count == 2
+
+    def test_real_openai_provider_passes_base_url_to_client(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """End to end: config -> provider -> AsyncOpenAI(base_url=...)."""
+        import sys
+        import types
+
+        from neural_memory.engine.semantic_discovery import _create_provider
+
+        captured: dict[str, object] = {}
+
+        class FakeAsyncOpenAI:
+            def __init__(self, **kwargs: object) -> None:
+                captured.update(kwargs)
+
+        fake_openai = types.ModuleType("openai")
+        fake_openai.AsyncOpenAI = FakeAsyncOpenAI  # type: ignore[attr-defined]
+        monkeypatch.setitem(sys.modules, "openai", fake_openai)
+        monkeypatch.setenv("OPENAI_API_KEY", "test-key")
+
+        provider = _create_provider(
+            BrainConfig(
+                embedding_provider="openai",
+                embedding_model="m",
+                embedding_base_url="http://localhost:1234/v1/",
+            )
+        )
+        provider._ensure_client()
+        assert captured["base_url"] == "http://localhost:1234/v1"

@@ -350,3 +350,50 @@ class TestConfigLoadMigratesBrain:
 
         config = UnifiedConfig.load(config_path=tmp_data_dir / "config.toml")
         assert config.current_brain == "toml-brain"
+
+
+class TestEmbeddingBaseUrlSetting:
+    """[embedding] base_url round-trips and reaches BrainConfig."""
+
+    def test_default_is_empty(self) -> None:
+        from neural_memory.unified_config import EmbeddingSettings
+
+        assert EmbeddingSettings().base_url == ""
+        assert EmbeddingSettings.from_dict({}).base_url == ""
+
+    def test_from_dict_to_dict_roundtrip(self) -> None:
+        from neural_memory.unified_config import EmbeddingSettings
+
+        s = EmbeddingSettings.from_dict(
+            {"enabled": True, "provider": "openai", "base_url": " http://localhost:1234/v1 "}
+        )
+        assert s.base_url == "http://localhost:1234/v1"
+        assert EmbeddingSettings.from_dict(s.to_dict()) == s
+
+    def test_non_http_base_url_is_ignored(self) -> None:
+        from neural_memory.unified_config import EmbeddingSettings
+
+        assert EmbeddingSettings(provider="openai", base_url="file:///etc/passwd").base_url == ""
+        # Quotes/newlines must never reach the TOML writer
+        assert EmbeddingSettings(base_url='http://x"\n[evil]').base_url == ""
+
+    def test_brain_config_kwargs_include_base_url(self) -> None:
+        from neural_memory.unified_config import BrainSettings, EmbeddingSettings
+
+        emb = EmbeddingSettings(enabled=True, provider="openai", base_url="http://x/v1")
+        kwargs = BrainSettings().to_brain_config_kwargs(emb)
+        assert kwargs["embedding_base_url"] == "http://x/v1"
+
+    def test_toml_save_and_load_roundtrip(self, tmp_path: Path) -> None:
+        from neural_memory.unified_config import EmbeddingSettings, UnifiedConfig
+
+        cfg = UnifiedConfig(
+            data_dir=tmp_path,
+            embedding=EmbeddingSettings(
+                enabled=True, provider="openai", base_url="http://localhost:1234/v1"
+            ),
+        )
+        cfg.save()
+        loaded = UnifiedConfig.load(tmp_path / "config.toml")
+        assert loaded.embedding.base_url == "http://localhost:1234/v1"
+        assert loaded.embedding.provider == "openai"
