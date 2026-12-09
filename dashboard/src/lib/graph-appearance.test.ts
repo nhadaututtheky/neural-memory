@@ -48,6 +48,11 @@ describe("graph appearance", () => {
     expect(visibleAt("2026-12-01T00:00:00Z", null)).toBe(true)
   })
 
+  it("a wrong verdict paints as low trust without erasing a missing score", () => {
+    expect(neuronTrust({ type: "concept", metadata: { recall_verdict: "wrong" } })).toBe(0.1)
+    expect(neuronTrust({ type: "concept", metadata: { recall_verdict: "right", trust: 0.4 } })).toBe(0.4)
+  })
+
   it("offers trust only when a score exists, and lists the bands in use", () => {
     expect(hasTrustChoice([typed])).toBe(true)
     expect(hasTrustChoice([{ type: "concept", lifecycle_state: "active" }])).toBe(false)

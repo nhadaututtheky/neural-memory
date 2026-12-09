@@ -34,6 +34,8 @@ interface NetworkGraphProps {
   colorMode?: ColorMode
   /** Hide neurons created after this instant. Null shows the whole page. */
   asOfMs?: number | null
+  /** When set, neurons outside this community stay in place but fade. */
+  communityIds?: ReadonlySet<string> | null
   onNodeClick?: (nodeId: string, content: string, type: string) => void
 }
 
@@ -45,6 +47,7 @@ export function NetworkGraph({
   revealedHop = 0,
   colorMode = "type",
   asOfMs = null,
+  communityIds = null,
   onNodeClick,
 }: NetworkGraphProps) {
   const containerRef = useRef<HTMLDivElement>(null)
@@ -150,6 +153,14 @@ export function NetworkGraph({
 
     const neurons = new Map(data.neurons.map((neuron) => [neuron.id, neuron]))
     const trailById = trail?.length ? new Map(trail.map((step) => [step.id, step.hop])) : null
+    const focusNeighbors = new Set<string>()
+    if (focusId) {
+      focusNeighbors.add(focusId)
+      for (const synapse of data.synapses) {
+        if (synapse.source_id === focusId) focusNeighbors.add(synapse.target_id)
+        if (synapse.target_id === focusId) focusNeighbors.add(synapse.source_id)
+      }
+    }
     const accent = canvasColor(
       getComputedStyle(document.documentElement).getPropertyValue("--nm-accent").trim(),
       "#2dd4bf",
@@ -163,6 +174,12 @@ export function NetworkGraph({
       const hide = asOfMs !== null && typeof created === "number" && created > asOfMs
       let color = neuron ? colorForMode(neuron, colorMode) : String(attrs.color)
       let size = Number(attrs.baseSize) || 4
+      const outsideCommunity = communityIds !== null && !communityIds.has(id)
+      const outsideFocus = focusId !== null && !focusNeighbors.has(id)
+      if (!trailById && (outsideCommunity || outsideFocus)) {
+        color = dim
+        size = Math.max(2, size * 0.4)
+      }
       if (trailById) {
         const hop = trailById.get(id)
         const onTrail = hop !== undefined && hop <= revealedHop
@@ -180,6 +197,14 @@ export function NetworkGraph({
         Boolean(graph.getNodeAttribute(target, "hidden"))
       let color = String(attrs.baseColor ?? "rgba(128, 128, 128, 0.3)")
       let size = Number(attrs.baseSize) || 0.5
+      const outsideCommunity =
+        communityIds !== null && (!communityIds.has(source) || !communityIds.has(target))
+      const outsideFocus =
+        focusId !== null && !(focusNeighbors.has(source) && focusNeighbors.has(target))
+      if (!trailById && (outsideCommunity || outsideFocus)) {
+        color = "rgba(128, 128, 128, 0.08)"
+        size = 0.25
+      }
       if (trailById && !hide) {
         const sourceHop = trailById.get(source)
         const targetHop = trailById.get(target)
@@ -199,7 +224,7 @@ export function NetworkGraph({
     if (trailById) containerRef.current?.setAttribute("data-lit", String(lit))
     else containerRef.current?.removeAttribute("data-lit")
     sigma.refresh()
-  }, [graph, data.neurons, colorMode, asOfMs, trail, revealedHop])
+  }, [graph, data.neurons, data.synapses, colorMode, asOfMs, trail, revealedHop, focusId, communityIds])
 
   return (
     <div

@@ -455,6 +455,19 @@ Serve the legacy Alpine.js dashboard (backward compat).
 
 ### Recall
 
+#### POST /api/dashboard/neuron/{neuron_id}/recall-feedback
+
+Records that the open neuron was the wrong or right memory. Body:
+`{"verdict": "wrong"}` or `{"verdict": "right"}`.
+
+The verdict is stored on the neuron (`metadata.recall_verdict`) for every
+type. The trust color uses it. When the neuron belongs to an instruction or
+workflow fiber, the same call updates that fiber's `success_rate`. Free
+recall already adds `(success_rate - 0.5) * min(1, executions / 10) * 0.3`
+to that fiber's score. There is no license check on either write. A neuron
+that is not an instruction returns `ranking: "stored_only"` and does not
+change rank.
+
 #### POST /api/dashboard/recall
 
 Runs spreading activation for the dashboard. Besides the answer, the response

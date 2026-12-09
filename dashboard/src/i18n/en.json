@@ -184,6 +184,10 @@
     "trustUnavailable": "Nothing on this page has a trust score yet.",
     "asOfLabel": "Show memories up to this time",
     "asOfCount": "{{shown}} of {{loaded}} neurons on this page are this old or older.",
+    "communities": "Communities",
+    "communityAll": "All",
+    "communityHint": "Names are hints from the links, not titles.",
+    "hint": "hint",
     "band": {
       "low": "low trust",
       "mid": "mid trust",
@@ -223,7 +227,13 @@
     "tags": "Tags: {{tags}}",
     "neighbors": "Neighbors",
     "noContent": "This neuron has no text.",
-    "openInGraph": "Open in graph"
+    "openInGraph": "Open in graph",
+    "feedbackHint": "Was this the memory you meant?",
+    "feedbackWrong": "This recall was wrong",
+    "feedbackRight": "This recall was right",
+    "feedbackStored": "Saved. Trust color updates. Free recall ranking changes only for instructions and workflows.",
+    "feedbackRanked": "Saved. Free recall already uses this success rate when it ranks instructions and workflows.",
+    "feedbackError": "Could not save that."
   },
   "livingBrain": {
     "title": "Living Brain",

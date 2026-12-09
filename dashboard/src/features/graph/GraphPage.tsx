@@ -19,6 +19,8 @@ import {
   type ColorMode,
 } from "@/lib/graph-appearance"
 import { ColorModeBar } from "./ColorModeBar"
+import { CommunityChips } from "./CommunityChips"
+import { communityCaptions } from "./community-captions"
 import { useTranslation } from "react-i18next"
 import { HelpLink } from "@/components/common/HelpLink"
 import { DocsLink } from "@/components/common/HelpLink"
@@ -132,6 +134,39 @@ export default function GraphPage() {
     },
     [setSearchParams],
   )
+  const captions = useMemo(
+    () =>
+      communityCaptions(
+        graph?.neurons ?? [],
+        (graph?.synapses ?? []).map((synapse) => ({
+          source: synapse.source_id,
+          target: synapse.target_id,
+          weight: synapse.weight,
+        })),
+      ),
+    [graph],
+  )
+  const groupId = searchParams.get("group")
+  const activeCaption = captions.find((caption) => caption.id === groupId) ?? null
+  const communityIds = useMemo(
+    () => (activeCaption ? new Set(activeCaption.memberIds) : null),
+    [activeCaption],
+  )
+  const setGroup = useCallback(
+    (id: string | null) => {
+      setSearchParams(
+        (prev) => {
+          const params = new URLSearchParams(prev)
+          if (id) params.set("group", id)
+          else params.delete("group")
+          return params
+        },
+        { replace: true },
+      )
+    },
+    [setSearchParams],
+  )
+
   const setAsOf = useCallback(
     (ms: number | null) => {
       setSearchParams(
@@ -217,6 +252,8 @@ export default function GraphPage() {
         })}
       </div>
 
+      <CommunityChips captions={captions} activeId={activeCaption?.id ?? null} onSelect={setGroup} />
+
       <ColorModeBar
         neurons={graph?.neurons ?? []}
         mode={colorMode}
@@ -287,6 +324,7 @@ export default function GraphPage() {
                 revealedHop={revealedHop}
                 colorMode={colorMode}
                 asOfMs={asOfMs}
+                communityIds={communityIds}
                 onNodeClick={(id) => selectNeuron(id)}
               />
             ) : (

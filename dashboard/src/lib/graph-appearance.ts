@@ -25,8 +25,7 @@ export function neuronTier(neuron: ColorableNeuron): string | null {
   return null
 }
 
-export function neuronTrust(neuron: ColorableNeuron): number | null {
-  const meta = neuron.metadata ?? {}
+function numericTrust(meta: Record<string, unknown>): number | null {
   for (const key of ["trust", "trust_score"] as const) {
     const value = meta[key]
     if (typeof value === "number" && Number.isFinite(value)) return value
@@ -35,6 +34,15 @@ export function neuronTrust(neuron: ColorableNeuron): number | null {
     }
   }
   return null
+}
+
+export function neuronTrust(neuron: ColorableNeuron): number | null {
+  const meta = neuron.metadata ?? {}
+  const verdict = meta.recall_verdict
+  if (verdict === "wrong") return 0.1
+  const score = numericTrust(meta)
+  if (verdict === "right") return score ?? 0.9
+  return score
 }
 
 export function trustBand(value: number | null): keyof typeof TRUST_COLORS {

@@ -59,6 +59,7 @@ export function SynapseEdges({ layout, trail = null, revealedHop = 0 }: SynapseE
     const g = geomRef.current
     if (!g) return
     const colors = new Float32Array(drawable.length * 6)
+    const neighborIds = selectedId ? new Set(layout.neighbors.get(selectedId) ?? []) : null
     for (let i = 0; i < drawable.length; i++) {
       const e = drawable[i]
       const a = layout.neurons[e.sourceIdx]
@@ -85,8 +86,11 @@ export function SynapseEdges({ layout, trail = null, revealedHop = 0 }: SynapseE
           bc = DIM_B
         }
       } else if (selectedId) {
-        const touches = a.id === selectedId || b.id === selectedId
-        if (touches) {
+        const inContext =
+          a.id === selectedId ||
+          b.id === selectedId ||
+          (neighborIds?.has(a.id) === true && neighborIds.has(b.id))
+        if (inContext) {
           r = HIGHLIGHT_R
           gc = HIGHLIGHT_G
           bc = HIGHLIGHT_B
@@ -111,7 +115,7 @@ export function SynapseEdges({ layout, trail = null, revealedHop = 0 }: SynapseE
     colorAttr.needsUpdate = true
     g.computeBoundingSphere()
     invalidate()
-  }, [positions, drawable, layout.neurons, invalidate, selectedId, trail, revealedHop])
+  }, [positions, drawable, layout.neurons, layout.neighbors, invalidate, selectedId, trail, revealedHop])
 
   if (layout.edges.length === 0) return null
 

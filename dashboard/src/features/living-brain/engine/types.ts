@@ -22,6 +22,8 @@ export interface PositionedNeuron {
   createdAt: string | null
   /** False when the time scrubber has hidden this neuron. */
   visible?: boolean
+  /** Faded because another community, or the selection's neighborhood, is in focus. */
+  contextDim?: boolean
 }
 
 export interface PositionedEdge {

@@ -25,6 +25,8 @@ import { useBrainSettings } from "./stores/brainSettingsStore"
 import { loadRecallTrail } from "@/features/recall/recall-trail"
 import { useReplayHop } from "@/features/recall/use-replay-hop"
 import { ColorModeBar } from "@/features/graph/ColorModeBar"
+import { CommunityChips } from "@/features/graph/CommunityChips"
+import { communityCaptions } from "@/features/graph/community-captions"
 import {
   colorForMode,
   hasTierChoice,
@@ -111,6 +113,27 @@ function LivingBrainStage({
       })),
     [layout],
   )
+  const captions = useMemo(() => {
+    if (!layout) return []
+    return communityCaptions(
+      layout.neurons.map((neuron) => ({
+        id: neuron.id,
+        content: neuron.content,
+        metadata: neuron.metadata,
+      })),
+      layout.edges.map((edge) => ({
+        source: layout.neurons[edge.sourceIdx].id,
+        target: layout.neurons[edge.targetIdx].id,
+        weight: edge.weight,
+      })),
+    )
+  }, [layout])
+  const groupId = searchParams.get("group")
+  const activeCaption = captions.find((caption) => caption.id === groupId) ?? null
+  const communityMembers = useMemo(
+    () => (activeCaption ? new Set(activeCaption.memberIds) : null),
+    [activeCaption],
+  )
   const colorMode: ColorMode =
     requestedColor === "tier" && !hasTierChoice(colorable)
       ? "type"
@@ -133,9 +156,36 @@ function LivingBrainStage({
           colorMode,
         ),
         visible: visibleAt(neuron.createdAt, asOfMs),
+        contextDim: communityMembers ? !communityMembers.has(neuron.id) : false,
       })),
     }
-  }, [layout, colorMode, asOfMs])
+  }, [layout, colorMode, asOfMs, communityMembers])
+
+  const placedCaptions = useMemo(() => {
+    if (!displayLayout) return []
+    return captions.slice(0, 6).flatMap((caption) => {
+      const index = displayLayout.indexById.get(caption.hubId)
+      if (index === undefined) return []
+      const neuron = displayLayout.neurons[index]
+      if (neuron.visible === false) return []
+      return [{ id: caption.id, label: caption.label, x: neuron.x, y: neuron.y + 8, z: neuron.z }]
+    })
+  }, [captions, displayLayout])
+
+  const setGroup = useCallback(
+    (id: string | null) => {
+      setSearchParams(
+        (prev) => {
+          const params = new URLSearchParams(prev)
+          if (id) params.set("group", id)
+          else params.delete("group")
+          return params
+        },
+        { replace: true },
+      )
+    },
+    [setSearchParams],
+  )
 
   const setColorMode = useCallback(
     (next: ColorMode) => {
@@ -270,6 +320,8 @@ function LivingBrainStage({
         getCanvasEl={getCanvasEl}
       />
 
+      <CommunityChips captions={captions} activeId={activeCaption?.id ?? null} onSelect={setGroup} />
+
       <ColorModeBar
         neurons={colorable}
         mode={colorMode}
@@ -321,6 +373,7 @@ function LivingBrainStage({
                   onRegisterRenderer={registerRenderer}
                   trail={trail}
                   revealedHop={revealedHop}
+                  captions={placedCaptions}
                 />
               </div>
               <div className="pointer-events-none absolute inset-0">

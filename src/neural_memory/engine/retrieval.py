@@ -3569,18 +3569,21 @@ class ReflexPipeline:
                     ctx_mult = context_match_score(enc_ctx, ret_ctx)
                     score *= ctx_mult
 
-            # --- Adaptive instruction boost ---
+            # --- Adaptive instruction boost (free path, no license check) ---
             if fiber_meta.get("memory_type") == "instruction" or fiber_meta.get("type") in (
                 "instruction",
                 "workflow",
             ):
-                exec_count = fiber_meta.get("execution_count", 0)
-                success_rate = fiber_meta.get("success_rate")
-                if exec_count > 0 and success_rate is not None:
-                    confidence = min(1.0, exec_count / 10.0)
-                    # boost is signed: positive for high success, negative for low
-                    instruction_boost = (float(success_rate) - 0.5) * confidence * 0.3
-                    score = max(0.0, score + instruction_boost)
+                from neural_memory.engine.instruction_score import instruction_score_delta
+
+                score = max(
+                    0.0,
+                    score
+                    + instruction_score_delta(
+                        fiber_meta.get("execution_count", 0),
+                        fiber_meta.get("success_rate"),
+                    ),
+                )
 
                 # Trigger pattern matching boost
                 if query_tokens is not None:

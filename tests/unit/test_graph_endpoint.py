@@ -91,6 +91,30 @@ def test_graph_returns_edges_between_the_page_and_real_totals(client: TestClient
     assert body["stats"]["synapse_count"] == 2
 
 
+def test_recall_feedback_is_stored_without_changing_a_plain_neuron_rank(
+    client: TestClient,
+) -> None:
+    brain_id = client.post("/brain/create", json={"name": "feedback"}).json()["id"]
+    headers = {"X-Brain-ID": brain_id}
+    _neuron(client, brain_id, "mem-1")
+
+    response = client.post(
+        "/api/dashboard/neuron/mem-1/recall-feedback",
+        json={"verdict": "wrong"},
+        headers=headers,
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["verdict"] == "wrong"
+    assert body["ranking"] == "stored_only"
+    assert body["success_rate"] is None
+
+    graph = client.get("/api/graph?limit=10", headers=headers)
+    assert graph.status_code == 200
+    neuron = next(row for row in graph.json()["neurons"] if row["id"] == "mem-1")
+    assert neuron["metadata"]["recall_verdict"] == "wrong"
+
+
 @pytest.mark.asyncio
 async def test_synapses_among_orders_by_weight_and_limits(tmp_path: Path) -> None:
     from neural_memory.core.brain import Brain
