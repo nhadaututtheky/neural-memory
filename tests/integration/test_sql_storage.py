@@ -55,6 +55,20 @@ async def test_add_and_find_neuron(storage: SQLStorage):
     assert found[0].type == NeuronType.CONCEPT
 
 
+async def test_list_brains(storage: SQLStorage):
+    """list_brains() must exist on the unified adapter (dashboard migration)."""
+    brains = await storage.list_brains()
+    assert len(brains) == 1
+    assert brains[0]["name"] == "test-brain"
+    assert brains[0]["id"] == storage.brain_id
+
+    second = Brain.create(name="second-brain", config=BrainConfig())
+    await storage.save_brain(second)
+
+    names = {b["name"] for b in await storage.list_brains()}
+    assert {"test-brain", "second-brain"} <= names
+
+
 async def test_neuron_cache_populated_on_find(storage: SQLStorage):
     """Verify the neuron cache is used for exact-match lookups."""
     neuron = Neuron.create(type=NeuronType.CONCEPT, content="cached concept")

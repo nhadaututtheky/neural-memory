@@ -159,6 +159,17 @@ class BrainOpsMixin:
             return None
         return row_to_brain(d, row)
 
+    async def list_brains(self) -> list[dict[str, str]]:
+        """Return all brains in this store as ``[{"id": ..., "name": ...}]``.
+
+        Mirrors ``SQLiteStorage.list_brains()`` and
+        ``InfinityDBStorage.list_brains()`` so callers (dashboard migration,
+        brain pickers) can treat every backend uniformly.
+        """
+        d = self._dialect
+        rows = await d.fetch_all("SELECT id, name FROM brains ORDER BY created_at")
+        return [{"id": str(row["id"]), "name": str(row["name"])} for row in rows]
+
     # ================================================================
     # export_brain
     # ================================================================

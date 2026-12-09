@@ -2611,8 +2611,14 @@ async def _run_migration_task(
         else:
             target = await _open_sqlite_storage(cfg, brain_name, fresh=True)
 
-        # Import into target
-        await target.import_brain(snapshot)
+        # Import into target. InfinityDB is single-brain-per-directory and is
+        # addressed by brain *name* at runtime, while the SQLite snapshot uses
+        # the brain UUID. Pass the name so import_brain() clears/replaces the
+        # existing directory instead of appending a duplicate copy.
+        if direction == "to_infinitydb":
+            await target.import_brain(snapshot, target_brain_id=brain_name)
+        else:
+            await target.import_brain(snapshot)
         job.fibers_done = len(snapshot.fibers)
 
         # Verify counts match
