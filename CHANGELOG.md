@@ -63,6 +63,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Landing and Pro pages.** The home page demos `nmem_recall`, `nmem_remember`, and `nmem_recap` in the browser. The Pro page is one screen: a full-bleed galaxy and a tabbed panel for the six clusters, pricing, and checkout.
 - **Docs site is Astro + Starlight** (`website/`). The changelog page is
   generated from this file at build time, so there is no hand-copied
   `docs/changelog.md`. The docs workflow rebuilds when `CHANGELOG.md`,

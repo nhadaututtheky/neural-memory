@@ -1,5 +1,19 @@
 ---
 import Marketing from "../layouts/Marketing.astro";
+import "../styles/landing.css";
+
+let stars = 246;
+try {
+  const res = await fetch("https://api.github.com/repos/nhadaututtheky/neural-memory", {
+    headers: { Accept: "application/vnd.github+json", "User-Agent": "neuralmemory-website" },
+  });
+  if (res.ok) {
+    const data = await res.json();
+    if (Number.isInteger(data.stargazers_count) && data.stargazers_count >= 246) stars = data.stargazers_count;
+  }
+} catch {
+  /* Keep the 2026-12-09 snapshot. */
+}
 
 const title = "NeuralMemory — memory for AI agents that remembers why";
 const description =
@@ -144,7 +158,7 @@ const jsonLd = {
   <div class="trust">
     <div class="wrap">
       <dl>
-        <div><dt>GitHub</dt><dd><a href="https://github.com/nhadaututtheky/neural-memory">246 stars</a></dd></div>
+        <div><dt>GitHub</dt><dd><a href="https://github.com/nhadaututtheky/neural-memory">{stars} stars</a></dd></div>
         <div><dt>Glama</dt><dd><a href="https://glama.ai/mcp/servers/nhadaututtheky/neural-memory">Rated A</a></dd></div>
         <div><dt>MCP Registry</dt><dd>io.github.nhadaututtheky/neural-memory</dd></div>
         <div><dt>Clients</dt><dd>17 MCP clients</dd></div>
@@ -187,26 +201,123 @@ const jsonLd = {
     </div>
   </section>
 
-  <section class="section">
+  <section class="section" id="tools">
     <div class="wrap">
       <h2>Three tools. That is the day-to-day.</h2>
-      <p>63 MCP tools exist. A fresh install lists 10, so the context stays small. <code>nmem config tier full</code> lists all 63.</p>
+      <p>63 MCP tools exist. A fresh install lists 10, so the context stays small. <code>nmem config tier full</code> lists all 63. The cards below are a sample brain in the browser. Nothing is sent to a server.</p>
       <div class="bento">
-        <article>
+        <article id="demo-recall">
           <p class="kicker">nmem_recall</p>
           <h3>Recall by association.</h3>
           <p>Related memories surface even when the words do not match. One traversal, not a stack of similarity queries.</p>
+          <div class="demo-controls">
+            <label for="recall-q">Sample query</label>
+            <div class="query-row">
+              <input id="recall-q" type="text" autocomplete="off" value="Why did the API go down?" />
+              <button class="btn btn-primary" type="button" id="recall-run">Recall</button>
+            </div>
+            <div class="presets" role="group" aria-label="Sample queries">
+              <button type="button" data-preset="outage">Why did the API go down?</button>
+              <button type="button" data-preset="review">What did the review change?</button>
+              <button type="button" data-preset="redis">redis cache</button>
+            </div>
+          </div>
+          <svg class="recall-graph" viewBox="0 0 640 300" aria-hidden="true">
+            <path id="edge-review-jwt" class="edge" data-edge="review-jwt" pathLength="1" d="M150 78 C220 40 250 48 286 70" />
+            <path id="edge-jwt-outage" class="edge" data-edge="jwt-outage" pathLength="1" d="M360 78 C430 70 470 100 500 128" />
+            <path id="edge-review-limit" class="edge" data-edge="review-limit" pathLength="1" d="M118 108 C130 170 150 200 168 214" />
+            <g class="node" data-node="review"><circle cx="110" cy="84" r="28" /><text x="110" y="80">Alice’s</text><text x="110" y="96">review</text></g>
+            <g class="node" data-node="jwt"><circle cx="320" cy="72" r="28" /><text x="320" y="68">JWT</text><text x="320" y="84">expiry</text></g>
+            <g class="node" data-node="outage"><circle cx="530" cy="150" r="28" /><text x="530" y="146">API</text><text x="530" y="162">outage</text></g>
+            <g class="node" data-node="limit"><circle cx="180" cy="236" r="28" /><text x="180" y="232">Rate</text><text x="180" y="248">limiting</text></g>
+            <g class="node" data-node="redis"><circle cx="470" cy="240" r="28" /><text x="470" y="236">Redis</text><text x="470" y="252">notes</text></g>
+          </svg>
+          <p id="recall-live" aria-live="polite">The query “Why did the API go down?” shares no words with JWT expiry or Alice’s review. Activation starts at the API outage, crosses CAUSED_BY to JWT expiry, then SUGGESTED_BY to Alice’s review, which also suggested rate limiting.</p>
+          <dl class="sample-brain">
+            <div data-story="outage"><dt>Why did the API go down?</dt><dd>No shared words with “JWT expiry” or “Alice’s review”. Path: API outage ← CAUSED_BY ← JWT expiry ← SUGGESTED_BY ← Alice’s review, which also suggested rate limiting.</dd></div>
+            <div data-story="review"><dt>What did the review change?</dt><dd>Alice’s review connects to JWT expiry and to rate limiting. Those memories do not contain the words “review change”.</dd></div>
+            <div data-story="redis"><dt>redis cache</dt><dd>Only the Redis note shares those words. It has no synapse to the outage, so activation stops.</dd></div>
+          </dl>
         </article>
-        <article>
+        <article id="demo-remember">
           <p class="kicker">nmem_remember</p>
           <h3>Store a memory.</h3>
           <p>Type, tags, and connections are detected from the sentence.</p>
+          <div class="presets" role="group" aria-label="Sample sentences">
+            <button type="button" data-memory="limit">Rate limiting</button>
+            <button type="button" data-memory="ttl">Token lifetime</button>
+          </div>
+          <p class="sentence" id="remember-line">Alice suggested rate limiting after the JWT expiry outage.</p>
+          <ul class="detect" id="remember-detect">
+            <li><span>Type</span> <strong id="remember-type">decision</strong></li>
+            <li><span>Tags</span> <strong id="remember-tags">alice, auth, incident</strong></li>
+            <li><span>Links</span> <strong id="remember-links">review — SUGGESTED → rate limiting · JWT expiry — CAUSED_BY → API outage</strong></li>
+          </ul>
         </article>
-        <article>
+        <article id="demo-recap">
           <p class="kicker">nmem_recap</p>
           <h3>Resume the session.</h3>
-          <p>At the start of a session, pick up where the last one stopped.</p>
+          <p>At the start of a session, <code>nmem_recap(level=2)</code> loads the project, the current task, and recent decisions.</p>
+          <pre class="recap" id="recap"><code>## Project Context
+- Auth service uses JWT tokens.
+- Current: auth
+- Task: confirm token lifetime (40%)
+## Decisions
+- Rate limiting on the auth service, from Alice’s review.
+Level 2 recap loaded. Welcome back!</code></pre>
+          <button class="btn btn-ghost" type="button" id="recap-replay">Replay recap</button>
         </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="section band" id="lifecycle">
+    <div class="wrap life">
+      <div>
+        <h2>How a memory lives in the graph.</h2>
+        <p>A sentence is encoded, written into the brain, recalled by spreading activation, reinforced when it is used, and decayed when it is not. Each pass writes back to the same graph. That write-back is consolidation.</p>
+        <div class="life-steps" role="tablist" aria-label="Memory lifecycle">
+          <button type="button" role="tab" id="life-tab-remember" aria-controls="life-remember" aria-selected="true">Remember</button>
+          <button type="button" role="tab" id="life-tab-encode" aria-controls="life-encode" aria-selected="false" tabindex="-1">Encode</button>
+          <button type="button" role="tab" id="life-tab-recall" aria-controls="life-recall" aria-selected="false" tabindex="-1">Recall</button>
+          <button type="button" role="tab" id="life-tab-reinforce" aria-controls="life-reinforce" aria-selected="false" tabindex="-1">Reinforce</button>
+          <button type="button" role="tab" id="life-tab-decay" aria-controls="life-decay" aria-selected="false" tabindex="-1">Decay</button>
+        </div>
+        <div role="tabpanel" id="life-remember" aria-labelledby="life-tab-remember">
+          <h3>Remember</h3>
+          <p><code>nmem_remember</code> takes the sentence and detects a type, tags, and links to neurons that already exist.</p>
+        </div>
+        <div role="tabpanel" id="life-encode" aria-labelledby="life-tab-encode" hidden>
+          <h3>Encode</h3>
+          <p>The sentence becomes neurons and synapses. Relationships are explicit, such as CAUSED_BY and SUGGESTED_BY, not a similarity score.</p>
+        </div>
+        <div role="tabpanel" id="life-recall" aria-labelledby="life-tab-recall" hidden>
+          <h3>Recall</h3>
+          <p>A question spreads activation from anchor neurons. Related memories light up even when they share no words with the question.</p>
+        </div>
+        <div role="tabpanel" id="life-reinforce" aria-labelledby="life-tab-reinforce" hidden>
+          <h3>Reinforce</h3>
+          <p>A memory that gets used becomes easier to reach next time. Retrieval strengthens the path. Unused paths are not deleted on the spot.</p>
+        </div>
+        <div role="tabpanel" id="life-decay" aria-labelledby="life-tab-decay" hidden>
+          <h3>Decay</h3>
+          <p>Memories that stay unused fade. Consolidation writes the surviving structure back into the same brain file.</p>
+        </div>
+        <button class="btn btn-ghost" type="button" id="life-pause" aria-pressed="false">Pause</button>
+      </div>
+      <div class="life-hub" aria-hidden="true">
+        <svg viewBox="0 0 360 360">
+          <circle class="ring" cx="180" cy="180" r="120" />
+          <circle class="hub" cx="180" cy="180" r="54" />
+          <text x="180" y="176">Brain</text>
+          <text x="180" y="196">graph</text>
+          <g class="station" data-station="remember"><circle cx="180" cy="60" r="8" /></g>
+          <g class="station" data-station="encode"><circle cx="294" cy="132" r="8" /></g>
+          <g class="station" data-station="recall"><circle cx="250" cy="276" r="8" /></g>
+          <g class="station" data-station="reinforce"><circle cx="110" cy="276" r="8" /></g>
+          <g class="station" data-station="decay"><circle cx="66" cy="132" r="8" /></g>
+        </svg>
+        <p>One local file. SQLite on the free core. InfinityDB if you add Pro.</p>
       </div>
     </div>
   </section>
@@ -265,9 +376,32 @@ const jsonLd = {
   </section>
 
   <section class="section band" id="pricing">
+    <div class="wrap tease">
+      <div class="mini-galaxy" aria-hidden="true">
+        <svg viewBox="40 40 320 320">
+          <path class="arm" d="M206,200 L206,204 L205,208 L201,209 L195,209 L189,205 L186,196 L188,189 L196,182 L208,180 L221,186 L229,201 L227,220 L213,237 L189,244 L160,235 L139,207 L137,167 L152,136 L183,112 L226,103 L273,115 L315,150 L340,206 L331,274 L303,342" />
+          <path class="arm arm-b" d="M194,200 L194,196 L195,192 L199,191 L205,191 L211,195 L214,204 L212,211 L204,218 L192,220 L179,214 L171,199 L173,180 L187,163 L211,156 L240,165 L261,193 L263,233 L248,264 L217,288 L174,297 L127,285 L85,250 L60,194 L62,126 L81,79" />
+          <circle cx="200" cy="200" r="8" />
+        </svg>
+      </div>
+      <div>
+        <h2>Free is the whole product.</h2>
+        <p>You never have to pay. Pro is for brains that grow large enough that keyword recall starts missing related memories. The same six regions are on the Pro page.</p>
+        <ul class="tease-list">
+          <li><a href="/landing/pro/#feature-cone">Cone Queries</a> — a semantic cone. One example found 7 of 7 memories; keyword search found 2 of 7.</li>
+          <li><a href="/landing/pro/#feature-merge">Smart Merge</a> — consolidation in O(N×k) instead of O(N²).</li>
+          <li><a href="/landing/pro/#feature-compress">Directional compression</a> — FULL, SUMMARY, ESSENCE, GHOST.</li>
+          <li><a href="/landing/pro/#feature-tiers">5-tier lifecycle</a> — ACTIVE down to CRYSTAL.</li>
+          <li><a href="/landing/pro/#feature-engine">InfinityDB</a> — measured p50 47ms vs 134ms at about 5.5K neurons.</li>
+          <li><a href="/landing/pro/#feature-pricing">Pricing</a> — Pro $9/month (219,000 VND) or $89/year (2,190,000 VND).</li>
+        </ul>
+        <div class="actions">
+          <a class="btn btn-primary" href="/landing/pro/">Open the Pro galaxy</a>
+          <a class="btn btn-ghost" href="/landing/pricing/">Pricing</a>
+        </div>
+      </div>
+    </div>
     <div class="wrap">
-      <h2>Free is the whole product.</h2>
-      <p>You never have to pay. Pro is for brains that grow large enough that keyword recall starts missing related memories.</p>
       <div class="table-scroll">
         <table>
           <thead>
@@ -282,12 +416,15 @@ const jsonLd = {
           </tbody>
         </table>
       </div>
-      <div class="actions" style="margin-top:20px">
-        <a class="btn btn-primary" href="/landing/pro/">See what Pro adds</a>
-        <a class="btn btn-ghost" href="/landing/pricing/">Pricing</a>
-      </div>
     </div>
   </section>
+
+  <div class="dock" id="pro-dock" hidden>
+    <p>63 tools stay free. Pro is $9/month.</p>
+    <a class="btn btn-primary" href="/landing/pro/">See Pro</a>
+    <button type="button" id="pro-dock-dismiss">Dismiss</button>
+  </div>
+  <script src="/scripts/landing.js" defer></script>
 
   <section class="section" id="faq">
     <div class="wrap">

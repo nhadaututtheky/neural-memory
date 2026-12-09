@@ -28,6 +28,7 @@
     "uniform vec2 uPtr;",
     "uniform float uScroll;",
     "uniform float uHot;",
+    "uniform vec2 uFocus;",
     "float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}",
     "float noise(vec2 p){",
     "  vec2 i=floor(p); vec2 f=fract(p);",
@@ -48,11 +49,11 @@
     "}",
     "void main(){",
     "  vec2 uv=(gl_FragCoord.xy-0.5*uRes)/uRes.y;",
-    "  uv.x-=0.22;",
+    "  uv.x+=0.36;",
     "  vec2 par=uPtr*0.055+vec2(0.0,uScroll*0.12);",
     "  float rot=uTime*0.045;",
     "  float cs=cos(rot), sn=sin(rot);",
-    "  vec2 p=mat2(cs,-sn,sn,cs)*(uv*1.05+par*0.35);",
+    "  vec2 p=mat2(cs,-sn,sn,cs)*(uv*1.05+par*0.35-uFocus);",
     "  float r=length(p);",
     "  float ang=atan(p.y,p.x);",
     "  float armA=0.0; float armB=0.0;",
@@ -142,12 +143,24 @@
     ptr: gl.getUniformLocation(prog, "uPtr"),
     scroll: gl.getUniformLocation(prog, "uScroll"),
     hot: gl.getUniformLocation(prog, "uHot"),
+    focus: gl.getUniformLocation(prog, "uFocus"),
   };
 
   var ptr = [0, 0];
   var hot = 0;
+  var focus = [0, 0];
+  var focusTarget = [0, 0];
+  var knots = {
+    1: [-0.42, 0.22],
+    2: [0.48, 0.16],
+    3: [-0.36, -0.28],
+    4: [0.4, -0.3],
+    5: [0.02, 0.48],
+    6: [0, -0.5],
+  };
   var running = true;
   var start = performance.now();
+  var last = start;
 
   function resize() {
     var dpr = Math.min(window.devicePixelRatio || 1, 1.5);
@@ -164,6 +177,11 @@
 
   function frame(now) {
     if (!running) return;
+    var dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    var k = 1 - Math.pow(0.0015, dt);
+    focus[0] += (focusTarget[0] - focus[0]) * k;
+    focus[1] += (focusTarget[1] - focus[1]) * k;
     resize();
     var scroll = Math.min(1.2, window.scrollY / Math.max(1, window.innerHeight));
     gl.uniform2f(loc.res, canvas.width, canvas.height);
@@ -171,6 +189,7 @@
     gl.uniform2f(loc.ptr, ptr[0], ptr[1]);
     gl.uniform1f(loc.scroll, scroll);
     gl.uniform1f(loc.hot, hot);
+    gl.uniform2f(loc.focus, focus[0], focus[1]);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     requestAnimationFrame(frame);
   }
@@ -184,7 +203,13 @@
     { passive: true },
   );
   document.addEventListener("pro-cluster", function (e) {
-    hot = e.detail && e.detail.index ? e.detail.index : 0;
+    var index = e.detail && e.detail.index ? e.detail.index : 0;
+    hot = index;
+    focusTarget = knots[index] ? knots[index].slice() : [0, 0];
+    if (e.detail && e.detail.snap) {
+      focus[0] = focusTarget[0];
+      focus[1] = focusTarget[1];
+    }
   });
   document.addEventListener("visibilitychange", function () {
     if (document.hidden) running = false;
