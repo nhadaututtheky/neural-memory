@@ -8,6 +8,11 @@ from typing import TYPE_CHECKING, Any
 
 from neural_memory.core.memory_types import MemoryType
 from neural_memory.engine.hooks import HookEvent
+from neural_memory.engine.result_filters import (
+    VALID_RECALL_TIERS,
+    filter_fiber_ids_by_trust_and_tier,
+    narrow_result_to_fibers,
+)
 from neural_memory.engine.retrieval import DepthLevel
 from neural_memory.mcp.constants import MAX_HOT_CONTEXT_MEMORIES, MAX_TOKEN_BUDGET
 from neural_memory.utils.timeutils import utcnow
@@ -430,6 +435,76 @@ class RecallHandler:
                 clean_for_prompt=clean_for_prompt,
             )
 
+        # ── Post-filters: trust_score / tier, then arousal / valence ──
+        # These run BEFORE the global-context merge and the budget re-format so
+        # that the rendered answer text never contains filtered-out memories.
+        # Tier semantics: fibers without a typed_memory row are treated as "warm".
+        # - tier="warm" -> includes un-typed fibers (they default to warm)
+        # - tier="hot"/"cold" -> excludes un-typed fibers (only explicit tier matches)
+        # - min_trust -> unscored (NULL) memories are always included
+        recall_tier = args.get("tier")
+        if recall_tier is not None:
+            recall_tier = str(recall_tier).lower().strip()
+            if recall_tier and recall_tier not in VALID_RECALL_TIERS:
+                return {"error": f"Invalid tier: {recall_tier}. Must be hot/warm/cold."}
+        if (min_trust is not None or recall_tier) and result.fibers_matched:
+            try:
+                kept = await filter_fiber_ids_by_trust_and_tier(
+                    storage, result.fibers_matched, min_trust=min_trust, tier=recall_tier or None
+                )
+                result = await narrow_result_to_fibers(
+                    storage,
+                    result,
+                    kept,
+                    max_tokens=max_tokens,
+                    brain_id=brain_id,
+                    clean_for_prompt=clean_for_prompt,
+                )
+            except Exception:
+                logger.warning(
+                    "Post-filter (trust/tier) failed, returning unfiltered results", exc_info=True
+                )
+
+        # Post-filter by arousal and/or valence (stored in fiber metadata)
+        if (min_arousal is not None or valence_filter is not None) and result.fibers_matched:
+            try:
+                emotion_passing: set[str] = set()
+                for fid in result.fibers_matched:
+                    fiber = await storage.get_fiber(fid)
+                    if not fiber:
+                        emotion_passing.add(fid)  # Include if fiber not found
+                        continue
+
+                    # Arousal filter
+                    if min_arousal is not None:
+                        fiber_arousal = fiber.metadata.get("_arousal", 0.0)
+                        if not (
+                            isinstance(fiber_arousal, (int, float)) and fiber_arousal >= min_arousal
+                        ):
+                            continue
+
+                    # Valence filter
+                    if valence_filter is not None:
+                        fiber_valence = fiber.metadata.get("_valence", "")
+                        if fiber_valence != valence_filter:
+                            continue
+
+                    emotion_passing.add(fid)
+
+                result = await narrow_result_to_fibers(
+                    storage,
+                    result,
+                    [f for f in result.fibers_matched if f in emotion_passing],
+                    max_tokens=max_tokens,
+                    brain_id=brain_id,
+                    clean_for_prompt=clean_for_prompt,
+                )
+            except Exception:
+                logger.warning(
+                    "Post-filter (arousal/valence) failed, returning unfiltered results",
+                    exc_info=True,
+                )
+
         # ── Layered recall: merge global brain results ──
         recall_layer = args.get("layer", "auto")
         layers_used: list[str] = ["project"]
@@ -570,86 +645,6 @@ class RecallHandler:
                 "message": f"No memories found with confidence >= {min_confidence}",
                 "confidence": result.confidence,
             }
-
-        # Post-filter by trust_score and/or tier (single pass to avoid redundant DB lookups).
-        # Tier semantics: fibers without a typed_memory row are treated as "warm" (the default).
-        # - tier="warm" → includes un-typed fibers (they default to warm)
-        # - tier="hot"/"cold" → excludes un-typed fibers (only explicit tier matches)
-        recall_tier = args.get("tier")
-        if recall_tier is not None:
-            recall_tier = str(recall_tier).lower().strip()
-        needs_post_filter = (min_trust is not None or recall_tier) and result.fibers_matched
-        if needs_post_filter:
-            try:
-                passing_ids: set[str] = set()
-                for fid in result.fibers_matched:
-                    tm = await storage.get_typed_memory(fid)
-
-                    # Trust filter
-                    if min_trust is not None:
-                        if tm is not None and tm.trust_score is not None:
-                            if tm.trust_score < min_trust:
-                                continue
-
-                    # Tier filter
-                    if recall_tier:
-                        if tm is None:
-                            if recall_tier != "warm":
-                                continue
-                        elif getattr(tm, "tier", "warm") != recall_tier:
-                            continue
-
-                    passing_ids.add(fid)
-
-                filtered_fibers = [f for f in result.fibers_matched if f in passing_ids]
-                result = (
-                    result._replace(fibers_matched=filtered_fibers)
-                    if hasattr(result, "_replace")
-                    else result
-                )
-            except Exception:
-                logger.warning(
-                    "Post-filter (trust/tier) failed, returning unfiltered results", exc_info=True
-                )
-
-        # Post-filter by arousal and/or valence (stored in fiber metadata)
-        needs_emotion_filter = min_arousal is not None or valence_filter is not None
-        if needs_emotion_filter and result.fibers_matched:
-            try:
-                emotion_passing: set[str] = set()
-                for fid in result.fibers_matched:
-                    fiber = await storage.get_fiber(fid)
-                    if not fiber:
-                        emotion_passing.add(fid)  # Include if fiber not found
-                        continue
-
-                    # Arousal filter
-                    if min_arousal is not None:
-                        fiber_arousal = fiber.metadata.get("_arousal", 0.0)
-                        if not (
-                            isinstance(fiber_arousal, (int, float)) and fiber_arousal >= min_arousal
-                        ):
-                            continue
-
-                    # Valence filter
-                    if valence_filter is not None:
-                        fiber_valence = fiber.metadata.get("_valence", "")
-                        if fiber_valence != valence_filter:
-                            continue
-
-                    emotion_passing.add(fid)
-
-                filtered_fibers = [f for f in result.fibers_matched if f in emotion_passing]
-                result = (
-                    result._replace(fibers_matched=filtered_fibers)
-                    if hasattr(result, "_replace")
-                    else result
-                )
-            except Exception:
-                logger.warning(
-                    "Post-filter (arousal/valence) failed, returning unfiltered results",
-                    exc_info=True,
-                )
 
         # Optional prefer_recent re-rank (Phase 3 agent-ergonomics).
         # Reorders the surviving fibers newest-first AND rebuilds result.context
@@ -1078,46 +1073,14 @@ class RecallHandler:
             return result
         if not kept_ids:
             return _dc_replace(result, fibers_matched=[], context="", confidence=0.0)
-
-        kept_fibers: list[Any] = []
-        for fid in kept_ids:
-            fiber = await storage.get_fiber(fid)
-            if fiber:
-                kept_fibers.append(fiber)
-        allowed_neurons: set[str] = set()
-        for fiber in kept_fibers:
-            allowed_neurons |= set(fiber.neuron_ids)
-
-        try:
-            from neural_memory.engine.activation import ActivationResult
-            from neural_memory.engine.retrieval_context import format_context
-
-            acts: dict[str, ActivationResult] = {}
-            for co in result.co_activations:
-                for nid in co.neuron_ids:
-                    if nid in allowed_neurons:
-                        acts.setdefault(
-                            nid,
-                            ActivationResult(
-                                neuron_id=nid,
-                                activation_level=co.binding_strength,
-                                hop_distance=0,
-                                path=[nid],
-                                source_anchor=nid,
-                            ),
-                        )
-            new_ctx, _ = await format_context(
-                storage=storage,
-                activations=acts,
-                fibers=kept_fibers,
-                max_tokens=max_tokens,
-                brain_id=brain_id,
-                clean_for_prompt=clean_for_prompt,
-            )
-        except Exception:
-            logger.warning("Project-scoped context rebuild failed", exc_info=True)
-            new_ctx = ""
-        return _dc_replace(result, fibers_matched=kept_ids, context=new_ctx)
+        return await narrow_result_to_fibers(
+            storage,
+            result,
+            kept_ids,
+            max_tokens=max_tokens,
+            brain_id=brain_id,
+            clean_for_prompt=clean_for_prompt,
+        )
 
     async def _cross_brain_recall(
         self, args: dict[str, Any], brain_names: list[str]

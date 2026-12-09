@@ -183,25 +183,9 @@ class ProjectScope:
         ``_column`` twin sharing its anchor neuron. Recall boosts the twin, so
         without this hop older memories would never resolve to a project.
         """
-        meta = getattr(fiber, "metadata", None) or {}
-        anchor = getattr(fiber, "anchor_neuron_id", None)
-        finder = getattr(self.storage, "find_fibers_batch", None)
-        if not meta.get("_column") or not anchor or finder is None:
-            return None
-        try:
-            candidates = await finder([anchor], limit_per_neuron=20)
-        except Exception:
-            logger.debug("column twin lookup failed", exc_info=True)
-            return None
-        for cand in candidates:
-            if cand.id == fiber.id or cand.anchor_neuron_id != anchor:
-                continue
-            if (cand.metadata or {}).get("_column"):
-                continue
-            tm = await self._typed_memory(cand.id)
-            if tm is not None:
-                return tm
-        return None
+        from neural_memory.engine.result_filters import twin_typed_memory
+
+        return await twin_typed_memory(self.storage, fiber)
 
     async def filter_ids(self, fiber_ids: list[str]) -> list[str]:
         return [fid for fid in fiber_ids if await self.allows(fid)]
