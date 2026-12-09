@@ -1662,6 +1662,27 @@ async def visualize_memory(
     return result
 
 
+class RecallFeedbackRequest(BaseModel):
+    """A person marking the open memory after a recall."""
+
+    verdict: Literal["wrong", "right"]
+
+
+def _fiber_instruction_kind(fiber: Any, typed: Any) -> str | None:
+    """instruction or workflow, from the typed row or the fiber metadata."""
+    if typed is not None:
+        value = getattr(getattr(typed, "memory_type", None), "value", None)
+        if value in ("instruction", "workflow"):
+            return str(value)
+    meta = getattr(fiber, "metadata", None) or {}
+    if isinstance(meta, dict):
+        for key in ("memory_type", "type"):
+            raw = meta.get(key)
+            if raw in ("instruction", "workflow"):
+                return str(raw)
+    return None
+
+
 class RecallRequest(BaseModel):
     """A recall-playground query."""
 
@@ -1857,6 +1878,65 @@ async def get_neuron_detail(
         "metadata": _mask_sensitive(getattr(neuron, "metadata", None) or {}),
         "memory": memory_block,
         "neighbors": neighbors,
+    }
+
+
+@router.post(
+    "/neuron/{neuron_id}/recall-feedback",
+    summary="Record that a recall of this neuron was right or wrong",
+)
+async def record_recall_feedback(
+    neuron_id: str,
+    body: RecallFeedbackRequest,
+    storage: Annotated[NeuralStorage, Depends(get_storage)],
+) -> dict[str, Any]:
+    """Store the verdict on the neuron. Free for every memory type.
+
+    Instruction and workflow fibers also update ``success_rate``. The free
+    retriever already adds that rate to the fiber score. Other memories are
+    stored for the trust color and do not move the ranking.
+    """
+    from neural_memory.engine.instruction_score import apply_instruction_outcome
+    from neural_memory.utils.timeutils import utcnow
+
+    neuron = await storage.get_neuron(neuron_id)
+    if neuron is None:
+        raise HTTPException(status_code=404, detail="Neuron not found")
+
+    updated = neuron.with_metadata(
+        recall_verdict=body.verdict,
+        recall_verdict_at=utcnow().isoformat(),
+    )
+    await storage.update_neuron(updated)
+
+    ranking = "stored_only"
+    success_rate: float | None = None
+    try:
+        fibers = await storage.find_fibers_batch([neuron_id], limit_per_neuron=8)
+    except Exception:
+        logger.debug("recall feedback fiber lookup failed", exc_info=True)
+        fibers = []
+    for fiber in fibers:
+        typed = None
+        try:
+            typed = await storage.get_typed_memory(fiber.id)
+        except Exception:
+            logger.debug("typed memory lookup failed for %s", fiber.id, exc_info=True)
+        if _fiber_instruction_kind(fiber, typed) is None:
+            continue
+        meta = dict(getattr(fiber, "metadata", None) or {})
+        recorded = apply_instruction_outcome(meta, success=body.verdict == "right")
+        await storage.update_fiber_metadata(fiber.id, recorded)
+        ranking = "free_instruction_score"
+        rate = recorded.get("success_rate")
+        if isinstance(rate, (int, float)):
+            success_rate = float(rate)
+
+    return {
+        "neuron_id": neuron_id,
+        "verdict": body.verdict,
+        "ranking": ranking,
+        "success_rate": success_rate,
     }
 
 

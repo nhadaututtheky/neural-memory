@@ -166,6 +166,10 @@
     "trustUnavailable": "Trang này chưa có điểm tin cậy.",
     "asOfLabel": "Hiện ký ức đến thời điểm này",
     "asOfCount": "{{shown}} / {{loaded}} neuron trên trang này cũ bằng hoặc cũ hơn mốc này.",
+    "communities": "Cụm",
+    "communityAll": "Tất cả",
+    "communityHint": "Tên chỉ là gợi ý từ các liên kết, không phải tiêu đề.",
+    "hint": "gợi ý",
     "band": {
       "low": "tin cậy thấp",
       "mid": "tin cậy vừa",

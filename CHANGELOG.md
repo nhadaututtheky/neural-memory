@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Community hints, a neighborhood focus, and “this recall was wrong.”**
+  Linked clusters get a hint name (the common topic, or a short slice of the
+  busiest neuron). The free graph shows them as chips. The 3D view prints the
+  hint on the cluster. Selecting a neuron fades everything outside its
+  neighborhood and keeps that neighborhood. Marking a recall wrong or right
+  is free for every neuron. `nmem_report_outcome` already changes free recall
+  ranking for instructions and workflows through `success_rate`; other
+  memories are stored for the trust color and do not move the rank. Nothing
+  here is license-gated.
 - **Color a graph by type, tier, or trust, and scrub it by time.** `GET /api/graph`
   now returns `created_at` and `lifecycle_state` with the metadata it already
   kept. Both graphs can color by type (always), by tier, or by trust when

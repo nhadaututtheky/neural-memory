@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING, Any
 
+from neural_memory.engine.instruction_score import apply_instruction_outcome
 from neural_memory.mcp.constants import MAX_CONTENT_LENGTH
 from neural_memory.mcp.tool_handler_utils import _require_brain_id
 from neural_memory.utils.timeutils import utcnow
@@ -205,42 +206,22 @@ class InstructionHandler:
             }
 
         meta = self._ensure_instruction_meta(dict(fiber.metadata))
-
-        # Increment counters
-        new_exec_count = meta["execution_count"] + 1
-        new_success_count = meta["success_count"] + (1 if success else 0)
-        new_failure_count = meta["failure_count"] + (0 if success else 1)
-        new_success_rate = new_success_count / new_exec_count
-        new_last_executed = utcnow().isoformat()
-
-        # Append failure mode if provided
-        failure_modes: list[str] = list(meta["failure_modes"])
-        if not success and failure_description:
-            if failure_description not in failure_modes:
-                failure_modes = [*failure_modes, failure_description]
-            if len(failure_modes) > 20:
-                failure_modes = failure_modes[-20:]
-
-        updated_meta = {
-            **meta,
-            "execution_count": new_exec_count,
-            "success_count": new_success_count,
-            "failure_count": new_failure_count,
-            "success_rate": round(new_success_rate, 4),
-            "last_executed_at": new_last_executed,
-            "failure_modes": failure_modes,
-        }
-
+        note = failure_description if isinstance(failure_description, str) else None
+        updated_meta = apply_instruction_outcome(
+            meta,
+            success=success,
+            failure_description=note,
+        )
         await storage.update_fiber_metadata(fiber.id, updated_meta)
 
         return {
             "status": "recorded",
             "memory_id": neuron_id,
             "success": success,
-            "execution_count": new_exec_count,
-            "success_count": new_success_count,
-            "failure_count": new_failure_count,
-            "success_rate": round(new_success_rate, 4),
-            "last_executed_at": new_last_executed,
-            "failure_modes": failure_modes,
+            "execution_count": updated_meta["execution_count"],
+            "success_count": updated_meta["success_count"],
+            "failure_count": updated_meta["failure_count"],
+            "success_rate": updated_meta["success_rate"],
+            "last_executed_at": updated_meta["last_executed_at"],
+            "failure_modes": updated_meta["failure_modes"],
         }

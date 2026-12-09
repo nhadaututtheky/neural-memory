@@ -4,6 +4,7 @@ import { Suspense, useEffect, useMemo, useRef } from "react"
 import * as THREE from "three"
 import { NeuronNodes } from "./NeuronNodes"
 import { NeuronLabels } from "./NeuronLabels"
+import { CommunityCaptions, type PlacedCaption } from "./CommunityCaptions"
 import { SynapseEdges } from "./SynapseEdges"
 import { BrainShell } from "./BrainShell"
 import { DEFAULT_BRAIN_RADII } from "../engine/force-3d"
@@ -36,6 +37,7 @@ interface BrainCanvasProps {
   onRegisterRenderer?: (fn: (() => void) | null) => void
   trail?: ReadonlyMap<string, number> | null
   revealedHop?: number
+  captions?: readonly PlacedCaption[]
 }
 
 function AutoRotate({ enabled, invalidate }: { enabled: boolean; invalidate: () => void }) {
@@ -148,6 +150,7 @@ export function BrainCanvas({
   onRegisterRenderer,
   trail = null,
   revealedHop = 0,
+  captions = [],
 }: BrainCanvasProps) {
   // Compute shell radii from the force-layout defaults, padded so the
   // mesh sits just outside the outermost node.
@@ -189,6 +192,7 @@ export function BrainCanvas({
           revealedHop={revealedHop}
         />
         <NeuronLabels layout={layout} />
+        <CommunityCaptions captions={captions} />
         <SynapseEdges layout={layout} trail={trail} revealedHop={revealedHop} />
       </Suspense>
 

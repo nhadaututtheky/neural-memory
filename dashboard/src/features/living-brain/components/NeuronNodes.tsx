@@ -95,6 +95,8 @@ function InstancedNeurons({
       const shown = hop !== undefined && hop <= through
       if (!shown) baseScale *= 0.55
       else baseScale *= 8
+    } else if (n.contextDim && n.id !== sel) {
+      baseScale *= 0.55
     }
     dummyObject.scale.setScalar(baseScale * (1 + scaleMul))
     dummyObject.updateMatrix()
@@ -122,6 +124,8 @@ function InstancedNeurons({
       const shown = hop !== undefined && hop <= through
       if (!shown) tmpColor.lerp(DIM_COLOR, 0.85)
       else tmpColor.setRGB(0.45, 0.92, 0.84)
+    } else if (n.contextDim && n.id !== sel) {
+      tmpColor.lerp(DIM_COLOR, 0.75)
     }
     mesh.setColorAt(index, tmpColor)
   }
