@@ -862,13 +862,14 @@ def create_app(
 
         capped_limit = min(limit, 2000)
 
-        # Fetch paginated neurons (offset + limit + 1 to detect if more exist)
-        all_neurons = await storage.find_neurons(limit=offset + capped_limit)
-        paginated = all_neurons[offset : offset + capped_limit]
+        # SQL LIMIT/OFFSET. Asking for offset+limit and slicing in Python
+        # stopped at find_neurons' 10,000-row cap, so a 50,000-neuron brain
+        # could not page past the first 10,000.
+        paginated = await storage.find_neurons(limit=capped_limit, offset=offset)
 
         # Brain-wide counts, not the length of this page. synapse_count used to
         # be len() of a 10,000-row fetch, so a 124k-edge brain reported 10,000.
-        total_neurons = len(all_neurons)
+        total_neurons = offset + len(paginated)
         total_synapses = 0
         brain_id = storage.brain_id
         if brain_id:
@@ -941,6 +942,40 @@ def create_app(
                 "synapse_count": len(visible_synapses),
                 "fiber_count": len(fibers),
             },
+        }
+
+    @app.post(
+        "/api/graph/edges", tags=["visualization"], dependencies=[Depends(require_local_request)]
+    )
+    async def graph_edges_among(
+        body: dict[str, Any],
+        storage: NeuralStorage = Depends(shared_get_storage),
+    ) -> dict[str, Any]:
+        """Edges among a focused set. The level-of-detail view asks for this
+        instead of downloading every synapse in a 10k or 50k brain.
+        """
+        from fastapi import HTTPException
+
+        raw = body.get("neuron_ids")
+        if not isinstance(raw, list):
+            raise HTTPException(status_code=400, detail="neuron_ids is required")
+        neuron_ids = [neuron_id for neuron_id in raw if isinstance(neuron_id, str)][:500]
+        fetched = await storage.get_synapses_among(neuron_ids, limit=2001)
+        truncated = len(fetched) > 2000
+        visible = fetched[:2000]
+        return {
+            "synapses": [
+                {
+                    "id": synapse.id,
+                    "source_id": synapse.source_id,
+                    "target_id": synapse.target_id,
+                    "type": synapse.type.value,
+                    "weight": synapse.weight,
+                    "direction": synapse.direction.value,
+                }
+                for synapse in visible
+            ],
+            "synapses_truncated": truncated,
         }
 
     # React SPA dist directory

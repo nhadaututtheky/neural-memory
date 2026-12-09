@@ -90,6 +90,25 @@ def test_graph_returns_edges_between_the_page_and_real_totals(client: TestClient
     assert body["stats"]["neuron_count"] == 3
     assert body["stats"]["synapse_count"] == 2
 
+    later = client.get("/api/graph?limit=2&offset=3", headers=headers)
+    assert later.status_code == 200, later.text
+    assert [neuron["id"] for neuron in later.json()["neurons"]] == ["a3", "b0"]
+
+
+def test_graph_edges_returns_only_edges_inside_the_focus(client: TestClient) -> None:
+    brain_id = client.post("/brain/create", json={"name": "edges"}).json()["id"]
+    headers = {"X-Brain-ID": brain_id}
+    for neuron_id in ("a", "b", "c"):
+        _neuron(client, brain_id, neuron_id)
+    _synapse(client, brain_id, "s-ab", "a", "b", 0.8)
+    _synapse(client, brain_id, "s-bc", "b", "c", 0.4)
+
+    response = client.post("/api/graph/edges", json={"neuron_ids": ["a", "b"]}, headers=headers)
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert [row["id"] for row in body["synapses"]] == ["s-ab"]
+    assert body["synapses_truncated"] is False
+
 
 def test_recall_feedback_is_stored_without_changing_a_plain_neuron_rank(
     client: TestClient,

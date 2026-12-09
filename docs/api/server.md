@@ -392,6 +392,8 @@ Get one page of the brain for the dashboard graphs.
 
 Each neuron keeps its `metadata`, plus `created_at` (UTC) and `lifecycle_state` (`active`, `warm`, `cool`, `compressed`, `archived`, or null when the column was not stored). The dashboard uses metadata `tier` / `trust` when those keys exist, and otherwise uses `lifecycle_state` for the tier color.
 
+`limit` stops at 2000. `offset` skips that many neurons in id order, so a brain larger than `find_neurons`' old 10,000-row cap can still be paged. Brains larger than 1,500 neurons are drawn by the Pro level-of-detail view, which pages this endpoint and does not run the force layout on the browser's main thread.
+
 **Response:**
 
 ```json
@@ -432,6 +434,16 @@ Each neuron keeps its `metadata`, plus `created_at` (UTC) and `lifecycle_state` 
   }
 }
 ```
+
+#### POST /api/graph/edges
+
+Edges whose endpoints are both in `neuron_ids` (at most 500 ids), strongest first, capped at 2000. The level-of-detail view calls this when a topic or neuron is focused, instead of downloading every synapse.
+
+```json
+{ "neuron_ids": ["n1", "n2"] }
+```
+
+The response is `{ "synapses": [ ... ], "synapses_truncated": false }` using the same synapse objects as `GET /api/graph`.
 
 ### Web Dashboard
 
