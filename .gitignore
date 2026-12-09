@@ -160,7 +160,12 @@ logs/
 .neuralmemory/
 .claude/
 CLAUDE.md
-.rune/
+# Local Rune agent scratch. The design contract is tracked.
+.rune/*
+!.rune/design-system.md
+!.rune/ui-spec.md
+!.rune/diagrams/
+!.rune/diagrams/**
 chatbot/
 .mcp.json
 /agents/

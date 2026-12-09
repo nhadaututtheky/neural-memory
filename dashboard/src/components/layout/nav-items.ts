@@ -9,6 +9,7 @@ import {
   Lightbulb,
   ShareNetwork,
   Sparkle,
+  MagnifyingGlass,
   SquaresFour,
   Storefront,
 } from "@phosphor-icons/react"
@@ -57,6 +58,7 @@ export const NAV_GROUP_LABEL_KEYS: Record<NavGroup, string> = {
 
 export const navItems: NavItem[] = [
   { to: "/", icon: SquaresFour, labelKey: "nav.overview", group: "core" },
+  { to: "/recall", icon: MagnifyingGlass, labelKey: "nav.recall", group: "core" },
   { to: "/insights", icon: Lightbulb, labelKey: "nav.insights", group: "core" },
 
   { to: "/graph", icon: Graph, labelKey: "nav.graph", group: "visualize" },

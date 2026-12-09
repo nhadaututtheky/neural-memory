@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { useHealth } from "@/api/hooks/useDashboard"
+import { useHealth, useMaintenancePreview, useStats } from "@/api/hooks/useDashboard"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -26,9 +26,15 @@ import {
 import { useTranslation } from "react-i18next"
 import type { PenaltyFactor } from "@/api/types"
 import { HelpLink } from "@/components/common/HelpLink"
+import { QueryNotice } from "@/components/common/QueryNotice"
 
 const ENRICHMENT_ICONS = [Brain, Lightbulb, Lightning, BookOpen] as const
-const ENRICHMENT_COLORS = ["#6366f1", "#f59e0b", "#059669", "#06b6d4"] as const
+const ENRICHMENT_COLORS = [
+  "var(--color-chart-1)",
+  "var(--color-chart-4)",
+  "var(--color-chart-5)",
+  "var(--color-chart-3)",
+] as const
 const ENRICHMENT_KEYS = ["remember", "causal", "diverse", "train"] as const
 
 const GRADE_CONFIG: Record<string, { color: string; bg: string; variant: "success" | "secondary" | "warning" | "destructive" }> = {
@@ -45,7 +51,7 @@ function getGradeConfig(grade: string) {
 }
 
 export default function HealthPage() {
-  const { data: health, isLoading } = useHealth()
+  const { data: health, isLoading, isError, error, refetch } = useHealth()
   const { t } = useTranslation()
 
   const gradeConfig = health ? getGradeConfig(health.grade) : GRADE_CONFIG.F
@@ -79,6 +85,16 @@ export default function HealthPage() {
           </Badge>
         )}
       </div>
+
+      <QueryNotice
+        isError={isError}
+        error={error}
+        onRetry={() => {
+          void refetch()
+        }}
+      />
+
+      <MaintenanceCard />
 
       {/* Top Penalties — actionable cards */}
       {health && health.top_penalties && health.top_penalties.length > 0 && (
@@ -281,6 +297,61 @@ function PenaltyCard({ penalty, rank }: { penalty: PenaltyFactor; rank: number }
   )
 }
 
+function MaintenanceCard() {
+  const { t } = useTranslation()
+  const { data: stats } = useStats()
+  const preview = useMaintenancePreview()
+  const active = stats?.brains.find((brain) => brain.is_active)
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">{t("health.maintenanceTitle")}</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        <p className="text-sm text-muted-foreground">{t("health.maintenanceBody")}</p>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={!active || preview.isPending}
+          onClick={() => {
+            if (active) preview.mutate(active.id)
+          }}
+        >
+          {preview.isPending ? t("health.maintenanceRunning") : t("health.maintenancePreview")}
+        </Button>
+        <QueryNotice
+          isError={preview.isError}
+          error={preview.error}
+          onRetry={() => {
+            if (active) preview.mutate(active.id)
+          }}
+        />
+        {preview.data && (
+          <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+            <div>
+              <dt className="text-muted-foreground">{t("health.neuronsPruned")}</dt>
+              <dd className="font-mono text-base">{preview.data.neurons_pruned}</dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">{t("health.synapsesPruned")}</dt>
+              <dd className="font-mono text-base">{preview.data.synapses_pruned}</dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">{t("health.fibersMerged")}</dt>
+              <dd className="font-mono text-base">{preview.data.fibers_merged}</dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">{t("health.summaries")}</dt>
+              <dd className="font-mono text-base">{preview.data.summaries_created}</dd>
+            </div>
+          </dl>
+        )}
+      </CardContent>
+    </Card>
+  )
+}
+
 function MemoryEnrichmentGuide() {
   const [expanded, setExpanded] = useState(false)
   const { t } = useTranslation()
@@ -322,10 +393,13 @@ function MemoryEnrichmentGuide() {
               >
                 <div className="mb-3 flex items-center gap-2">
                   <div
-                    className="flex size-8 items-center justify-center rounded-lg"
-                    style={{ backgroundColor: `${color}15` }}
+                    className="flex size-11 items-center justify-center rounded-lg"
+                    style={{
+                      backgroundColor: `color-mix(in oklch, ${color} 16%, transparent)`,
+                      color,
+                    }}
                   >
-                    <Icon className="size-4" style={{ color }} />
+                    <Icon className="size-4" />
                   </div>
                   <h3 className="text-sm font-semibold">{title}</h3>
                 </div>

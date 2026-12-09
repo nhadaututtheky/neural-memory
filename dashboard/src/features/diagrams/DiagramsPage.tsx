@@ -7,6 +7,7 @@ import { FiberMindmap } from "./FiberMindmap"
 import type { FiberSummary } from "@/api/types"
 import { useTranslation } from "react-i18next"
 import { HelpLink } from "@/components/common/HelpLink"
+import { QueryNotice } from "@/components/common/QueryNotice"
 
 interface SelectedNeuron {
   id: string
@@ -15,7 +16,8 @@ interface SelectedNeuron {
 }
 
 export default function DiagramsPage() {
-  const { data: fiberList, isLoading: fibersLoading } = useFibers()
+  const fibersQuery = useFibers()
+  const { data: fiberList, isLoading: fibersLoading } = fibersQuery
   const [selectedFiber, setSelectedFiber] = useState("")
   const { data: diagram, isLoading: diagramLoading } =
     useFiberDiagram(selectedFiber)
@@ -25,10 +27,17 @@ export default function DiagramsPage() {
 
   return (
     <div className="flex h-[calc(100vh-3.5rem)] flex-col gap-4 p-4">
-      <h1 className="font-display text-2xl font-bold shrink-0 inline-flex items-center gap-2">
+      <h1 className="inline-flex shrink-0 items-center gap-2">
         {t("diagrams.title")}
         <HelpLink topic="neuronsSynapses" label={t("diagrams.title")} />
       </h1>
+      <QueryNotice
+        isError={fibersQuery.isError}
+        error={fibersQuery.error}
+        onRetry={() => {
+          void fibersQuery.refetch()
+        }}
+      />
 
       <div className="flex flex-1 gap-4 min-h-0">
         {/* Fiber selector — narrow sidebar */}

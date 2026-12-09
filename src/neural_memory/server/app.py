@@ -847,6 +847,8 @@ def create_app(
         offset: int = Query(default=0, ge=0),
     ) -> dict[str, Any]:
         """Get graph data for visualization with pagination."""
+        from neural_memory.server.routes.dashboard_api import _mask_sensitive
+
         capped_limit = min(limit, 2000)
 
         # Fetch paginated neurons (offset + limit + 1 to detect if more exist)
@@ -887,8 +889,8 @@ def create_app(
                 {
                     "id": n.id,
                     "type": n.type.value,
-                    "content": n.content or "",
-                    "metadata": n.metadata or {},
+                    "content": _mask_sensitive(n.content or ""),
+                    "metadata": _mask_sensitive(n.metadata or {}),
                 }
                 for n in paginated
             ],

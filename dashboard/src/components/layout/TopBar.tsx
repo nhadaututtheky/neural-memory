@@ -1,9 +1,10 @@
 import { SidebarSimple, Sun, Moon, Monitor, Globe, Sparkle } from "@phosphor-icons/react"
 import { Button } from "@/components/ui/button"
 import { useLayoutStore } from "@/stores/useLayoutStore"
-import { useStats, useHealthCheck, useLicense } from "@/api/hooks/useDashboard"
+import { useStats, useHealthCheck, useLicense, useSwitchBrain } from "@/api/hooks/useDashboard"
 import { Badge } from "@/components/ui/badge"
 import { useTranslation } from "react-i18next"
+import { useMediaQuery } from "@/lib/use-media-query"
 import { CommandPalette } from "@/components/common/CommandPalette"
 import { HelpMenu } from "@/components/common/HelpMenu"
 import { openUpgradeModal } from "@/components/common/UpgradeModal"
@@ -21,7 +22,9 @@ const themeKeys = {
 } as const
 
 export function TopBar() {
-  const { sidebarOpen, toggleSidebar, theme, cycleTheme } = useLayoutStore()
+  const { sidebarOpen, navOpen, toggleSidebar, setNavOpen, theme, cycleTheme } = useLayoutStore()
+  const switchBrain = useSwitchBrain()
+  const narrow = useMediaQuery("(max-width: 767px)")
   const { data: stats } = useStats()
   const { data: healthCheck } = useHealthCheck()
   const { data: license } = useLicense()
@@ -36,13 +39,24 @@ export function TopBar() {
   }
 
   return (
-    <header className="sticky top-0 z-20 flex h-14 items-center gap-4 border-b border-border bg-background/80 px-4 backdrop-blur-sm">
+    <header className="sticky top-0 z-20 flex h-14 items-center gap-1 overflow-x-auto border-b border-border bg-background/80 px-2 backdrop-blur-sm sm:gap-4 sm:px-4">
       {/* Sidebar toggle */}
       <Button
         variant="ghost"
         size="icon"
-        onClick={toggleSidebar}
-        aria-label={sidebarOpen ? t("common.collapseSidebar") : t("common.expandSidebar")}
+        onClick={() => {
+          if (narrow) setNavOpen(!navOpen)
+          else toggleSidebar()
+        }}
+        aria-label={
+          narrow
+            ? navOpen
+              ? t("common.closeMenu")
+              : t("common.openMenu")
+            : sidebarOpen
+              ? t("common.collapseSidebar")
+              : t("common.expandSidebar")
+        }
       >
         {sidebarOpen ? (
           <SidebarSimple className="size-5" weight="bold" />
@@ -52,13 +66,26 @@ export function TopBar() {
       </Button>
 
       {/* Active brain indicator */}
-      {stats?.active_brain && (
-        <div className="flex items-center gap-2">
-          <span className="text-sm text-muted-foreground">{t("common.brain")}:</span>
-          <Badge variant="secondary" className="font-mono text-xs">
-            {stats.active_brain}
-          </Badge>
-        </div>
+      {stats?.brains && stats.brains.length > 0 && (
+        <label className="flex min-w-0 items-center gap-2">
+          <span className="hidden text-sm text-muted-foreground sm:inline">{t("common.brain")}</span>
+          <select
+            aria-label={t("common.switchBrain")}
+            className="h-11 max-w-[5.5rem] truncate rounded-lg border border-input bg-background px-2 font-mono text-sm sm:max-w-xs"
+            value={stats.active_brain ?? ""}
+            onChange={(event) => {
+              const name = event.target.value
+              if (!name || name === stats.active_brain) return
+              switchBrain.mutate(name)
+            }}
+          >
+            {stats.brains.map((brain) => (
+              <option key={brain.id} value={brain.name}>
+                {brain.name}
+              </option>
+            ))}
+          </select>
+        </label>
       )}
 
       {/* Command palette trigger */}
@@ -75,10 +102,11 @@ export function TopBar() {
           onClick={openUpgradeModal}
           className="h-7 gap-1.5 border-primary/30 px-2 text-xs font-medium text-primary hover:bg-primary/10"
           title={t("help.upgradeTitle")}
+          aria-label={t("help.upgrade")}
           data-testid="topbar-upgrade"
         >
           <Sparkle className="size-3.5" weight="fill" aria-hidden="true" />
-          <span>{t("help.upgrade")}</span>
+          <span className="hidden sm:inline">{t("help.upgrade")}</span>
         </Button>
       )}
       {license?.is_pro && (
@@ -117,7 +145,7 @@ export function TopBar() {
 
       {/* Version */}
       {healthCheck?.version && (
-        <span className="text-xs text-muted-foreground font-mono">
+        <span className="hidden font-mono text-xs text-muted-foreground md:inline">
           v{healthCheck.version}
         </span>
       )}

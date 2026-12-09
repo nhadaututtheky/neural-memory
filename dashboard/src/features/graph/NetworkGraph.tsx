@@ -8,10 +8,16 @@ import { NEURON_TYPE_COLORS as TYPE_COLORS } from "@/lib/neuron-colors"
 interface NetworkGraphProps {
   data: GraphResponse
   height?: string
+  focusId?: string | null
   onNodeClick?: (nodeId: string, content: string, type: string) => void
 }
 
-export function NetworkGraph({ data, height = "500px", onNodeClick }: NetworkGraphProps) {
+export function NetworkGraph({
+  data,
+  height = "500px",
+  focusId = null,
+  onNodeClick,
+}: NetworkGraphProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const sigmaRef = useRef<Sigma | null>(null)
 
@@ -28,7 +34,8 @@ export function NetworkGraph({ data, height = "500px", onNodeClick }: NetworkGra
     // Add nodes
     for (const neuron of data.neurons) {
       const connections = connectionCount.get(neuron.id) ?? 0
-      const size = Math.min(Math.max(3, connections * 1.5), 15)
+      const size =
+        neuron.id === focusId ? 16 : Math.min(Math.max(4, connections * 1.5), 14)
       g.addNode(neuron.id, {
         label: neuron.content.slice(0, 40) + (neuron.content.length > 40 ? "..." : ""),
         size,
@@ -70,7 +77,7 @@ export function NetworkGraph({ data, height = "500px", onNodeClick }: NetworkGra
     }
 
     return g
-  }, [data])
+  }, [data, focusId])
 
   useEffect(() => {
     if (!containerRef.current || graph.order === 0) return

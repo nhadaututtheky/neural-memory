@@ -12,7 +12,7 @@ from uuid import uuid4
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
-from neural_memory.server.dependencies import get_storage, require_local_request
+from neural_memory.server.dependencies import get_brain, get_storage, require_local_request
 from neural_memory.storage.base import NeuralStorage
 
 logger = logging.getLogger(__name__)
@@ -45,6 +45,66 @@ def _mask_sensitive(value: Any) -> Any:
     except Exception:
         logger.warning("Dashboard output redaction failed", exc_info=True)
         return value
+
+
+async def _resolved_brain_id(storage: NeuralStorage, name: str) -> str:
+    """Return the storage id for a brain name.
+
+    Brains created by the shared-storage path use the name as the id.
+    Imported brains keep a UUID. Dashboard routes that call ``get_stats``
+    or ``DELETE /brain/{id}`` need the real id, not the display name.
+    """
+    finder = getattr(storage, "find_brain_by_name", None)
+    if finder is None:
+        return name
+    try:
+        brain = await finder(name)
+    except Exception:
+        logger.debug("find_brain_by_name failed for %s", name, exc_info=True)
+        return name
+    brain_id = getattr(brain, "id", None)
+    if isinstance(brain_id, str) and brain_id:
+        return brain_id
+    return name
+
+
+async def _summarize_brain(name: str, active_name: str | None) -> BrainSummary:
+    """Load counts and a health grade for one brain file."""
+    from neural_memory.unified_config import get_shared_storage
+
+    try:
+        brain_storage = await get_shared_storage(brain_name=name)
+        resolved = await _resolved_brain_id(brain_storage, name)
+        stats = await brain_storage.get_stats(resolved)
+        nc = stats.get("neuron_count", 0)
+        sc = stats.get("synapse_count", 0)
+        fc = stats.get("fiber_count", 0)
+
+        grade = "F"
+        purity = 0.0
+        try:
+            from neural_memory.engine.diagnostics import DiagnosticsEngine
+
+            diag = DiagnosticsEngine(brain_storage)
+            report = await diag.analyze(resolved)
+            grade = report.grade
+            purity = report.purity_score
+        except Exception:
+            logger.debug("Diagnostics failed for brain %s", name, exc_info=True)
+
+        return BrainSummary(
+            id=resolved,
+            name=name,
+            neuron_count=nc,
+            synapse_count=sc,
+            fiber_count=fc,
+            grade=grade,
+            purity_score=purity,
+            is_active=name == active_name,
+        )
+    except Exception:
+        logger.debug("Brain analysis failed for %s", name, exc_info=True)
+        return BrainSummary(id=name, name=name, is_active=name == active_name)
 
 
 class BrainSummary(BaseModel):
@@ -106,48 +166,15 @@ class SwitchBrainRequest(BaseModel):
 )
 async def get_stats() -> DashboardStats:
     """Get overall dashboard statistics across all brains."""
-    from neural_memory.unified_config import get_config, get_shared_storage
+    from neural_memory.unified_config import get_config
 
     cfg = get_config()
     brain_names = cfg.list_brains()
     active_name = cfg.current_brain
 
-    async def _analyze_brain(name: str) -> BrainSummary:
-        """Analyze a single brain using its own per-brain storage."""
-        try:
-            brain_storage = await get_shared_storage(brain_name=name)
-            stats = await brain_storage.get_stats(name)
-            nc = stats.get("neuron_count", 0)
-            sc = stats.get("synapse_count", 0)
-            fc = stats.get("fiber_count", 0)
-
-            grade = "F"
-            purity = 0.0
-            try:
-                from neural_memory.engine.diagnostics import DiagnosticsEngine
-
-                diag = DiagnosticsEngine(brain_storage)
-                report = await diag.analyze(name)
-                grade = report.grade
-                purity = report.purity_score
-            except Exception:
-                logger.debug("Diagnostics failed for brain %s", name, exc_info=True)
-
-            return BrainSummary(
-                id=name,
-                name=name,
-                neuron_count=nc,
-                synapse_count=sc,
-                fiber_count=fc,
-                grade=grade,
-                purity_score=purity,
-                is_active=name == active_name,
-            )
-        except Exception:
-            logger.debug("Brain analysis failed for %s", name, exc_info=True)
-            return BrainSummary(id=name, name=name, is_active=name == active_name)
-
-    brains = list(await asyncio.gather(*[_analyze_brain(name) for name in brain_names]))
+    brains = list(
+        await asyncio.gather(*[_summarize_brain(name, active_name) for name in brain_names])
+    )
 
     total_n = sum(b.neuron_count for b in brains)
     total_s = sum(b.synapse_count for b in brains)
@@ -306,32 +333,14 @@ async def get_tier_history(
 )
 async def list_brains_api() -> list[BrainSummary]:
     """List all available brains with summary stats."""
-    from neural_memory.unified_config import get_config, get_shared_storage
+    from neural_memory.unified_config import get_config
 
     cfg = get_config()
     brain_names = cfg.list_brains()
     active_name = cfg.current_brain
-    results: list[BrainSummary] = []
-
-    for name in brain_names:
-        try:
-            brain_storage = await get_shared_storage(brain_name=name)
-            stats = await brain_storage.get_stats(name)
-            results.append(
-                BrainSummary(
-                    id=name,
-                    name=name,
-                    neuron_count=stats.get("neuron_count", 0),
-                    synapse_count=stats.get("synapse_count", 0),
-                    fiber_count=stats.get("fiber_count", 0),
-                    is_active=name == active_name,
-                )
-            )
-        except Exception:
-            logger.debug("Failed to get stats for brain %s", name, exc_info=True)
-            results.append(BrainSummary(id=name, name=name, is_active=name == active_name))
-
-    return results
+    return list(
+        await asyncio.gather(*[_summarize_brain(name, active_name) for name in brain_names])
+    )
 
 
 @router.post(
@@ -387,10 +396,11 @@ async def get_health(
     from neural_memory.unified_config import get_config
 
     brain_name = get_config().current_brain
+    resolved = await _resolved_brain_id(storage, brain_name)
 
     try:
         diag = DiagnosticsEngine(storage)
-        report = await diag.analyze(brain_name)
+        report = await diag.analyze(resolved)
     except Exception as exc:
         logger.warning("Diagnostics failed for brain %s: %s", brain_name, exc)
         return HealthReport(grade="F", purity_score=0.0)
@@ -460,11 +470,12 @@ class TimelineResponse(BaseModel):
 async def get_timeline(
     storage: Annotated[NeuralStorage, Depends(get_storage)],
     limit: int = Query(default=500, ge=1, le=2000),
+    offset: int = Query(default=0, ge=0),
     start: str | None = Query(default=None, description="ISO datetime start"),
     end: str | None = Query(default=None, description="ISO datetime end"),
 ) -> TimelineResponse:
     """Get chronological list of memories for timeline visualization."""
-    neurons = await storage.find_neurons(limit=min(limit, 2000))
+    neurons = await storage.find_neurons(limit=min(offset + limit, 2000))
 
     entries: list[TimelineEntry] = []
     for n in neurons:
@@ -491,10 +502,11 @@ async def get_timeline(
             )
         )
 
-    # Sort by created_at descending
+    # Sort by created_at descending, then page. ``total`` is the number of
+    # entries in the fetched window, which is what the dashboard paginates.
     entries.sort(key=lambda e: e.created_at, reverse=True)
 
-    return TimelineResponse(entries=entries[:limit], total=len(entries))
+    return TimelineResponse(entries=entries[offset : offset + limit], total=len(entries))
 
 
 # ── Daily Stats API ──────────────────────────────────────
@@ -558,6 +570,28 @@ async def get_daily_stats(
         day = f.created_at.strftime("%Y-%m-%d")
         if day in days_map:
             days_map[day].fibers_created += 1
+
+    # Synapse counts were previously left at 0, so the timeline chart drew a
+    # flat series. Cap the scan so a large brain cannot stall the request.
+    getter = getattr(storage, "get_all_synapses", None)
+    if getter is not None:
+        try:
+            raw_synapses = await getter()
+        except Exception:
+            logger.debug("daily stats synapse fetch failed", exc_info=True)
+            raw_synapses = None
+        if isinstance(raw_synapses, list):
+            for synapse in raw_synapses[:2000]:
+                created = getattr(synapse, "created_at", None)
+                if not isinstance(created, datetime):
+                    continue
+                if created.tzinfo is not None:
+                    created = created.astimezone(UTC).replace(tzinfo=None)
+                if created < start or created > end:
+                    continue
+                day = created.strftime("%Y-%m-%d")
+                if day in days_map:
+                    days_map[day].synapses_created += 1
 
     return sorted(days_map.values(), key=lambda e: e.date)
 
@@ -1579,7 +1613,17 @@ async def visualize_memory(
 
     from neural_memory.engine.chart_generator import extract_data_points, generate_chart
 
-    data_points = extract_data_points(neurons, query)
+    class _PublicNeuron:
+        """Neuron view with secrets removed before charting or listing."""
+
+        def __init__(self, neuron: Any) -> None:
+            self.id = getattr(neuron, "id", "")
+            self.content = _mask_sensitive(getattr(neuron, "content", "") or "")
+            self.source_id = getattr(neuron, "source_id", "") or ""
+            self.type = getattr(neuron, "type", "")
+
+    public_neurons = [_PublicNeuron(n) for n in neurons]
+    data_points = extract_data_points(public_neurons, query)
     if not data_points:
         return {
             "query": query,
@@ -1587,11 +1631,11 @@ async def visualize_memory(
             "message": "Found memories but no numeric data to chart.",
             "memories": [
                 {
-                    "id": getattr(n, "id", ""),
-                    "content": str(_mask_sensitive(getattr(n, "content", "") or ""))[:200],
-                    "type": getattr(n, "type", ""),
+                    "id": n.id,
+                    "content": str(n.content)[:200],
+                    "type": n.type,
                 }
-                for n in neurons[:10]
+                for n in public_neurons[:10]
             ],
         }
 
@@ -1616,6 +1660,284 @@ async def visualize_memory(
         result["ascii"] = chart.ascii_chart
 
     return result
+
+
+class RecallRequest(BaseModel):
+    """A recall-playground query."""
+
+    query: str = Field(..., min_length=1, max_length=2000)
+    depth: int | None = Field(default=None, ge=0, le=3)
+    max_tokens: int = Field(default=500, ge=50, le=4000)
+
+
+def _enum_value(value: Any) -> str:
+    raw = getattr(value, "value", value)
+    return "" if raw is None else str(raw)
+
+
+def _iso(value: Any) -> str | None:
+    if value is None:
+        return None
+    if hasattr(value, "isoformat"):
+        return str(value.isoformat())
+    if isinstance(value, str) and value:
+        return value
+    return None
+
+
+@router.get("/projects", summary="List projects in the active brain")
+async def list_dashboard_projects(
+    storage: Annotated[NeuralStorage, Depends(get_storage)],
+) -> dict[str, Any]:
+    """Projects that scope memories, with a typed-memory count for each."""
+    listed: list[Any] = []
+    try:
+        raw = await storage.list_projects(limit=100)
+        if isinstance(raw, list):
+            listed = raw
+    except Exception:
+        logger.debug("list_projects failed", exc_info=True)
+
+    projects: list[dict[str, Any]] = []
+    for proj in listed:
+        count = 0
+        try:
+            memories = await storage.find_typed_memories(project_id=proj.id, limit=1000)
+            if isinstance(memories, list):
+                count = len(memories)
+        except Exception:
+            logger.debug("project memory count failed for %s", getattr(proj, "id", ""), exc_info=True)
+        tags = getattr(proj, "tags", None) or []
+        projects.append(
+            {
+                "id": proj.id,
+                "name": proj.name,
+                "description": _mask_sensitive(getattr(proj, "description", "") or ""),
+                "priority": getattr(proj, "priority", 1.0),
+                "tags": sorted(str(tag) for tag in tags),
+                "memory_count": count,
+                "ongoing": getattr(proj, "end_date", None) is None,
+            }
+        )
+    return {"projects": projects, "total": len(projects)}
+
+
+@router.get("/neuron/{neuron_id}", summary="Neuron detail for the dashboard")
+async def get_neuron_detail(
+    neuron_id: str,
+    storage: Annotated[NeuralStorage, Depends(get_storage)],
+) -> dict[str, Any]:
+    """Content, provenance, and one-hop neighbors for a neuron or memory."""
+    neuron = await storage.get_neuron(neuron_id)
+    if neuron is None or not isinstance(getattr(neuron, "id", None), str):
+        raise HTTPException(status_code=404, detail="Neuron not found")
+
+    outgoing: list[Any] = []
+    incoming: list[Any] = []
+    try:
+        raw_out = await storage.get_synapses(source_id=neuron.id)
+        if isinstance(raw_out, list):
+            outgoing = raw_out
+    except Exception:
+        logger.debug("outgoing synapses failed for %s", neuron.id, exc_info=True)
+    try:
+        raw_in = await storage.get_synapses(target_id=neuron.id)
+        if isinstance(raw_in, list):
+            incoming = raw_in
+    except Exception:
+        logger.debug("incoming synapses failed for %s", neuron.id, exc_info=True)
+
+    seen: set[str] = set()
+    neighbor_rows: list[tuple[str, Any]] = []
+    for synapse in [*outgoing, *incoming]:
+        sid = getattr(synapse, "id", None)
+        if not isinstance(sid, str) or sid in seen:
+            continue
+        seen.add(sid)
+        other = synapse.target_id if synapse.source_id == neuron.id else synapse.source_id
+        if isinstance(other, str):
+            neighbor_rows.append((other, synapse))
+        if len(neighbor_rows) >= 24:
+            break
+
+    neighbor_ids = [nid for nid, _syn in neighbor_rows]
+    batch: dict[str, Any] = {}
+    if neighbor_ids:
+        try:
+            raw_batch = await storage.get_neurons_batch(neighbor_ids)
+            if isinstance(raw_batch, dict):
+                batch = raw_batch
+        except Exception:
+            logger.debug("neighbor batch failed", exc_info=True)
+
+    neighbors = []
+    for nid, synapse in neighbor_rows:
+        other = batch.get(nid)
+        neighbors.append(
+            {
+                "id": nid,
+                "type": _enum_value(getattr(other, "type", "")) if other is not None else "",
+                "content": _mask_sensitive(getattr(other, "content", "") or ""),
+                "synapse_type": _enum_value(getattr(synapse, "type", "")),
+                "weight": getattr(synapse, "weight", 0),
+                "direction": _enum_value(getattr(synapse, "direction", "")),
+            }
+        )
+
+    memory_block: dict[str, Any] | None = None
+    fibers: list[Any] = []
+    finder = getattr(storage, "get_fibers_for_neurons", None)
+    if finder is not None:
+        try:
+            found = await finder([neuron.id])
+            if isinstance(found, list):
+                fibers = found
+        except Exception:
+            logger.debug("fibers for neuron failed", exc_info=True)
+    chosen = next(
+        (fiber for fiber in fibers if getattr(fiber, "anchor_neuron_id", None) == neuron.id),
+        fibers[0] if fibers else None,
+    )
+    typed = None
+    if chosen is not None:
+        try:
+            typed = await storage.get_typed_memory(chosen.id)
+        except Exception:
+            logger.debug("typed memory lookup failed", exc_info=True)
+    if typed is not None and isinstance(getattr(typed, "fiber_id", None), str):
+        project_name = None
+        project_id = getattr(typed, "project_id", None)
+        if isinstance(project_id, str) and project_id:
+            try:
+                project = await storage.get_project(project_id)
+            except Exception:
+                project = None
+            if project is not None and isinstance(getattr(project, "name", None), str):
+                project_name = project.name
+        provenance = getattr(typed, "provenance", None)
+        provenance_block = None
+        if provenance is not None:
+            provenance_block = {
+                "source": str(getattr(provenance, "source", "")),
+                "confidence": _enum_value(getattr(provenance, "confidence", "")),
+                "verified": bool(getattr(provenance, "verified", False)),
+                "created_by": str(getattr(provenance, "created_by", "")),
+            }
+        tags = getattr(typed, "tags", None) or []
+        priority = getattr(typed, "priority", 0)
+        memory_block = {
+            "fiber_id": typed.fiber_id,
+            "memory_type": _enum_value(getattr(typed, "memory_type", "")),
+            "priority": int(getattr(priority, "value", priority) or 0),
+            "tier": str(getattr(typed, "tier", "warm")),
+            "trust_score": getattr(typed, "trust_score", None),
+            "project_id": project_id if isinstance(project_id, str) else None,
+            "project_name": project_name,
+            "tags": sorted(str(tag) for tag in tags),
+            "source": getattr(typed, "source", None),
+            "provenance": provenance_block,
+            "expires_at": _iso(getattr(typed, "expires_at", None)),
+            "summary": _mask_sensitive(getattr(chosen, "summary", "") or ""),
+        }
+
+    return {
+        "id": neuron.id,
+        "type": _enum_value(neuron.type),
+        "content": _mask_sensitive(neuron.content or ""),
+        "created_at": _iso(getattr(neuron, "created_at", None)),
+        "metadata": _mask_sensitive(getattr(neuron, "metadata", None) or {}),
+        "memory": memory_block,
+        "neighbors": neighbors,
+    }
+
+
+@router.post("/recall", summary="Run spreading-activation recall for the playground")
+async def recall_playground(
+    body: RecallRequest,
+    brain: Annotated[Any, Depends(get_brain)],
+    storage: Annotated[NeuralStorage, Depends(get_storage)],
+) -> dict[str, Any]:
+    """Query the active brain and return ranked neurons, not just an answer."""
+    from neural_memory.engine.retrieval import DepthLevel, ReflexPipeline
+
+    pipeline = ReflexPipeline(storage, brain.config)
+    depth = DepthLevel(body.depth) if body.depth is not None else None
+    try:
+        result = await pipeline.query(
+            query=body.query,
+            depth=depth,
+            max_tokens=body.max_tokens,
+        )
+    except Exception:
+        logger.warning("dashboard recall failed (query length %d)", len(body.query), exc_info=True)
+        raise HTTPException(status_code=500, detail="Recall failed") from None
+
+    levels = result.metadata.get("activation_levels") if isinstance(result.metadata, dict) else {}
+    if not isinstance(levels, dict):
+        levels = {}
+    ranked: list[tuple[str, float]] = []
+    for nid, level in levels.items():
+        if isinstance(nid, str) and isinstance(level, (int, float)):
+            ranked.append((nid, float(level)))
+    ranked.sort(key=lambda item: item[1], reverse=True)
+    ranked = ranked[:24]
+
+    batch: dict[str, Any] = {}
+    if ranked:
+        try:
+            raw_batch = await storage.get_neurons_batch([nid for nid, _level in ranked])
+            if isinstance(raw_batch, dict):
+                batch = raw_batch
+        except Exception:
+            logger.debug("recall neuron batch failed", exc_info=True)
+
+    activated = []
+    for nid, level in ranked:
+        neuron = batch.get(nid)
+        activated.append(
+            {
+                "id": nid,
+                "content": _mask_sensitive(getattr(neuron, "content", "") or ""),
+                "type": _enum_value(getattr(neuron, "type", "")) if neuron is not None else "",
+                "activation": round(level, 4),
+            }
+        )
+
+    fibers_out: list[dict[str, str]] = []
+    for fid in list(result.fibers_matched or [])[:12]:
+        if not isinstance(fid, str):
+            continue
+        try:
+            fiber = await storage.get_fiber(fid)
+        except Exception:
+            fiber = None
+        if fiber is None:
+            continue
+        fibers_out.append(
+            {
+                "id": fiber.id,
+                "summary": _mask_sensitive(getattr(fiber, "summary", "") or "") or fiber.id[:20],
+            }
+        )
+
+    context = _mask_sensitive(result.context or "")
+    if len(context) > 2000:
+        context = context[:2000] + "…"
+
+    depth_used = result.depth_used
+    depth_value = int(getattr(depth_used, "value", depth_used))
+
+    return {
+        "query": body.query,
+        "answer": _mask_sensitive(result.answer) if result.answer else None,
+        "confidence": result.confidence,
+        "depth_used": depth_value,
+        "neurons_activated": result.neurons_activated,
+        "latency_ms": result.latency_ms,
+        "context": context,
+        "fibers": fibers_out,
+        "activated": activated,
+    }
 
 
 @router.get("/license", tags=["dashboard"], summary="Current license tier")
