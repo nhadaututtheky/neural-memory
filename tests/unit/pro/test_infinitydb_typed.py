@@ -284,9 +284,7 @@ class TestTypedMemoryPersistence:
         finally:
             await storage2.close()
 
-    async def test_import_brain_restores_typed_memories(
-        self, storage: InfinityDBStorage
-    ) -> None:
+    async def test_import_brain_restores_typed_memories(self, storage: InfinityDBStorage) -> None:
         """Snapshot metadata typed_memories must survive import (migration parity)."""
         from neural_memory.core.brain import BrainSnapshot
         from neural_memory.utils.timeutils import utcnow as _utcnow
