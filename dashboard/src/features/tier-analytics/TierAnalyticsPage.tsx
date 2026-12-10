@@ -1,15 +1,6 @@
 import { useMemo } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
-import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  Tooltip,
-  ResponsiveContainer,
-  Legend,
-} from "recharts"
 import { useTranslation } from "react-i18next"
 import {
   ArrowUp,
@@ -19,7 +10,7 @@ import {
   Lightning,
 } from "@phosphor-icons/react"
 import { useTierAnalytics, useTierHistory, type TierChangeEvent } from "./useTierAnalytics"
-import { TIER_COLORS } from "@/lib/neuron-colors"
+import { TierStrata } from "./TierStrata"
 import { HelpLink, DocsLink } from "@/components/common/HelpLink"
 
 
@@ -98,12 +89,12 @@ export default function TierAnalyticsPage() {
 
   const chartData = useMemo(() => {
     if (!analytics?.breakdown_by_type) return []
-    return Object.entries(analytics.breakdown_by_type).map(([type, tiers]) => ({
-      type,
-      hot: (tiers as Record<string, number>).hot ?? 0,
-      warm: (tiers as Record<string, number>).warm ?? 0,
-      cold: (tiers as Record<string, number>).cold ?? 0,
-    }))
+    return Object.entries(analytics.breakdown_by_type).map(([type, tiers]) => {
+      const hot = (tiers as Record<string, number>).hot ?? 0
+      const warm = (tiers as Record<string, number>).warm ?? 0
+      const cold = (tiers as Record<string, number>).cold ?? 0
+      return { type, hot, warm, cold, total: hot + warm + cold }
+    })
   }, [analytics])
 
   const events: TierChangeEvent[] = history?.events ?? []
@@ -155,32 +146,7 @@ export default function TierAnalyticsPage() {
               </span>
             </p>
           ) : (
-            <ResponsiveContainer width="100%" height={280}>
-              <BarChart data={chartData} margin={{ top: 10, right: 20, bottom: 5, left: 0 }}>
-                <XAxis
-                  dataKey="type"
-                  tick={{ fontSize: 12 }}
-                  stroke="var(--muted-foreground)"
-                />
-                <YAxis
-                  allowDecimals={false}
-                  tick={{ fontSize: 12 }}
-                  stroke="var(--muted-foreground)"
-                />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: "var(--card)",
-                    border: "1px solid var(--border)",
-                    borderRadius: "8px",
-                    fontSize: "13px",
-                  }}
-                />
-                <Legend />
-                <Bar dataKey="hot" name="HOT" fill={TIER_COLORS.hot} radius={[4, 4, 0, 0]} />
-                <Bar dataKey="warm" name="WARM" fill={TIER_COLORS.warm} radius={[4, 4, 0, 0]} />
-                <Bar dataKey="cold" name="COLD" fill={TIER_COLORS.cold} radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
+            <TierStrata rows={chartData} />
           )}
         </CardContent>
       </Card>
