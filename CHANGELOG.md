@@ -7,6 +7,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.65.1] - 2026-12-10
+
+Patch release: dashboard SQLite → InfinityDB migration works on the unified
+storage adapter, and Pro activation rejects invalid keys instead of
+persisting them.
+
+### Fixed
+
+- **Dashboard migration failed on the unified adapter.** `SQLStorage` had no
+  `list_brains()`, so `POST /api/dashboard/storage/migrate` raised
+  `AttributeError` and the UI only showed "Migration failed. Check server
+  logs for details." `BrainOpsMixin.list_brains()` now mirrors the legacy
+  SQLite and InfinityDB adapters, returning
+  `[{"id": ..., "name": ...}]` ordered by creation.
+- **Re-running an InfinityDB migration duplicated data.** The dashboard
+  import now passes the brain name as `target_brain_id`, so
+  `InfinityDBStorage.import_brain()` clears and replaces the brain directory
+  instead of appending a second copy on top of the previous migration.
+- **Invalid Pro keys could persist as Pro.** MCP sync and CLI activation now
+  require `"valid": true` in the `/verify` response before saving the
+  license. Invalid or expired keys are rejected client-side, matching the
+  server's HTTP 403 `{"valid": false}` response.
+- **A stale config save reverted backend switches and license activation.**
+  Long-lived MCP/dashboard processes saved their startup `UnifiedConfig`
+  wholesale, so a later settings save silently rewrote `config.toml` —
+  reverting `storage_backend` to `sqlite` and the license tier to `free`
+  after a switch/activation done by another process. The auto-capture
+  toggle, sync settings/activation, and dashboard sync/embedding settings
+  now reload config from disk (`reload_config_from_disk`) before applying
+  their change.
+
 ## [4.65.0] - 2026-12-09
 
 Dashboard release: a level-of-detail brain for 10,000-neuron graphs, a one-way Markdown mirror, recall filters that actually filter, and `tools/list` halved on stdio.
