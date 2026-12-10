@@ -126,8 +126,8 @@ class VectorCompressor:
         Layout: [min_val:f32][max_val:f32][int8_data:N]
         Total: 8 + dimensions bytes.
         """
-        vmin = float(vector.min())
-        vmax = float(vector.max())
+        vmin = float(np.min(vector))
+        vmax = float(np.max(vector))
         val_range = vmax - vmin
 
         if val_range < 1e-10:
