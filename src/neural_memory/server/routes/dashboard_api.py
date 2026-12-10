@@ -1052,7 +1052,9 @@ async def update_sync_config(
 
     from neural_memory.unified_config import get_config
 
-    config = get_config()
+    # reload=True: saving a stale singleton would revert external changes
+    # (backend switch, license activation) made since server startup.
+    config = get_config(reload=True)
     new_sync = config.sync
 
     hub_url = body.get("hub_url")
@@ -1149,7 +1151,9 @@ async def update_config(body: ConfigUpdateRequest) -> dict[str, Any]:
 
     from neural_memory.unified_config import get_config
 
-    config = get_config()
+    # reload=True: saving a stale singleton would revert external changes
+    # (backend switch, license activation) made since server startup.
+    config = get_config(reload=True)
     new_embedding = config.embedding
 
     if body.embedding is not None:

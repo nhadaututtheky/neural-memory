@@ -466,6 +466,11 @@ class SyncToolHandler:
             if action == "set":
                 from dataclasses import replace as dc_replace
 
+                from neural_memory.unified_config import reload_config_from_disk
+
+                # Reload first so save() below cannot revert external
+                # changes (backend switch, license) made since startup.
+                self.config = reload_config_from_disk(self.config)
                 new_sync = self.config.sync
                 if "enabled" in args:
                     new_sync = dc_replace(new_sync, enabled=bool(args["enabled"]))
@@ -556,6 +561,7 @@ class SyncToolHandler:
 
                         from neural_memory.unified_config import (
                             LicenseConfig,
+                            reload_config_from_disk,
                             set_config,
                         )
                         from neural_memory.utils.timeutils import utcnow
@@ -568,6 +574,10 @@ class SyncToolHandler:
                                 "expires_at": data.get("expires_at", ""),
                             }
                         )
+                        # Reload first so save() cannot revert external
+                        # changes (e.g. a storage backend switch) made
+                        # since this process started.
+                        self.config = reload_config_from_disk(self.config)
                         self.config = _dc_replace(self.config, license=new_license)
                         self.config.save()
                         set_config(self.config)  # Update singleton for REST API

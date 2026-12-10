@@ -1987,6 +1987,25 @@ def set_config(config: UnifiedConfig) -> None:
     _config = config
 
 
+def reload_config_from_disk(config: UnifiedConfig) -> UnifiedConfig:
+    """Re-load ``config`` from its on-disk TOML, falling back to ``config``.
+
+    Long-lived processes (MCP server, dashboard) hold a config singleton
+    loaded at startup. Saving that stale object wholesale would revert
+    changes made meanwhile by other processes (storage backend switch,
+    license activation). Write paths must re-load first, apply their
+    change on the fresh object, and only then save.
+    """
+    try:
+        return UnifiedConfig.load(config.data_dir / "config.toml")
+    except Exception:
+        logging.getLogger(__name__).warning(
+            "Could not reload config from disk; keeping in-memory config",
+            exc_info=True,
+        )
+        return config
+
+
 def _read_legacy_brain(data_dir: Path) -> str | None:
     """Read current_brain from legacy config.json during first-time migration.
 

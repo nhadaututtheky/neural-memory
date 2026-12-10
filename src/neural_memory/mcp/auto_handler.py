@@ -130,7 +130,13 @@ class AutoHandler:
         """Enable or disable auto-capture."""
         from dataclasses import replace
 
-        self.config = replace(self.config, auto=replace(self.config.auto, enabled=enabled))
+        from neural_memory.unified_config import reload_config_from_disk
+
+        # Reload first: this process's singleton may be stale (backend
+        # switch / license activation done by another process). Saving it
+        # wholesale would silently revert those changes.
+        fresh = reload_config_from_disk(self.config)
+        self.config = replace(fresh, auto=replace(fresh.auto, enabled=enabled))
         self.config.save()
         return {
             "enabled": enabled,
