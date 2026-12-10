@@ -1,17 +1,24 @@
 """InfinityDB Typed Memory + Lifecycle + Maturation mixin.
 
-In-memory implementations of TypedMemory CRUD, neuron lifecycle ops,
-and maturation records. All volatile (session-scoped, not persisted).
+Typed memories are persisted to ``typed_memories.json`` in the brain
+directory (write-through on mutation, loaded on open) so a backend switch
+or restart does not lose them. Lifecycle and maturation stores remain
+session-scoped, not persisted.
 """
 
 from __future__ import annotations
 
+import json
+import logging
 import uuid
 from dataclasses import replace
 from datetime import timedelta
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from neural_memory.utils.timeutils import utcnow
+
+logger = logging.getLogger(__name__)
 
 if TYPE_CHECKING:
     from neural_memory.core.memory_types import MemoryType, Priority, TypedMemory
@@ -46,10 +53,139 @@ class InfinityDBTypedMixin:
             raise NotImplementedError
 
         _current_brain_id: str | None
+        _base_dir: Path
 
     def _init_typed_stores(self) -> None:
         self._typed_memories: dict[str, TypedMemory] = {}
         self._maturation_records: dict[str, MaturationRecord] = {}
+
+    # ========== Typed Memory Persistence (typed_memories.json) ==========
+
+    def _typed_store_path(self) -> Path:
+        return self._base_dir / (self._current_brain_id or "default") / "typed_memories.json"
+
+    @staticmethod
+    def _typed_to_dict(tm: TypedMemory) -> dict[str, Any]:
+        prov = tm.provenance
+
+        def _enum_value(value: Any) -> Any:
+            return value.value if hasattr(value, "value") else value
+
+        return {
+            "fiber_id": tm.fiber_id,
+            "memory_type": _enum_value(tm.memory_type),
+            "priority": int(tm.priority),
+            "tier": _enum_value(tm.tier),
+            "provenance": {
+                "source": prov.source,
+                "confidence": _enum_value(prov.confidence),
+                "verified": prov.verified,
+                "verified_at": prov.verified_at.isoformat() if prov.verified_at else None,
+                "created_by": prov.created_by,
+                "last_confirmed": prov.last_confirmed.isoformat() if prov.last_confirmed else None,
+            },
+            "expires_at": tm.expires_at.isoformat() if tm.expires_at else None,
+            "project_id": tm.project_id,
+            "tags": sorted(tm.tags),
+            "metadata": tm.metadata,
+            "created_at": tm.created_at.isoformat(),
+            "trust_score": tm.trust_score,
+            "source": tm.source,
+        }
+
+    @staticmethod
+    def _typed_from_dict(data: dict[str, Any]) -> TypedMemory:
+        """Build a TypedMemory from the export/JSON dict format.
+
+        Shared by snapshot import (``import_brain``) and disk load so both
+        paths interpret older snapshots identically (missing tier → WARM,
+        unknown confidence → MEDIUM).
+        """
+        from datetime import datetime
+
+        from neural_memory.core.memory_types import (
+            Confidence,
+            MemoryTier,
+            MemoryType,
+            Priority,
+            Provenance,
+            TypedMemory,
+        )
+
+        prov_data = data.get("provenance", {}) or {}
+        try:
+            confidence = Confidence(str(prov_data.get("confidence", "medium")))
+        except ValueError:
+            confidence = Confidence.MEDIUM
+        provenance = Provenance(
+            source=str(prov_data.get("source", "import")),
+            confidence=confidence,
+            verified=bool(prov_data.get("verified", False)),
+            verified_at=(
+                datetime.fromisoformat(prov_data["verified_at"])
+                if prov_data.get("verified_at")
+                else None
+            ),
+            created_by=str(prov_data.get("created_by", "import")),
+            last_confirmed=(
+                datetime.fromisoformat(prov_data["last_confirmed"])
+                if prov_data.get("last_confirmed")
+                else None
+            ),
+        )
+        try:
+            tier = MemoryTier(str(data.get("tier", MemoryTier.WARM.value)))
+        except ValueError:
+            tier = MemoryTier.WARM
+        return TypedMemory(
+            fiber_id=str(data["fiber_id"]),
+            memory_type=MemoryType(str(data["memory_type"])),
+            priority=Priority.from_int(int(data.get("priority", Priority.NORMAL.value))),
+            provenance=provenance,
+            expires_at=(
+                datetime.fromisoformat(data["expires_at"]) if data.get("expires_at") else None
+            ),
+            project_id=data.get("project_id"),
+            tags=frozenset(data.get("tags", [])),
+            metadata=data.get("metadata", {}) or {},
+            created_at=(
+                datetime.fromisoformat(data["created_at"]) if data.get("created_at") else utcnow()
+            ),
+            trust_score=data.get("trust_score"),
+            source=data.get("source"),
+            tier=tier,
+        )
+
+    def _persist_typed_memories(self) -> None:
+        """Write-through persistence; failures are logged, never raised."""
+        path = self._typed_store_path()
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            payload = [self._typed_to_dict(tm) for tm in self._typed_memories.values()]
+            tmp = path.with_suffix(".json.tmp")
+            tmp.write_text(json.dumps(payload), encoding="utf-8")
+            tmp.replace(path)
+        except Exception:
+            logger.error("Failed to persist typed memories to %s", path, exc_info=True)
+
+    def _load_typed_memories(self) -> None:
+        """Load persisted typed memories; corrupt file → empty store + error log."""
+        path = self._typed_store_path()
+        if not path.exists():
+            return
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            loaded: dict[str, TypedMemory] = {}
+            for item in data if isinstance(data, list) else []:
+                tm = self._typed_from_dict(item)
+                loaded[tm.fiber_id] = tm
+            self._typed_memories = loaded
+        except Exception:
+            logger.error(
+                "Failed to load typed memories from %s; starting with an empty typed store",
+                path,
+                exc_info=True,
+            )
 
     # ========== Typed Memory CRUD ==========
 
@@ -60,6 +196,7 @@ class InfinityDBTypedMixin:
             raise ValueError(msg)
         tm = replace(typed_memory, fiber_id=fid) if typed_memory.fiber_id != fid else typed_memory
         self._typed_memories[fid] = tm
+        self._persist_typed_memories()
         return fid
 
     async def get_typed_memory(self, fiber_id: str) -> TypedMemory | None:
@@ -124,16 +261,21 @@ class InfinityDBTypedMixin:
             msg = f"Typed memory not found: {typed_memory.fiber_id}"
             raise ValueError(msg)
         self._typed_memories[typed_memory.fiber_id] = typed_memory
+        self._persist_typed_memories()
 
     async def update_typed_memory_source(self, fiber_id: str, source: str) -> bool:
         tm = self._typed_memories.get(fiber_id)
         if tm is None:
             return False
         self._typed_memories[fiber_id] = replace(tm, source=source)
+        self._persist_typed_memories()
         return True
 
     async def delete_typed_memory(self, fiber_id: str) -> bool:
-        return self._typed_memories.pop(fiber_id, None) is not None
+        removed = self._typed_memories.pop(fiber_id, None) is not None
+        if removed:
+            self._persist_typed_memories()
+        return removed
 
     async def get_expired_memories(self, limit: int = 100) -> list[TypedMemory]:
         now = utcnow()
@@ -207,6 +349,7 @@ class InfinityDBTypedMixin:
         self._typed_memories[fiber_id] = replace(
             tm, memory_type=new_type, expires_at=new_exp, metadata=meta
         )
+        self._persist_typed_memories()
         return True
 
     async def get_stale_fiber_count(self, brain_id: str, stale_days: int = 90) -> int:

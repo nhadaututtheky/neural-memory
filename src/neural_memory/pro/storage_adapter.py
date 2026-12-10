@@ -265,6 +265,10 @@ class InfinityDBStorage(
             tier_config=self._tier_config,
         )
         await self._db.open()
+        # Typed memories persist in typed_memories.json (see typed mixin).
+        # Reset first so reopen/clear never resurrects stale entries.
+        self._typed_memories = {}
+        self._load_typed_memories()
 
     async def initialize(self) -> None:
         """Alias for open() — compatibility with dashboard migration code."""
@@ -975,6 +979,27 @@ class InfinityDBStorage(
                     "synapse_ids": fdata.get("synapse_ids", []),
                     "anchor_neuron_id": fdata.get("anchor_neuron_id", ""),
                 },
+            )
+
+        # Typed memories ride in snapshot metadata (parity with the SQLite
+        # importer). Insert directly and persist once, instead of per-item
+        # add_typed_memory write-through.
+        typed_data = (snapshot.metadata or {}).get("typed_memories", []) or []
+        skipped = 0
+        for tm_data in typed_data:
+            try:
+                typed = self._typed_from_dict(tm_data)
+            except (KeyError, TypeError, ValueError) as exc:
+                skipped += 1
+                logger.warning("Skipping invalid typed memory in snapshot: %s", exc)
+                continue
+            self._typed_memories[typed.fiber_id] = typed
+        if typed_data:
+            self._persist_typed_memories()
+            logger.info(
+                "Imported %d typed memories (%d skipped)",
+                len(typed_data) - skipped,
+                skipped,
             )
 
         await self.db.flush()

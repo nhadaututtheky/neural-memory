@@ -236,3 +236,77 @@ class TestKeywordsAndEntities:
         count = await storage.mark_entity_refs_promoted("Rust")
         assert count == 1
         assert await storage.count_entity_refs("Rust") == 0
+
+
+class TestTypedMemoryPersistence:
+    """Typed memories persist to typed_memories.json (survive reopen)."""
+
+    async def test_typed_memories_survive_reopen(
+        self, storage: InfinityDBStorage, tmp_path: Path
+    ) -> None:
+        tm = _make_typed(fid="persist-1", mtype=MemoryType.DECISION, tier="hot")
+        await storage.add_typed_memory(tm)
+        await storage.close()
+
+        reopened = InfinityDBStorage(base_dir=str(tmp_path), brain_id="test")
+        await reopened.open()
+        try:
+            got = await reopened.get_typed_memory("persist-1")
+            assert got is not None
+            assert got.memory_type == MemoryType.DECISION
+            assert got.tier == "hot"
+            grouped = await reopened.count_typed_memories_grouped()
+            assert ("decision", "hot", 1) in grouped
+        finally:
+            await reopened.close()
+
+    async def test_delete_persists(self, storage: InfinityDBStorage, tmp_path: Path) -> None:
+        await storage.add_typed_memory(_make_typed(fid="del-1"))
+        assert await storage.delete_typed_memory("del-1") is True
+        await storage.close()
+
+        reopened = InfinityDBStorage(base_dir=str(tmp_path), brain_id="test")
+        await reopened.open()
+        try:
+            assert await reopened.get_typed_memory("del-1") is None
+        finally:
+            await reopened.close()
+
+    async def test_corrupt_typed_file_falls_back_to_empty(self, tmp_path: Path) -> None:
+        brain_dir = tmp_path / "test"
+        brain_dir.mkdir(parents=True)
+        (brain_dir / "typed_memories.json").write_text("not json [[[", encoding="utf-8")
+
+        storage2 = InfinityDBStorage(base_dir=str(tmp_path), brain_id="test")
+        await storage2.open()
+        try:
+            assert await storage2.find_typed_memories(include_expired=True) == []
+        finally:
+            await storage2.close()
+
+    async def test_import_brain_restores_typed_memories(
+        self, storage: InfinityDBStorage
+    ) -> None:
+        """Snapshot metadata typed_memories must survive import (migration parity)."""
+        from neural_memory.core.brain import BrainSnapshot
+        from neural_memory.utils.timeutils import utcnow as _utcnow
+
+        tm = _make_typed(fid="imported-1", mtype=MemoryType.PREFERENCE, tier="cold")
+        snapshot = BrainSnapshot(
+            brain_id="test",
+            brain_name="test",
+            exported_at=_utcnow(),
+            version="0.1.0",
+            neurons=[],
+            synapses=[],
+            fibers=[],
+            config={},
+            metadata={"typed_memories": [storage._typed_to_dict(tm)]},
+        )
+
+        await storage.import_brain(snapshot, target_brain_id="test")
+
+        got = await storage.get_typed_memory("imported-1")
+        assert got is not None
+        assert got.memory_type == MemoryType.PREFERENCE
+        assert got.tier == "cold"
