@@ -410,3 +410,59 @@ Real SQLiteStorage benchmarks with diverse memory types on Windows 11.
 - **Content**: Diverse generated content from 50 topics × 16 actions × 26 features
 - **Recall runs**: 5 per query (median reported)
 - **Seed**: `random.seed(42)` for reproducibility
+
+
+## Memory Economics Probes (repo-style)
+
+All probes are offline (no LLM). The GC and ablation fixtures are deterministic; recall probes are seeded but noisy across processes, hence repeat 3. Measured 2026-12-22.
+
+### Recall contract probes
+
+Corpus: `scripts/benchmark/probes/recall_contract.json` (14 probes), repeat=3, in-memory brain.
+
+| Mode | Runs | Probe set | Hit rate | Recall@3 | Total tokens | Median tokens | p95 ms |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| default | 42 | all 14 | 1.000 | 0.937 | 2,667 | 70 | 7.81 |
+| deep | 12 | multi-hop (4) | 1.000 | 0.806 | 692 | 64.5 | 6.60 |
+
+The rows cover different probe sets: DEEP runs only on the four multi-hop probes, DEFAULT on all 14, so the aggregate Recall@3 values are not comparable. On the same four multi-hop probes the pinned run gives DEFAULT 0.861 vs DEEP 0.806. Three independent repeat-3 runs gave DEEP 0.958 / 0.861 / 0.819 against DEFAULT 0.903 / 0.903 / 0.736: the direction flips across draws, so a DEEP multi-hop gain is not demonstrated.
+
+Naive keyword-overlap baseline on the same corpus: Recall@3 = 1.000 in every kind (decision, error, instruction, multi-hop, rare identifier). It has no latency or token cost model, so it is a reference point - and on this corpus NM (0.937 default) does not beat it.
+
+Single runs are noisy (deep Recall@3 varies by more than 0.3 across repeats), so gates use `--repeat 3`. The BM25/IDF ablation recommended **baseline**: rare-identifier recall was already 1.000 in all four arms, so this corpus justifies no channel change.
+
+Reproduce:
+```bash
+python scripts/benchmark/recall_contract_probes.py \
+  --probes scripts/benchmark/probes/recall_contract.json --repeat 3 \
+  --output-dir scripts/benchmark/results/recall-contract
+```
+
+### GC probes
+
+`scripts/benchmark/gc_probes.py` builds a labelled fixture: one fiber per garbage class, a protected tombstone, and healthy canonical fibers for the duplicate and paraphrase pairs. It reports per-class precision/recall, protected loss (must be 0), collateral loss and semantic loss. Measured 2026-12-22: 9 fibers scanned, 7 expected garbage, 7 predicted, precision 1.000, recall 1.000, 4 archived, protected loss 0, collateral loss 0, semantic loss 0.
+
+```bash
+python scripts/benchmark/gc_probes.py --output-dir scripts/benchmark/results/memory-economics
+```
+
+### Memory Economics Ablation
+
+`scripts/benchmark/memory_economics_ablation.py` runs each opt-in switch in both arms on the same deterministic fixtures. No external target numbers: a switch is judged by its measured delta.
+
+| Switch | Metric | Off | On | Delta |
+|--------|--------|-----|----|-------|
+| gc_apply | applied | 0 | 4 | +4 |
+| gc_apply | protected_loss | 0 | 0 | 0 |
+| gc_apply | collateral_loss | 0 | 0 | 0 |
+| budget_apply | planned | 3 | 3 | 0 |
+| budget_apply | applied | 0 | 3 | +3 |
+| budget_apply | protected_archived | 0 | 0 | 0 |
+| distill | candidates | 2 | 2 | 0 |
+| distill | rules_created | 0 | 1 | +1 |
+
+The GC and budget arms keep protected and collateral loss at 0 with the switch on. The switches change what is archived or created, not what is classified.
+
+```bash
+python scripts/benchmark/memory_economics_ablation.py --output-dir scripts/benchmark/results/memory-economics
+```

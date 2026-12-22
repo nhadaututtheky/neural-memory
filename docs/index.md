@@ -103,7 +103,7 @@ everything with `nmem doctor`.
 
 ## Three tools are all your agent needs
 
-63 MCP tools are available, but day to day your agent uses three:
+64 MCP tools are available, but day to day your agent uses three:
 
 | Tool | What it does |
 |------|-------------|
@@ -115,7 +115,7 @@ Sessions, context loading, consolidation and habit tracking run in the
 background. A fresh install lists the **standard** set of 10 tools to keep
 token use low; `nmem config tier full` lists all 63
 ([tool tiers](guides/mcp-server.md#tool-tiers)). Check brain health with
-`nmem health` or the dashboard. [All 63 tools →](api/mcp-tools.md)
+`nmem health` or the dashboard. [All 64 tools →](api/mcp-tools.md)
 
 ---
 
@@ -179,7 +179,7 @@ where NeuralMemory is the wrong choice.
 
 ## Free and Pro
 
-The free core is complete: all 63 tools, unlimited memories, fully offline, MIT
+The free core is complete: all 64 tools, unlimited memories, fully offline, MIT
 licensed. **You never have to pay.** Pro is for brains that grow large, when
 keyword recall starts missing related memories and consolidation slows down.
 

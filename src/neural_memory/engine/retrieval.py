@@ -32,6 +32,12 @@ from neural_memory.engine.causal_traversal import (
 )
 from neural_memory.engine.lifecycle import ReinforcementManager
 from neural_memory.engine.query_expansion import expand_via_graph
+from neural_memory.engine.recall_contract import (
+    ContractInput,
+    hops_for_depth,
+    resolve_budget,
+    select_mode,
+)
 from neural_memory.engine.reconstruction import (
     SynthesisMethod,
     format_causal_chain,
@@ -281,6 +287,7 @@ class ReflexPipeline:
         self,
         query: str,
         depth: DepthLevel | None = None,
+        raw_depth: DepthLevel | None = None,
         max_tokens: int | None = None,
         reference_time: datetime | None = None,
         valid_at: datetime | None = None,
@@ -299,6 +306,10 @@ class ReflexPipeline:
         Args:
             query: The query text
             depth: Retrieval depth (auto-detect if None)
+            raw_depth: The caller's original depth argument, if any. Kept
+                separate from ``depth`` so an explicit depth wins over intent
+                rules in the recall contract while the resolved depth still
+                drives the existing pipeline.
             max_tokens: Maximum tokens in context
             reference_time: Reference time for temporal parsing
             simhash_threshold: Per-query SimHash pre-filter override (None = use brain config)
@@ -352,6 +363,24 @@ class ReflexPipeline:
                     depth = rule_depth
             else:
                 depth = rule_depth
+
+        # Recall contract (pre-activation): only explicit depth and intent can
+        # widen the hop ceiling. Sufficiency is unknown here and never assumed.
+        _contract_pre = ContractInput(
+            requested_depth=raw_depth,
+            intent=stimulus.intent.value,
+            sufficient=None,
+            anchor_count=0,
+            intersection_count=0,
+            cascade_exact_exit=False,
+        )
+        _pre_mode, _pre_trigger = select_mode(_contract_pre)
+        _contract_hops = resolve_budget(
+            _pre_mode,
+            resolved_depth=depth,
+            requested_max_tokens=None,
+            config=self._config,
+        ).max_hops
 
         # Item #2 review H3: fast-paths bypass `_filter_by_status`. Skip the
         # fast-paths entirely when caller explicitly opts into a non-default
@@ -673,7 +702,7 @@ class ReflexPipeline:
                             storage=self._storage,
                             activator=self._activator,
                             anchor_sets=anchor_sets,
-                            max_hops=self._depth_to_hops(depth),
+                            max_hops=_contract_hops,
                             anchor_activations=anchor_activations,
                             bm25_query=query if hasattr(self._storage, "text_search") else None,
                         )
@@ -729,7 +758,7 @@ class ReflexPipeline:
             elif strategy == "classic_scoped" and _cascade_scope is not None:
                 activations, intersections = await self._activator.activate_from_multiple(
                     anchor_sets,
-                    max_hops=self._depth_to_hops(depth),
+                    max_hops=_contract_hops,
                     anchor_activations=anchor_activations,
                     warm_activations=self._warm_activations,
                     scope=_cascade_scope,
@@ -739,7 +768,7 @@ class ReflexPipeline:
                 if not activations and any(anchor_sets):
                     activations, intersections = await self._activator.activate_from_multiple(
                         anchor_sets,
-                        max_hops=self._depth_to_hops(depth),
+                        max_hops=_contract_hops,
                         anchor_activations=anchor_activations,
                         warm_activations=self._warm_activations,
                     )
@@ -747,16 +776,27 @@ class ReflexPipeline:
                     _cascade_meta["cascade_stage"] = "full_graph_fallback"
             elif self._use_reflex:
                 # Reflex activation: trail-based through fiber pathways
-                activations, intersections, co_activations = await self._reflex_query(
+                (
+                    _reflex_activations,
+                    _reflex_intersections,
+                    co_activations,
+                ) = await self._reflex_query(
                     anchor_sets,
                     reference_time,
                     anchor_activations=anchor_activations,
                 )
+                # Enforce the pre-activation hop ceiling on every reflex path.
+                activations = {
+                    nid: act
+                    for nid, act in _reflex_activations.items()
+                    if act.hop_distance <= _contract_hops
+                }
+                intersections = [nid for nid in _reflex_intersections if nid in activations]
             else:
                 # Classic spreading activation
                 activations, intersections = await self._activator.activate_from_multiple(
                     anchor_sets,
-                    max_hops=self._depth_to_hops(depth),
+                    max_hops=_contract_hops,
                     anchor_activations=anchor_activations,
                     warm_activations=self._warm_activations,
                 )
@@ -854,6 +894,29 @@ class ReflexPipeline:
             density_scaling=self._config.graph_density_scaling_enabled,
         )
 
+        # Recall contract (post-activation): a failed sufficiency check vetoes
+        # DEEP for every gate. This only records the mode and grants the deep
+        # output budget; hops were already fixed before activation.
+        _intersection_count = len(intersections) + len(co_activations)
+        _post_mode, _post_trigger = select_mode(
+            ContractInput(
+                requested_depth=raw_depth,
+                intent=stimulus.intent.value,
+                sufficient=_sufficiency.sufficient,
+                anchor_count=sum(len(a) for a in anchor_sets),
+                intersection_count=_intersection_count,
+                cascade_exact_exit=_cascade_meta.get("cascade_gate_reason") == "exact_high_margin",
+            )
+        )
+        _cascade_meta["recall_mode"] = _post_mode.value
+        _cascade_meta["deep_trigger"] = _post_trigger.value if _post_trigger else None
+        _cascade_meta["recall_sufficient"] = _sufficiency.sufficient
+        _cascade_meta["recall_anchor_count"] = sum(len(a) for a in anchor_sets)
+        _cascade_meta["recall_intersection_count"] = _intersection_count
+        _cascade_meta["recall_exact_exit"] = (
+            _cascade_meta.get("cascade_gate_reason") == "exact_high_margin"
+        )
+
         if not _sufficiency.sufficient:
             # Dual-process fallback: try familiarity recall before giving up
             if getattr(self._config, "familiarity_fallback_enabled", True):
@@ -874,6 +937,7 @@ class ReflexPipeline:
                     sufficiency_gate=_sufficiency.gate,
                     goal_proximity=_goal_proximity,
                     session_state=_session_state,
+                    max_hops=_contract_hops,
                 )
                 if _fam_result is not None:
                     # Record surfaced fibers from familiarity path
@@ -1743,14 +1807,8 @@ class ReflexPipeline:
         )
 
     def _depth_to_hops(self, depth: DepthLevel) -> int:
-        """Convert depth level to maximum hops."""
-        mapping = {
-            DepthLevel.INSTANT: 1,
-            DepthLevel.CONTEXT: 3,
-            DepthLevel.HABIT: 4,
-            DepthLevel.DEEP: self._config.max_spread_hops,
-        }
-        return mapping.get(depth, 2)
+        """Convert depth level to maximum hops (single source: recall_contract)."""
+        return hops_for_depth(depth, self._config.max_spread_hops)
 
     async def _reflex_query(
         self,
@@ -1933,6 +1991,7 @@ class ReflexPipeline:
         sufficiency_gate: str,
         goal_proximity: dict[str, float] | None = None,
         session_state: SessionState | None = None,
+        max_hops: int | None = None,
     ) -> RetrievalResult | None:
         """Familiarity-based recall — weaker signal, lower confidence.
 
@@ -1987,6 +2046,7 @@ class ReflexPipeline:
                     new_activations, _trace = await self._activator.activate(
                         broader_anchor_ids[:10],
                         min_activation=self._config.activation_threshold * 0.5,
+                        max_hops=max_hops,
                     )
                     if new_activations:
                         query_tokens = set(query.lower().split())
@@ -2103,6 +2163,12 @@ class ReflexPipeline:
                 "query_intent": stimulus.intent.value,
                 "familiarity_fallback": True,
                 "original_gate": sufficiency_gate,
+                "recall_sufficient": False,
+                "recall_anchor_count": sum(len(a) for a in anchor_sets),
+                "recall_intersection_count": 0,
+                "recall_exact_exit": False,
+                "recall_mode": "default",
+                "deep_trigger": None,
                 "phase_timings_ms": phase_timings,
             },
         )

@@ -5,7 +5,56 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [4.66.0] - 2026-12-22
+
+Memory Economics release: two-mode recall contract, write-time admission, unified memory value, atom-preserving compression with lazy rehydration, GC structural report, opt-in budget/adaptive sleep and rule distillation, plus repo probes and an ablation runner.
+
+### Added
+
+- **Two-mode recall contract.** Default recall is capped end-to-end in the MCP
+  handler (HOT, reflex, cross-brain and related sections included); DEEP is
+  deliberate (explicit depth, causal/temporal intent, anchors without
+  intersecting evidence) and gets its own budget. A failed sufficiency check
+  never enables DEEP.
+- **Write-time admission.** `nmem_remember` chooses the permanent store or the
+  24h ephemeral layer from explicit durable intent or content signal; it never
+  rejects, only places. Capture guidance is now 0-2 memories.
+- **Unified memory value.** One structural prior plus a Beta posterior from
+  additive `_used`/`_wasted` counters feeds heat, prune protection and eviction.
+  `nmem_report_outcome` stays optional.
+- **GC structural report (`nmem_gc`).** Classifies expired, superseded,
+  duplicate and tombstoned fibers as structural garbage, and paraphrases,
+  outdated decisions and never-used fibers as semantic suspects. Report-only by
+  default; `action="apply"` archives structural items up to a cap (anchor
+  lifecycle status + `_gc` metadata, never deletion) and skips pinned,
+  high-salience or high-value fibers. Support metadata stays in fiber metadata,
+  so there is no schema change. Also available as the `gc` consolidation
+  strategy, with archiving opt-in via `gc_auto_apply` and bounded by
+  `gc_apply_cap`.
+- **Lazy rehydration for compressed recall.** DEEP recall below 0.5 confidence
+  restores the original content of recalled compressed fibers from compression
+  backups (tiers 1-2) or neuron snapshots (tiers 3-4), bounded to 25% of the
+  context budget. Read-only: storage is never mutated.
+- **Opt-in memory budget.** `plan_budget` ranks memories by net value per token
+  and plans evictions; the `budget` consolidation strategy archives them only
+  with `budget_auto_apply`, capped by `budget_apply_cap`, and never touches
+  HOT/BOUNDARY/reflex/pinned/high-value memories. `adaptive_strategy` can prune
+  workless strategies, and `micro_gc_enabled` adds an event-driven, capped,
+  lock-guarded GC tick.
+- **Rule distillation.** The `distill` consolidation strategy mines rules from
+  recurring tagged memories, accepts one only on a strict held-out accuracy
+  gain (`distill_min_gain`), and decays unreinforced rules by half-life. It is
+  off by default and never deletes evidence fibers.
+- **Memory-economics probes.** 14 repo-style recall probes with a naive
+  keyword baseline, a labelled GC probe reporting protected/collateral loss,
+  and a switch ablation runner. Measured results and what was NOT demonstrated
+  are recorded in `docs/benchmarks.md` and `.rune/plan-memory-economics.md`.
+
+### Fixed
+
+- Template compression that would drop too much evidence is downgraded to the
+  reversible entity-only tier before any backup is written, and the archive
+  tier never clears the anchor's matchable content.
 
 ## [4.65.1] - 2026-12-10
 

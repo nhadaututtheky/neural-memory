@@ -157,7 +157,7 @@ first).
 ## What You Get
 
 <div class="qs-stats qs-reveal">
-  <div class="qs-stat"><span class="qs-stat__value">63</span> MCP tools</div>
+  <div class="qs-stat"><span class="qs-stat__value">64</span> MCP tools</div>
   <div class="qs-stat"><span class="qs-stat__value">11</span> diagnostic checks</div>
   <div class="qs-stat"><span class="qs-stat__value">3</span> auto-installed hooks</div>
   <div class="qs-stat">Semantic search via embeddings</div>

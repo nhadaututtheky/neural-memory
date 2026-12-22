@@ -13,6 +13,7 @@ from neural_memory.core.memory_types import (
     get_decay_rate,
     suggest_memory_type,
 )
+from neural_memory.engine.admission import AdmissionAction, AdmissionDecision, assess_admission
 from neural_memory.engine.encoder import MemoryEncoder
 from neural_memory.engine.hooks import HookEvent
 from neural_memory.mcp.constants import MAX_CONTENT_LENGTH
@@ -26,6 +27,55 @@ if TYPE_CHECKING:
     from neural_memory.unified_config import UnifiedConfig
 
 logger = logging.getLogger(__name__)
+
+
+def apply_admission(
+    args: dict[str, Any],
+    content: str,
+    memory_type: MemoryType,
+    gate_config: Any,
+) -> tuple[dict[str, Any], AdmissionDecision | None]:
+    """Assess write-time admission and, in enforce mode, mark weak content ephemeral.
+
+    Returns the (possibly copied) args and the decision for the response.
+    Never mutates the caller's args and never rejects a memory.
+    """
+    mode = getattr(gate_config, "admission_mode", "off")
+    if mode not in ("advise", "enforce"):
+        return args, None
+    if bool(args.get("ephemeral", False)):
+        return args, None
+
+    raw_min = getattr(gate_config, "admission_min_score", 0.35)
+    try:
+        min_score = max(0.0, min(1.0, float(raw_min)))
+    except (TypeError, ValueError):
+        min_score = 0.35
+
+    tags = args.get("tags")
+    context = args.get("context")
+    priority = args.get("priority")
+    tier = args.get("tier")
+    expires_days = args.get("expires_days")
+
+    decision = assess_admission(
+        content,
+        memory_type=memory_type.value,
+        explicit_type="type" in args,
+        tags=tags if isinstance(tags, list) else None,
+        context=context if isinstance(context, dict) else None,
+        priority=priority if isinstance(priority, int) and not isinstance(priority, bool) else None,
+        tier=tier if isinstance(tier, str) else None,
+        expires_days=(
+            expires_days
+            if isinstance(expires_days, int) and not isinstance(expires_days, bool)
+            else None
+        ),
+        min_score=min_score,
+    )
+    if decision.action is AdmissionAction.EPHEMERAL and mode == "enforce":
+        args = {**args, "ephemeral": True}
+    return args, decision
 
 
 class RememberHandler:
@@ -324,6 +374,14 @@ class RememberHandler:
         else:
             mem_type = suggest_memory_type(content)
 
+        # Write-time admission: weak content becomes ephemeral instead of
+        # permanent. Explicit durable metadata is exempt inside the policy.
+        admission: AdmissionDecision | None = None
+        try:
+            args, admission = apply_admission(args, content, mem_type, self.config.write_gate)
+        except Exception:
+            logger.warning("Admission assessment failed; storing normally", exc_info=True)
+
         # Layer routing: determine save destination (project vs global brain)
         layer_decision = None
         global_storage = None
@@ -358,7 +416,7 @@ class RememberHandler:
             logger.debug("Layer routing failed, using project brain", exc_info=True)
 
         try:
-            return await self._remember_save(
+            result = await self._remember_save(
                 args,
                 content,
                 mem_type,
@@ -379,6 +437,10 @@ class RememberHandler:
                     await global_storage.close()
                 except Exception:
                     logger.debug("Global storage cleanup failed", exc_info=True)
+
+        if admission is not None and isinstance(result, dict):
+            result = {**result, "admission": admission.to_dict()}
+        return result
 
     async def _remember_save(
         self,

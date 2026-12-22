@@ -212,6 +212,9 @@ class InstructionHandler:
             success=success,
             failure_description=note,
         )
+        from neural_memory.engine.memory_value import record_outcome
+
+        updated_meta = record_outcome(updated_meta, success=success)
         await storage.update_fiber_metadata(fiber.id, updated_meta)
 
         return {

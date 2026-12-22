@@ -120,3 +120,16 @@ For coding agents, a conservative default policy is:
 - Do not store every command result.
 - Prefer project-specific brains for project facts.
 - Use JSON or compact MCP output when piping memory back into prompts.
+
+## Write-Time Admission
+
+Weak content is admitted as **ephemeral** (24h TTL, never synced or consolidated) instead of permanent. Explicit durable intent always wins: an explicit durable `type`, a structured `context`, a HOT/COLD tier, or an expiry keeps the memory permanent. Tags and priority alone do NOT exempt content, because the running skill mandates them. Content is scored deterministically (causal/decision/instruction markers, specificity, substance) with penalties for scratch notes and bare questions.
+
+`nmem_remember` responses include an `admission` block (`action`, `score`, `reasons`). Configure it under `[write_gate]`:
+
+```toml
+admission_mode = "enforce"   # off | advise | enforce
+admission_min_score = 0.35
+```
+
+Capture guidance: save durable signals only (0-2 per task), never task progress, file lists, raw logs, or scratch reasoning; pass `ephemeral=true` for scratch.

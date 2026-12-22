@@ -111,12 +111,12 @@ ReflexPipeline (spreading activation → ranked results)
 Context Output (injectable into any LLM)
 ```
 
-Everything is async Python. Storage is pluggable (SQLite default, in-memory for testing). The MCP server exposes 63 tools that any AI assistant can call.
+Everything is async Python. Storage is pluggable (SQLite default, in-memory for testing). The MCP server exposes 64 tools that any AI assistant can call.
 
 ### Numbers
 
 - **1,649 tests** passing
-- **63 MCP tools** (remember, recall, context, train, conflicts, health, habits, ...)
+- **64 MCP tools** (remember, recall, context, train, conflicts, health, habits, ...)
 - **Python 3.11+**, async-first
 - **No LLM API required by default** — encoding uses local NLP (optional LLM enhancement available)
 - **SQLite storage** — no infrastructure required

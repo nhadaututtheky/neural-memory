@@ -54,7 +54,7 @@ Add to `~/.openclaw/openclaw.json`:
 
 On startup the plugin lists the server's tools (`tools/list`) for diagnostics; the agent-facing tool set is the fixed core described below.
 
-The server (4.64) provides **63 tools** in these categories. The default *standard* tier lists only 10 in `tools/list`; every tool stays callable by name:
+The server (4.64) provides **64 tools** in these categories. The default *standard* tier lists only 10 in `tools/list`; every tool stays callable by name:
 
 | Category | Tools |
 |----------|-------|

@@ -386,6 +386,10 @@ class WriteGateConfig:
     auto_capture_min_score: int = 5  # stricter threshold for passive captures
     max_content_length: int = 2000  # reject wall-of-text above this
     reject_generic_filler: bool = True  # reject "done", "ok", "completed" etc.
+    # Write-time admission: weak content becomes ephemeral instead of permanent.
+    # off = no assessment, advise = report only, enforce = set ephemeral=true.
+    admission_mode: str = "enforce"
+    admission_min_score: float = 0.35
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -395,10 +399,19 @@ class WriteGateConfig:
             "auto_capture_min_score": self.auto_capture_min_score,
             "max_content_length": self.max_content_length,
             "reject_generic_filler": self.reject_generic_filler,
+            "admission_mode": self.admission_mode,
+            "admission_min_score": self.admission_min_score,
         }
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> WriteGateConfig:
+        raw_mode = str(data.get("admission_mode", "enforce")).lower().strip()
+        mode = raw_mode if raw_mode in ("off", "advise", "enforce") else "advise"
+        raw_min = data.get("admission_min_score", 0.35)
+        try:
+            min_score = max(0.0, min(1.0, float(raw_min)))
+        except (TypeError, ValueError):
+            min_score = 0.35
         return cls(
             enabled=bool(data.get("enabled", False)),
             min_length=int(data.get("min_length", 30)),
@@ -406,6 +419,8 @@ class WriteGateConfig:
             auto_capture_min_score=int(data.get("auto_capture_min_score", 5)),
             max_content_length=int(data.get("max_content_length", 2000)),
             reject_generic_filler=bool(data.get("reject_generic_filler", True)),
+            admission_mode=mode,
+            admission_min_score=min_score,
         )
 
 
@@ -434,6 +449,10 @@ class MaintenanceConfig:
     expiry_cleanup_enabled: bool = True
     expiry_cleanup_interval_hours: int = 12
     expiry_cleanup_max_per_run: int = 100
+    # Event-driven micro-GC (opt-in, runs on op counter)
+    micro_gc_enabled: bool = False
+    micro_gc_op_threshold: int = 100
+    micro_gc_apply_cap: int = 10
     scheduled_consolidation_enabled: bool = True
     scheduled_consolidation_interval_hours: int = 24
     scheduled_consolidation_strategies: tuple[str, ...] = ("prune", "merge", "enrich")
@@ -499,6 +518,9 @@ class MaintenanceConfig:
             "expiry_cleanup_enabled": self.expiry_cleanup_enabled,
             "expiry_cleanup_interval_hours": self.expiry_cleanup_interval_hours,
             "expiry_cleanup_max_per_run": self.expiry_cleanup_max_per_run,
+            "micro_gc_enabled": self.micro_gc_enabled,
+            "micro_gc_op_threshold": self.micro_gc_op_threshold,
+            "micro_gc_apply_cap": self.micro_gc_apply_cap,
             "scheduled_consolidation_enabled": self.scheduled_consolidation_enabled,
             "scheduled_consolidation_interval_hours": self.scheduled_consolidation_interval_hours,
             "scheduled_consolidation_strategies": list(self.scheduled_consolidation_strategies),
@@ -554,6 +576,9 @@ class MaintenanceConfig:
             expiry_cleanup_enabled=data.get("expiry_cleanup_enabled", True),
             expiry_cleanup_interval_hours=data.get("expiry_cleanup_interval_hours", 12),
             expiry_cleanup_max_per_run=data.get("expiry_cleanup_max_per_run", 100),
+            micro_gc_enabled=data.get("micro_gc_enabled", False),
+            micro_gc_op_threshold=data.get("micro_gc_op_threshold", 100),
+            micro_gc_apply_cap=data.get("micro_gc_apply_cap", 10),
             scheduled_consolidation_enabled=data.get("scheduled_consolidation_enabled", True),
             scheduled_consolidation_interval_hours=data.get(
                 "scheduled_consolidation_interval_hours", 24
@@ -1678,6 +1703,9 @@ class UnifiedConfig:
             f"expiry_cleanup_enabled = {'true' if self.maintenance.expiry_cleanup_enabled else 'false'}",
             f"expiry_cleanup_interval_hours = {self.maintenance.expiry_cleanup_interval_hours}",
             f"expiry_cleanup_max_per_run = {self.maintenance.expiry_cleanup_max_per_run}",
+            f"micro_gc_enabled = {'true' if self.maintenance.micro_gc_enabled else 'false'}",
+            f"micro_gc_op_threshold = {self.maintenance.micro_gc_op_threshold}",
+            f"micro_gc_apply_cap = {self.maintenance.micro_gc_apply_cap}",
             f"scheduled_consolidation_enabled = {'true' if self.maintenance.scheduled_consolidation_enabled else 'false'}",
             f"scheduled_consolidation_interval_hours = {self.maintenance.scheduled_consolidation_interval_hours}",
             f"scheduled_consolidation_strategies = {json.dumps(list(self.maintenance.scheduled_consolidation_strategies))}",

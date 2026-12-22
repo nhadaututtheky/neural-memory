@@ -65,7 +65,7 @@ All tools accept `compact=true` (60-80% fewer tokens) and `token_budget=N`.
 ## Rules
 
 1. Recall before asking.
-2. Save 2-5 memories per completed task — don't batch.
+2. Save durable signals only (0-2 per task) — never pad; use `ephemeral=true` for scratch.
 3. Prefix queries with project name.
 4. Use causal / temporal / relational language, not flat facts.
 5. Recap on session start, process on session end.

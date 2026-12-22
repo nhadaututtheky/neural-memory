@@ -75,6 +75,138 @@ _SENTENCE_RE = re.compile(r"(?<=[.!?])\s+(?=[A-Z\"])")
 
 
 # ---------------------------------------------------------------------------
+# Evidence atoms
+# ---------------------------------------------------------------------------
+
+
+class AtomKind(StrEnum):
+    """Kinds of evidence that compression must not silently drop."""
+
+    TIME = "time"
+    NUMBER = "number"
+    IDENTIFIER = "identifier"
+    NEGATION = "negation"
+    DECISION = "decision"
+    CAUSAL = "causal"
+
+
+@dataclass(frozen=True)
+class Atom:
+    """One evidence atom found in text."""
+
+    kind: AtomKind
+    text: str
+
+
+_TIME_ATOM_RE = re.compile(
+    r"\b(?:\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2})?|\d{4}/\d{1,2}/\d{1,2}|\d{1,2}/\d{1,2}/\d{2,4}"
+    r"|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]* \d{1,2},? \d{4}"
+    r"|\d+\s*(?:days?|hours?|minutes?|weeks?|months?|years?)\b"
+    r"|yesterday|today|tomorrow|last week|next week|last month"
+    r"|hôm nay|ngày mai|tuần trước)\b",
+    re.IGNORECASE,
+)
+_NUMBER_ATOM_RE = re.compile(r"\b(?:\d{1,3}(?:[,.]\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)%?")
+_IDENTIFIER_ATOM_RE = re.compile(
+    r"(?:[A-Za-z]:\\[^\s]+|/(?=[\w./-]*[A-Za-z])[\w./-]+"
+    r"|\b(?=[\w-]*[A-Za-z])[\w-]+\.\w{1,6}\b|\b[A-Z]{2,}[_-]\w+|\b[a-z]+_[a-z_]+\b)"
+)
+_NEGATION_ATOM_RE = re.compile(r"\b(?:not|never|no|without|không|chưa|đừng)\b", re.IGNORECASE)
+_DECISION_ATOM_RE = re.compile(
+    r"\b(?:chose|chosen|decided|rejected|preferred|instead of|quyết định|chọn|thay vì)\b",
+    re.IGNORECASE,
+)
+_CAUSAL_ATOM_RE = re.compile(
+    r"\b(?:because|since|caused|root cause|fixed by|leads to|vì|nguyên nhân)\b",
+    re.IGNORECASE,
+)
+_ATOM_PATTERNS: tuple[tuple[AtomKind, re.Pattern[str]], ...] = (
+    (AtomKind.TIME, _TIME_ATOM_RE),
+    (AtomKind.IDENTIFIER, _IDENTIFIER_ATOM_RE),
+    (AtomKind.NEGATION, _NEGATION_ATOM_RE),
+    (AtomKind.DECISION, _DECISION_ATOM_RE),
+    (AtomKind.CAUSAL, _CAUSAL_ATOM_RE),
+    (AtomKind.NUMBER, _NUMBER_ATOM_RE),
+)
+_PROTECTED_ATOM_KINDS = frozenset(
+    {AtomKind.TIME, AtomKind.IDENTIFIER, AtomKind.DECISION, AtomKind.CAUSAL}
+)
+_MIN_ATOM_PRESERVATION = 0.5
+
+
+def extract_atoms(text: str) -> tuple[Atom, ...]:
+    """Extract evidence atoms, de-duplicated case-insensitively per kind."""
+    if not text:
+        return ()
+    found: list[Atom] = []
+    seen: set[tuple[AtomKind, str]] = set()
+    for kind, pattern in _ATOM_PATTERNS:
+        for match in pattern.finditer(text):
+            key = (kind, match.group(0).lower())
+            if key in seen:
+                continue
+            seen.add(key)
+            found.append(Atom(kind=kind, text=match.group(0)))
+    return tuple(found)
+
+
+def has_protected_atom(text: str) -> bool:
+    """True when the sentence carries time, identifier, negation, decision or causal evidence."""
+    return any(atom.kind in _PROTECTED_ATOM_KINDS for atom in extract_atoms(text))
+
+
+def _contains_atom(haystack: str, needle: str) -> bool:
+    """Token-bounded, case-insensitive atom match (``no`` must not match ``node``)."""
+    if not needle:
+        return False
+    pattern = r"(?<!\w)" + re.escape(needle) + r"(?!\w)"
+    return re.search(pattern, haystack, re.IGNORECASE) is not None
+
+
+def atom_preservation(original: str, compressed: str) -> float:
+    """Fraction of evidence atoms that survived, protected atoms first.
+
+    Matching is token-bounded. When the original has protected atoms the score
+    is their survival rate; otherwise it is the survival rate of all atoms.
+    Returns 1.0 when the original has no atoms.
+    """
+    atoms = extract_atoms(original)
+    if not atoms:
+        return 1.0
+    protected = tuple(atom for atom in atoms if atom.kind in _PROTECTED_ATOM_KINDS)
+    tracked = protected or atoms
+    kept = sum(1 for atom in tracked if _contains_atom(compressed, atom.text))
+    return kept / len(tracked)
+
+
+def gate_compression(
+    target_tier: CompressionTier,
+    preservation: float,
+    *,
+    min_preservation: float = _MIN_ATOM_PRESERVATION,
+) -> CompressionTier:
+    """Downgrade a destructive template if it would drop too much evidence.
+
+    GRAPH_ONLY keeps its tier: the anchor content survives and neuron
+    snapshots are the recovery path. TEMPLATE has no such guarantee.
+    """
+    if target_tier == CompressionTier.TEMPLATE and preservation < min_preservation:
+        return CompressionTier.ENTITY_ONLY
+    return target_tier
+
+
+def graph_only_anchor_content(essence: str | None, original: str) -> str:
+    """Matchable content kept on the anchor at the archive tier.
+
+    Never empty: the anchor is the retrieval entry point, and clearing it
+    makes deep recall unable to spread back into the graph.
+    """
+    if essence:
+        return essence[:160]
+    return (original or "[graph-only]")[:160]
+
+
+# ---------------------------------------------------------------------------
 # Enums & dataclasses
 # ---------------------------------------------------------------------------
 
@@ -281,7 +413,14 @@ def compress_tier1_extractive(
         return content, 0
 
     scored: list[tuple[float, int, str]] = [
-        (compute_entity_density(s, neuron_contents), idx, s) for idx, s in enumerate(sentences)
+        (
+            compute_entity_density(s, neuron_contents)
+            + 0.25 * len(extract_atoms(s))
+            + (1.0 if has_protected_atom(s) else 0.0),
+            idx,
+            s,
+        )
+        for idx, s in enumerate(sentences)
     ]
 
     # Always preserve the first sentence if configured.
@@ -299,6 +438,22 @@ def compress_tier1_extractive(
             top = top[:-1]
         first_entry = scored[first_idx]
         top.append(first_entry)
+
+    # Guarantee one entity-bearing sentence survives the protected bonus when
+    # there is more than one slot: otherwise code-heavy text (versions, paths)
+    # can fill every slot with protected sentences. Never evict the first
+    # sentence that preserve_first_sentence just re-added.
+    if config.tier1_max_sentences >= 2:
+        best_entity = max(scored, key=lambda t: compute_entity_density(t[2], neuron_contents))
+        if compute_entity_density(best_entity[2], neuron_contents) > 0 and best_entity not in top:
+            if len(top) < config.tier1_max_sentences:
+                top.append(best_entity)
+            else:
+                droppable = [t for t in top if first_idx is None or t[1] != first_idx]
+                if droppable:
+                    drop_idx = droppable[-1][1]
+                    top = [t for t in top if t[1] != drop_idx]
+                    top.append(best_entity)
 
     # Reconstruct in original order.
     keep_indices: set[int] = {idx for _, idx, _ in top}
@@ -339,7 +494,11 @@ def compress_tier2_entity_preserving(
 
     for idx, sentence in enumerate(sentences):
         density = compute_entity_density(sentence, neuron_contents)
-        keep = density > config.tier2_min_density or (first_idx is not None and idx == first_idx)
+        keep = (
+            density > config.tier2_min_density
+            or (first_idx is not None and idx == first_idx)
+            or has_protected_atom(sentence)
+        )
         if keep:
             kept_sentences.append(sentence)
             if density > 0:
@@ -358,6 +517,7 @@ def calculate_heat_score(
     priority: int,
     reference_time: datetime,
     config: CompressionConfig,
+    value_score: float | None = None,
 ) -> float:
     """Calculate a heat score for a neuron based on access recency, frequency and priority.
 
@@ -390,6 +550,11 @@ def calculate_heat_score(
         + access_score * config.heat_access_weight
         + priority_score * config.heat_priority_weight
     )
+    if value_score is not None and math.isfinite(value_score):
+        bounded = max(0.0, min(1.0, value_score))
+        # The unified value is the primary signal; heat keeps the recency
+        # shape but no longer decides alone.
+        heat = 0.5 * heat + 0.5 * bounded
     return min(1.0, max(0.0, heat))
 
 
@@ -663,8 +828,37 @@ class CompressionEngine:
                 skip_reason="full_tier_no_compression",
             )
 
+        if target_tier == CompressionTier.TEMPLATE:
+            preservation = atom_preservation(original_content, compressed_content)
+            gated = gate_compression(target_tier, preservation)
+            if gated != target_tier:
+                logger.info(
+                    "Atom preservation %.2f below threshold; downgrading fiber %s to ENTITY_ONLY",
+                    preservation,
+                    fiber.id,
+                )
+                target_tier = gated
+                compressed_content, entities_preserved = compress_tier2_entity_preserving(
+                    original_content, neuron_contents, relations, self._config
+                )
+                compressed_token_count = _token_count(compressed_content)
+
+        # A downgrade can land on the tier the fiber already has. Never upsert a
+        # backup (or write a tier) in that case: the true original would be lost.
+        if target_tier <= current_tier:
+            return CompressionResult(
+                fiber_id=fiber.id,
+                original_tier=fiber.compression_tier,
+                new_tier=fiber.compression_tier,
+                original_token_count=original_token_count,
+                compressed_token_count=original_token_count,
+                entities_preserved=0,
+                backup_created=False,
+                skipped=True,
+                skip_reason="gate_downgraded_to_current_tier",
+            )
+
         # Size guard: skip if compressed content is not smaller than original.
-        # Graph-only tier (empty string) always passes.
         if (
             target_tier != CompressionTier.GRAPH_ONLY
             and compressed_token_count >= original_token_count
@@ -699,15 +893,35 @@ class CompressionEngine:
                 backup_created=False,
             )
 
-        # Persist backup for reversible tiers (1-2).
+        # Persist backup for reversible tiers (1-2). The first backup holds the
+        # true original: a later 1->2 upgrade must extend the tier, not
+        # overwrite the original with already-compressed tier-1 content.
         reversible = target_tier in (CompressionTier.EXTRACTIVE, CompressionTier.ENTITY_ONLY)
         if reversible:
+            backup_content = original_content
+            backup_original_tokens = original_token_count
+            try:
+                existing_backup = await self._storage.get_compression_backup(fiber.id)
+            except NotImplementedError:
+                existing_backup = None
+            except Exception:
+                logger.error(
+                    "Failed to read existing compression backup for fiber %s",
+                    fiber.id,
+                    exc_info=True,
+                )
+                existing_backup = None
+            if existing_backup is not None and existing_backup.get("original_content"):
+                backup_content = str(existing_backup["original_content"])
+                stored_tokens = existing_backup.get("original_token_count")
+                if isinstance(stored_tokens, int) and not isinstance(stored_tokens, bool):
+                    backup_original_tokens = stored_tokens
             try:
                 await self._storage.save_compression_backup(
                     fiber_id=fiber.id,
-                    original_content=original_content,
+                    original_content=backup_content,
                     compression_tier=int(target_tier),
-                    original_token_count=original_token_count,
+                    original_token_count=backup_original_tokens,
                     compressed_token_count=compressed_token_count,
                 )
                 backup_created = True
@@ -717,6 +931,7 @@ class CompressionEngine:
                 )
 
         # Save neuron-level snapshots before destructive tiers (3-4).
+        failed_snapshot_ids: set[str] = set()
         destructive = target_tier in (CompressionTier.TEMPLATE, CompressionTier.GRAPH_ONLY)
         if destructive:
             brain_id = self._storage.current_brain_id or ""
@@ -732,26 +947,38 @@ class CompressionEngine:
                             tier=int(target_tier),
                         )
                     except Exception:
+                        failed_snapshot_ids.add(neuron.id)
                         logger.error(
                             "Failed to save neuron snapshot for neuron %s", neuron.id, exc_info=True
                         )
 
         # Apply compression: update each neuron's content if tier < GRAPH_ONLY,
         # or clear all content for GRAPH_ONLY.
+        anchor_write_failed = False
         if target_tier == CompressionTier.GRAPH_ONLY:
-            for neuron in neurons.values():
-                from dataclasses import replace as dc_replace
+            anchor_keep = graph_only_anchor_content(fiber.essence, original_content)
+            if fiber.anchor_neuron_id in failed_snapshot_ids:
+                # No recovery copy for the anchor: clear nothing at all so the
+                # fiber is not left half-archived at an unchanged tier.
+                anchor_write_failed = True
+            else:
+                for neuron in neurons.values():
+                    from dataclasses import replace as dc_replace
 
-                cleared = dc_replace(neuron, content="[graph-only]")
-                try:
-                    await self._storage.update_neuron(cleared)
-                except Exception:
-                    logger.error(
-                        "Failed to clear neuron %s content for fiber %s",
-                        neuron.id,
-                        fiber.id,
-                        exc_info=True,
-                    )
+                    if neuron.id in failed_snapshot_ids:
+                        # No recovery copy: never clear content.
+                        continue
+                    content = anchor_keep if neuron.id == fiber.anchor_neuron_id else "[graph-only]"
+                    cleared = dc_replace(neuron, content=content)
+                    try:
+                        await self._storage.update_neuron(cleared)
+                    except Exception:
+                        logger.error(
+                            "Failed to clear neuron %s content for fiber %s",
+                            neuron.id,
+                            fiber.id,
+                            exc_info=True,
+                        )
         elif target_tier in (
             CompressionTier.TEMPLATE,
             CompressionTier.ENTITY_ONLY,
@@ -761,7 +988,9 @@ class CompressionEngine:
             # anchor neuron and truncate non-anchor neurons.
             anchor_id = fiber.anchor_neuron_id
             anchor_neuron = neurons.get(anchor_id)
-            if anchor_neuron is not None:
+            if anchor_neuron is not None and anchor_neuron.id in failed_snapshot_ids:
+                anchor_write_failed = True
+            elif anchor_neuron is not None:
                 from dataclasses import replace as dc_replace
 
                 updated_anchor = dc_replace(anchor_neuron, content=compressed_content)
@@ -774,6 +1003,21 @@ class CompressionEngine:
                         fiber.id,
                         exc_info=True,
                     )
+
+        # A failed anchor snapshot means no recovery copy: leave the fiber tier
+        # untouched so a later pass retries instead of hiding the failure.
+        if anchor_write_failed:
+            return CompressionResult(
+                fiber_id=fiber.id,
+                original_tier=fiber.compression_tier,
+                new_tier=fiber.compression_tier,
+                original_token_count=original_token_count,
+                compressed_token_count=compressed_token_count,
+                entities_preserved=entities_preserved,
+                backup_created=backup_created,
+                skipped=True,
+                skip_reason="anchor_snapshot_failed",
+            )
 
         # Update fiber's compression_tier in storage.
         from dataclasses import replace as dc_replace
@@ -793,6 +1037,32 @@ class CompressionEngine:
             entities_preserved=entities_preserved,
             backup_created=backup_created,
         )
+
+    async def get_recovered_content(self, fiber_id: str) -> str | None:
+        """Return the original content of a compressed fiber without mutating storage.
+
+        Backups (tiers 1-2) win; otherwise neuron snapshots (tiers 3-4) are
+        concatenated. Used for lazy rehydration on recall.
+        """
+        try:
+            backup: dict[str, Any] | None = await self._storage.get_compression_backup(fiber_id)
+        except NotImplementedError:
+            backup = None
+        if backup is not None and backup.get("original_content"):
+            return str(backup["original_content"])
+
+        fiber = await self._storage.get_fiber(fiber_id)
+        if fiber is None:
+            return None
+        parts: list[str] = []
+        for neuron_id in fiber.neuron_ids:
+            try:
+                snapshot: dict[str, Any] | None = await self._storage.get_neuron_snapshot(neuron_id)
+            except NotImplementedError:
+                continue
+            if snapshot is not None and snapshot.get("original_content"):
+                parts.append(str(snapshot["original_content"]))
+        return "\n".join(parts) if parts else None
 
     async def decompress_fiber(self, fiber_id: str) -> bool:
         """Restore a fiber's original content from its compression backup.

@@ -3,11 +3,22 @@
 from __future__ import annotations
 
 import logging
+from dataclasses import is_dataclass
+from dataclasses import replace as dc_replace
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
+from neural_memory.core.brain import BrainConfig
 from neural_memory.core.memory_types import MemoryType
 from neural_memory.engine.hooks import HookEvent
+from neural_memory.engine.recall_contract import (
+    ContextPiece,
+    ContractInput,
+    apply_context_contract,
+    estimate_tokens,
+    resolve_budget,
+    select_mode,
+)
 from neural_memory.engine.result_filters import (
     VALID_RECALL_TIERS,
     apply_prefer_recent,
@@ -27,10 +38,246 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
+# Fail-closed character cap if the contract itself raises (~1.2K tokens).
+_EMERGENCY_CHAR_CAP = 4_800
+
 
 async def _rerank_by_recency(fiber_ids: list[str], storage: Any) -> list[str]:
     """Newest-first fiber ids. Kept for callers that imported this name."""
     return await rerank_fiber_ids_by_recency(fiber_ids, storage)
+
+
+def _format_item_text(item: Any) -> str:
+    """Render one optimized context item exactly like the legacy output."""
+    prefix = ""
+    if getattr(item, "tier", "") == "hot":
+        prefix = "[HOT] "
+    if getattr(item, "unreliable", False):
+        prefix += "[UNRELIABLE] "
+    suffix = ""
+    confidence = getattr(item, "confidence", None)
+    if confidence is not None and confidence < 1.0:
+        suffix = f" (confidence: {confidence:.0%})"
+    return f"- {prefix}{item.content}{suffix}"
+
+
+def _optimized_context_pieces(
+    items: Any,
+    *,
+    corrections_text: str = "",
+    topic_context_text: str = "",
+    signals_text: str = "",
+    session_summary_text: str = "",
+    ghost_items: Any = (),
+    include_ghosts: bool = True,
+) -> list[ContextPiece]:
+    """Flatten the final context into whole, ordered pieces.
+
+    Display order is preserved. Priorities encode the drop order: HOT fibers
+    survive longest, proactive blocks and faded memories go first.
+    """
+    pieces: list[ContextPiece] = []
+    for text, kind, priority in (
+        (session_summary_text, "proactive", 30),
+        (signals_text, "proactive", 35),
+        (topic_context_text, "proactive", 40),
+        (corrections_text, "corrections", 50),
+    ):
+        if text:
+            pieces.append(
+                ContextPiece(text=text, kind=kind, priority=priority, tokens=estimate_tokens(text))
+            )
+
+    for item in items:
+        if getattr(item, "fidelity_level", "full") == "ghost":
+            continue
+        text = _format_item_text(item)
+        is_hot = getattr(item, "tier", "") == "hot"
+        pieces.append(
+            ContextPiece(
+                text=text,
+                kind="hot" if is_hot else "fiber",
+                priority=80 if is_hot else 90,
+                tokens=estimate_tokens(text),
+            )
+        )
+
+    if include_ghosts and ghost_items:
+        parts: list[str] = []
+        for item in ghost_items:
+            if getattr(item, "superseded_by", ""):
+                parts.append(f"- [OUTDATED] {item.content} → See: {item.superseded_by}")
+            else:
+                parts.append(f"- {item.content}")
+        ghost_text = "\n--- faded memories (use recall key to restore) ---\n" + "\n".join(parts)
+        pieces.append(
+            ContextPiece(
+                text=ghost_text, kind="ghost", priority=20, tokens=estimate_tokens(ghost_text)
+            )
+        )
+    return pieces
+
+
+def _contract_input_from_result(result: Any, *, raw_depth: Any) -> ContractInput:
+    """Derive contract inputs from a RetrievalResult.
+
+    ``raw_depth`` is the caller's original argument so an explicit depth wins
+    over intent rules. The pipeline records the post-gate truth in metadata;
+    when it is absent (older/fallback paths) we infer conservatively.
+    """
+    metadata = getattr(result, "metadata", {}) or {}
+    requested = None
+    if isinstance(raw_depth, int) and not isinstance(raw_depth, bool):
+        try:
+            requested = DepthLevel(raw_depth)
+        except ValueError:
+            requested = None
+
+    sufficient_raw = metadata.get("recall_sufficient")
+    if isinstance(sufficient_raw, bool):
+        sufficient = sufficient_raw
+    else:
+        sufficient = getattr(result, "synthesis_method", "single") != "insufficient_signal"
+
+    exact_raw = metadata.get("recall_exact_exit")
+    exact = (
+        exact_raw
+        if isinstance(exact_raw, bool)
+        else metadata.get("cascade_gate_reason") == "exact_high_margin"
+    )
+    return ContractInput(
+        requested_depth=requested,
+        intent=str(metadata.get("query_intent", "")),
+        sufficient=sufficient,
+        anchor_count=_as_int(metadata.get("recall_anchor_count", metadata.get("anchors_found", 0))),
+        intersection_count=_as_int(
+            metadata.get("recall_intersection_count", metadata.get("intersections", 0))
+        ),
+        cascade_exact_exit=exact,
+    )
+
+
+def _as_int(value: Any) -> int:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return 0
+    return int(value)
+
+
+def _split_context_items(text: str) -> list[str]:
+    """Split rendered recall context into whole items.
+
+    Bullet lines start a new item; headers and blank lines stay attached to
+    the following item. This keeps every fiber/HOT/global block droppable as
+    a unit instead of cutting through the middle of a joined answer.
+    """
+    if not isinstance(text, str) or not text:
+        return []
+    items: list[str] = []
+    current: list[str] = []
+    for line in text.splitlines():
+        if line.startswith("- ") and current:
+            items.append("\n".join(current))
+            current = [line]
+        elif not line.strip() and current:
+            items.append("\n".join(current))
+            current = []
+        else:
+            current.append(line)
+    if current:
+        items.append("\n".join(current))
+    return [item for item in items if item.strip()]
+
+
+def _recall_pieces(text: str) -> list[ContextPiece]:
+    """Whole-item pieces for an already rendered recall answer."""
+    pieces: list[ContextPiece] = []
+    for position, item in enumerate(_split_context_items(text)):
+        if item.startswith("[global]"):
+            priority = 30
+        elif item.startswith("--- faded memories"):
+            priority = 20
+        elif position == 0:
+            priority = 70
+        else:
+            priority = 60
+        pieces.append(
+            ContextPiece(text=item, kind="answer", priority=priority, tokens=estimate_tokens(item))
+        )
+    return pieces
+
+
+def _hot_memory_limit(config: Any) -> int:
+    """Effective HOT injection limit, bounded by the absolute constant."""
+    configured = getattr(config, "max_hot_context_memories", 10)
+    if isinstance(configured, bool) or not isinstance(configured, (int, float)):
+        configured = 10
+    return max(0, min(int(configured), MAX_HOT_CONTEXT_MEMORIES))
+
+
+# Lazy rehydration (Phase 4): only DEEP recall below this confidence pays for
+# reading compression backups, and it may spend at most this share of the
+# context budget (hard-capped) so the answer itself is never starved.
+_REHYDRATE_CONFIDENCE_BELOW = 0.5
+_REHYDRATE_MAX_TOKENS = 2_000
+_REHYDRATE_BUDGET_SHARE = 0.25
+
+
+async def _rehydration_pieces(
+    storage: Any,
+    fiber_ids: list[str],
+    *,
+    max_tokens: int,
+) -> list[ContextPiece]:
+    """Recover compressed fiber content as whole context pieces, read-only.
+
+    Backups (reversible tiers 1-2) win over neuron snapshots (tiers 3-4).
+    Storage is never mutated and the fiber's compression tier is untouched.
+    Returns an empty list when nothing is recoverable or the budget is spent.
+    """
+    from neural_memory.engine.compression import CompressionEngine
+
+    if max_tokens <= 0 or not fiber_ids:
+        return []
+    engine = CompressionEngine(storage)
+    pieces: list[ContextPiece] = []
+    remaining = max_tokens
+    seen: set[str] = set()
+    for fiber_id in fiber_ids:
+        if remaining <= 0:
+            break
+        if not isinstance(fiber_id, str) or fiber_id in seen:
+            continue
+        seen.add(fiber_id)
+        try:
+            fiber = await storage.get_fiber(fiber_id)
+        except Exception:
+            logger.debug("Rehydration lookup failed for fiber %s", fiber_id, exc_info=True)
+            continue
+        tier = getattr(fiber, "compression_tier", 0) if fiber is not None else 0
+        if not isinstance(tier, int) or tier <= 0:
+            continue
+        try:
+            recovered = await engine.get_recovered_content(fiber_id)
+        except Exception:
+            logger.debug("Rehydration failed for fiber %s", fiber_id, exc_info=True)
+            continue
+        if not recovered:
+            continue
+        text = f"- [REHYDRATED] {recovered}"
+        tokens = estimate_tokens(text)
+        if tokens > remaining:
+            # Proportional cut, then shrink until the estimate fits: the word
+            # estimate (1.3 tokens/word) can still overshoot a char-based cut.
+            text = text[: max(1, int(len(text) * remaining / tokens))]
+            tokens = estimate_tokens(text)
+            while tokens > remaining and len(text) > 1:
+                text = text[: len(text) * 9 // 10]
+                tokens = estimate_tokens(text)
+        if not text.strip() or tokens <= 0:
+            continue
+        pieces.append(ContextPiece(text=text, kind="rehydrated", priority=65, tokens=tokens))
+        remaining -= tokens
+    return pieces
 
 
 class RecallHandler:
@@ -150,6 +397,45 @@ class RecallHandler:
 
         return None, None
 
+    async def _cap_cross_brain_response(
+        self, response: dict[str, Any], args: dict[str, Any]
+    ) -> dict[str, Any]:
+        """Apply the recall contract to a merged cross-brain response.
+
+        Cross-brain recall returns a plain dict and used to bypass every cap,
+        with up to 5 brains x 10K tokens escaping the budget.
+        """
+        text = response.get("answer") or response.get("context") or ""
+        if not isinstance(text, str) or not text:
+            return response
+        try:
+            storage = await self.get_storage()
+            brain = await storage.get_brain(storage.brain_id) if storage.brain_id else None
+            config = brain.config if brain else BrainConfig()
+        except Exception:
+            config = BrainConfig()
+        contracted = apply_context_contract(
+            [ContextPiece(text=text, kind="answer", priority=100, tokens=estimate_tokens(text))],
+            contract_input=ContractInput(None, "", True, 0, 0, False),
+            resolved_depth=DepthLevel.CONTEXT,
+            requested_max_tokens=args.get("max_tokens"),
+            config=config,
+        )
+        capped = dict(response)
+        if "answer" in capped:
+            capped["answer"] = contracted.text
+        else:
+            capped["context"] = contracted.text
+        capped.update(
+            {
+                "recall_mode": contracted.mode.value,
+                "context_tokens": contracted.tokens,
+                "context_dropped_tokens": contracted.dropped_tokens,
+                "context_truncated": contracted.truncated,
+            }
+        )
+        return capped
+
     async def _recall(self, args: dict[str, Any]) -> dict[str, Any]:
         """Query memories via spreading activation."""
         from neural_memory.mcp.tool_handler_utils import (
@@ -162,12 +448,14 @@ class RecallHandler:
         if args.get("layer") == "global":
             from neural_memory.unified_config import GLOBAL_BRAIN_NAME
 
-            return await self._cross_brain_recall(args, [GLOBAL_BRAIN_NAME])
+            cross_response = await self._cross_brain_recall(args, [GLOBAL_BRAIN_NAME])
+            return await self._cap_cross_brain_response(cross_response, args)
 
         # Cross-brain recall: early return if brains parameter is provided
         brain_names = args.get("brains")
         if brain_names and isinstance(brain_names, list) and len(brain_names) > 0:
-            return await self._cross_brain_recall(args, brain_names)
+            cross_response = await self._cross_brain_recall(args, brain_names)
+            return await self._cap_cross_brain_response(cross_response, args)
 
         storage = await self.get_storage()
         try:
@@ -382,10 +670,19 @@ class RecallHandler:
             except Exception:
                 logger.debug("Warm-start SSC-lite failed, proceeding cold", exc_info=True)
 
+        _pipeline_max_tokens = max_tokens
+        if "max_tokens" not in args:
+            _pipeline_max_tokens = (
+                brain.config.deep_recall_token_cap
+                if depth is DepthLevel.DEEP
+                else brain.config.default_recall_token_cap
+            )
+
         result = await pipeline.query(
             query=effective_query,
             depth=depth,
-            max_tokens=max_tokens,
+            raw_depth=depth if "depth" in args else None,
+            max_tokens=_pipeline_max_tokens,
             reference_time=utcnow(),
             valid_at=valid_at,
             tags=tags,
@@ -644,6 +941,55 @@ class RecallHandler:
             except Exception:
                 logger.debug("prefer_recent rerank failed, keeping default order", exc_info=True)
 
+        # Recall contract: cap the final associative context end-to-end, after
+        # every merge/rebuild point (budget reformat, global merge, prefer_recent).
+        contracted = None
+        if recall_mode != "exact":
+            contract_input = _contract_input_from_result(result, raw_depth=args.get("depth"))
+            # Lazy rehydration (Phase 4): DEEP mode + low-confidence result only.
+            rehydrated: list[ContextPiece] = []
+            if result.fibers_matched and result.confidence < _REHYDRATE_CONFIDENCE_BELOW:
+                try:
+                    contract_mode, _ = select_mode(contract_input)
+                    contract_budget = resolve_budget(
+                        contract_mode,
+                        resolved_depth=result.depth_used,
+                        requested_max_tokens=args.get("max_tokens"),
+                        config=brain.config if brain else BrainConfig(),
+                    )
+                    if contract_budget.allow_rehydrate:
+                        rehydrated = await _rehydration_pieces(
+                            storage,
+                            list(result.fibers_matched),
+                            max_tokens=min(
+                                _REHYDRATE_MAX_TOKENS,
+                                int(contract_budget.max_context_tokens * _REHYDRATE_BUDGET_SHARE),
+                            ),
+                        )
+                except Exception:
+                    logger.debug("Rehydration pass failed", exc_info=True)
+            try:
+                contracted = apply_context_contract(
+                    [*_recall_pieces(result.context or ""), *rehydrated],
+                    contract_input=contract_input,
+                    resolved_depth=result.depth_used,
+                    requested_max_tokens=args.get("max_tokens"),
+                    config=brain.config if brain else BrainConfig(),
+                )
+                if isinstance(result.context, str) and is_dataclass(result):
+                    result = dc_replace(result, context=contracted.text)
+            except Exception:
+                logger.warning(
+                    "Recall contract application failed; applying emergency cap",
+                    exc_info=True,
+                )
+                text = getattr(result, "context", "")
+                if isinstance(text, str):
+                    try:
+                        result = dc_replace(result, context=text[:_EMERGENCY_CHAR_CAP])
+                    except TypeError:
+                        result.context = text[:_EMERGENCY_CHAR_CAP]
+
         # Exact mode: return raw neuron contents without truncation
         if recall_mode == "exact" and result.fibers_matched:
             exact_items: list[dict[str, Any]] = []
@@ -710,6 +1056,15 @@ class RecallHandler:
                 "fibers_matched": result.fibers_matched,
                 "depth_used": result.depth_used.value,
                 "tokens_used": result.tokens_used,
+                "recall_mode": contracted.mode.value if contracted else "default",
+                "deep_trigger": (
+                    contracted.deep_trigger.value
+                    if contracted and contracted.deep_trigger
+                    else None
+                ),
+                "context_tokens": contracted.tokens if contracted else 0,
+                "context_dropped_tokens": contracted.dropped_tokens if contracted else 0,
+                "context_truncated": contracted.truncated if contracted else False,
             }
 
         if project_scope is not None:
@@ -1142,10 +1497,11 @@ class RecallHandler:
         context_domain = args.get("domain")
         if context_domain and isinstance(context_domain, str):
             context_domain = context_domain.lower().strip()[:50]
+        brain_obj = await storage.get_brain(storage.brain_id) if storage.brain_id else None
+        brain_config = brain_obj.config if brain_obj else None
         try:
-            hot_memories = await storage.find_typed_memories(
-                tier="hot", limit=MAX_HOT_CONTEXT_MEMORIES
-            )
+            hot_limit = _hot_memory_limit(brain_config or BrainConfig())
+            hot_memories = await storage.find_typed_memories(tier="hot", limit=hot_limit)
             for tm in hot_memories:
                 if tm.fiber_id in existing_ids:
                     continue
@@ -1160,10 +1516,10 @@ class RecallHandler:
                 if hot_fiber:
                     fibers.append(hot_fiber)
                     existing_ids.add(tm.fiber_id)
-            if len(hot_memories) >= MAX_HOT_CONTEXT_MEMORIES:
+            if hot_limit > 0 and len(hot_memories) >= hot_limit:
                 logger.warning(
                     "HOT memory limit reached (%d) — some HOT memories may be excluded from context",
-                    MAX_HOT_CONTEXT_MEMORIES,
+                    hot_limit,
                 )
         except Exception:
             logger.warning("HOT memory injection failed — tier filter unavailable", exc_info=True)
@@ -1198,10 +1554,10 @@ class RecallHandler:
                 max_tokens = 4000
         except (TypeError, ValueError, AttributeError):
             max_tokens = 4000
-        # Pass fidelity config — fetch from storage brain (BrainConfig has fidelity fields)
-        # BrainSettings (self.config.brain) does NOT have fidelity fields
-        brain_obj = await storage.get_brain(storage.brain_id) if storage.brain_id else None
-        brain_config = brain_obj.config if brain_obj else None
+        # Fidelity config comes from the stored brain (BrainConfig), not from
+        # BrainSettings: the latter does not carry fidelity or contract fields.
+        if brain_config is None:
+            brain_config = BrainConfig()
 
         # Build embed_fn for anisotropic compression (if embedding enabled)
         embed_fn = None
@@ -1233,73 +1589,28 @@ class RecallHandler:
 
         include_ghosts = args.get("include_ghosts", True)
 
-        if plan.items:
-            # Separate ghost items from non-ghost items
-            non_ghost = [item for item in plan.items if item.fidelity_level != "ghost"]
-            ghost_items = [item for item in plan.items if item.fidelity_level == "ghost"]
+        non_ghost = [item for item in plan.items if item.fidelity_level != "ghost"]
+        ghost_items = [item for item in plan.items if item.fidelity_level == "ghost"]
+        pieces = _optimized_context_pieces(
+            non_ghost,
+            corrections_text=corrections_text,
+            topic_context_text=topic_context_text,
+            signals_text=signals_text,
+            session_summary_text=session_summary_text,
+            ghost_items=ghost_items,
+            include_ghosts=include_ghosts,
+        )
+        contracted_context = apply_context_contract(
+            pieces,
+            contract_input=ContractInput(None, "", True, 0, 0, False),
+            resolved_depth=DepthLevel.CONTEXT,
+            requested_max_tokens=args.get("max_tokens"),
+            config=brain_config,
+        )
+        context_text = contracted_context.text or "No context available."
 
-            context_parts = []
-            for item in non_ghost:
-                prefix = ""
-                if item.tier == "hot":
-                    prefix = "[HOT] "
-                if item.unreliable:
-                    prefix += "[UNRELIABLE] "
-                suffix = ""
-                if item.confidence is not None and item.confidence < 1.0:
-                    suffix = f" (confidence: {item.confidence:.0%})"
-                context_parts.append(f"- {prefix}{item.content}{suffix}")
-            context_text = "\n".join(context_parts) if context_parts else ""
-
-            # Append ghost section if enabled and ghosts exist
-            if include_ghosts and ghost_items:
-                ghost_parts = []
-                for item in ghost_items:
-                    if item.superseded_by:
-                        ghost_parts.append(
-                            f"- [OUTDATED] {item.content} → See: {item.superseded_by}"
-                        )
-                    else:
-                        ghost_parts.append(f"- {item.content}")
-                ghost_section = "\n--- faded memories (use recall key to restore) ---\n"
-                ghost_section += "\n".join(ghost_parts)
-                context_text = (
-                    (context_text + "\n" + ghost_section) if context_text else ghost_section
-                )
-
-            # Prepend corrections section (cross-session learning)
-            if corrections_text:
-                context_text = (
-                    corrections_text + "\n" + context_text if context_text else corrections_text
-                )
-
-            # A8 Phase 2: Prepend proactive context sections
-            # Order: session summary → signals → topic context → corrections → main context
-            if topic_context_text:
-                context_text = (
-                    topic_context_text + "\n" + context_text if context_text else topic_context_text
-                )
-            if signals_text:
-                context_text = signals_text + "\n" + context_text if context_text else signals_text
-            if session_summary_text:
-                context_text = (
-                    session_summary_text + "\n" + context_text
-                    if context_text
-                    else session_summary_text
-                )
-
-            if not context_text:
-                context_text = "No context available."
-        else:
-            parts = [
-                p
-                for p in [session_summary_text, signals_text, topic_context_text, corrections_text]
-                if p
-            ]
-            context_text = "\n".join(parts) if parts else "No context available."
-
-        # Track ghost shown timestamps (only if ghosts were actually shown)
-        if include_ghosts and plan.ghost_fiber_ids:
+        # Track ghost shown timestamps only for ghosts that survived the cap
+        if include_ghosts and plan.ghost_fiber_ids and "ghost" in contracted_context.kept_kinds:
             try:
                 from neural_memory.utils.timeutils import utcnow as _utcnow
 
@@ -1311,15 +1622,19 @@ class RecallHandler:
 
         await self._record_tool_action("context")
 
-        # Count HOT memories in final output
-        hot_count = sum(1 for item in plan.items if item.tier == "hot")
+        # Count only what survived the cap
+        hot_count = contracted_context.kept_kinds.count("hot")
+        fiber_count = sum(1 for kind in contracted_context.kept_kinds if kind in ("fiber", "hot"))
 
         response: dict[str, Any] = {
             "context": context_text,
-            "count": len(plan.items),
-            "tokens_used": plan.total_tokens,
-            "token_budget": max_tokens,
+            "count": fiber_count,
+            "tokens_used": contracted_context.tokens,
+            "token_budget": contracted_context.max_context_tokens,
             "hot_memories_injected": hot_count,
+            "recall_mode": contracted_context.mode.value,
+            "context_dropped_tokens": contracted_context.dropped_tokens,
+            "context_truncated": contracted_context.truncated,
         }
         if project_scope is not None:
             response["project_scope"] = project_scope.summary()

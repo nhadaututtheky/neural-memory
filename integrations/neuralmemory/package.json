@@ -1,6 +1,6 @@
 {
   "name": "neuralmemory",
-  "version": "1.18.0",
+  "version": "1.19.0",
   "description": "NeuralMemory plugin for OpenClaw — brain-inspired persistent memory for AI agents",
   "type": "module",
   "main": "dist/index.js",

@@ -112,10 +112,19 @@ class ScheduledConsolidationHandler:
             ConsolidationStrategy,
         )
         from neural_memory.engine.consolidation_delta import run_with_delta
+        from neural_memory.utils.consolidation_lock import (
+            acquire_consolidation_lock,
+            release_consolidation_lock,
+        )
 
+        brain_id = ""
         try:
             storage = await self.get_storage()
             brain_id = _require_brain_id(storage)
+            if not acquire_consolidation_lock(brain_id):
+                logger.info("Scheduled consolidation skipped: another agent or GC pass is running")
+                brain_id = ""
+                return
             strategies = [ConsolidationStrategy(s) for s in cfg.scheduled_consolidation_strategies]
 
             self._last_consolidation_at = utcnow()
@@ -144,6 +153,9 @@ class ScheduledConsolidationHandler:
                 )
         except Exception:
             logger.error("Scheduled consolidation failed", exc_info=True)
+        finally:
+            if brain_id:
+                release_consolidation_lock(brain_id)
 
     def cancel_scheduled_consolidation(self) -> None:
         """Cancel the background consolidation task if running."""

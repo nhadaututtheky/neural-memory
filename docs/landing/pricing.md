@@ -16,7 +16,7 @@ description: "NeuralMemory pricing: the free core keeps every feature; Pro adds 
 
 **$0** forever
 
-- 63 MCP tools
+- 64 MCP tools
 - SQLite storage engine
 - Spreading activation retrieval
 - FTS5 keyword search

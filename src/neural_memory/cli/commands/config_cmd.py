@@ -99,9 +99,9 @@ def tier_cmd(
     """Get or set the MCP tool tier to control token usage.
 
     Tiers control which tools are exposed in tools/list:
-      minimal  — 4 core tools (~84% token savings)
-      standard — 8 tools (~69% savings)
-      full     — all 63 tools (default)
+      minimal  - core remember/recall/context/recap
+      standard - the common working set
+      full     - every tool (default)
 
     Hidden tools remain callable — only schema exposure changes.
 

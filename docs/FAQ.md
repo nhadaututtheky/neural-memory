@@ -651,7 +651,7 @@ If you need true multi-writer concurrency across processes, use the [FastAPI ser
 
 ### Q: Is NeuralMemory free? Do I have to pay for anything?
 
-Yes, it is free and MIT licensed: all 63 MCP tools, unlimited memories,
+Yes, it is free and MIT licensed: all 64 MCP tools, unlimited memories,
 cloud sync through your own Cloudflare Worker, fully offline. **You never have
 to pay**, and nothing in the free core gets removed.
 

@@ -25,7 +25,7 @@ The skill calls the Neural Memory MCP tools, including `nmem_recall` and `nmem_r
 
 Checked against the Rune repo. Names below are the skill’s own step names.
 
-**cook.** Phase 0, Step 0.5 is Cross-Project Recall. Cook calls the `neural-memory` skill in Recall Mode with 3–5 topics for the current task. Queries are prefixed with the project name, so `"ProjectName auth pattern"` rather than `"auth pattern"`. At the end, Phase 8 Step 8.6 is Capture Learnings: Capture Mode stores 2–5 memories (decisions, patterns, error causes, trade-offs). Cook’s own call table lists `neural-memory` on phases 0 and 8 for that pair: recall at the start, capture at the end.
+**cook.** Phase 0, Step 0.5 is Cross-Project Recall. Cook calls the `neural-memory` skill in Recall Mode with 3–5 topics for the current task. Queries are prefixed with the project name, so `"ProjectName auth pattern"` rather than `"auth pattern"`. At the end, Phase 8 Step 8.6 is Capture Learnings: Capture Mode stores 0–2 durable memories (decisions, patterns, error causes). Cook’s own call table lists `neural-memory` on phases 0 and 8 for that pair: recall at the start, capture at the end.
 
 **fix.** After the fix is verified, Step 6b (Capture Fix Pattern) calls Capture Mode with what broke, why, and how it was fixed.
 

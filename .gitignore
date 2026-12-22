@@ -267,3 +267,9 @@ scripts/benchmark_*_results.json
 # Playwright artifacts
 dashboard/test-results/
 dashboard/playwright-report/
+
+# workspace hygiene 2026-12-07
+.next/
+*.sqlite-wal
+*.sqlite-shm
+.env.local

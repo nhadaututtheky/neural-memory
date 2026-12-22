@@ -133,6 +133,12 @@ nmem_forget(memory_id="fiber-abc", reason="outdated")         # Soft: sets expir
 nmem_forget(memory_id="fiber-abc", hard=true)                 # Hard: permanent
 ```
 
+### Garbage review (nmem_gc)
+```
+nmem_gc()                                                    # Report only (default)
+nmem_gc(action="apply", cap=25)                               # Archive structural garbage, capped
+```
+
 ### Session (nmem_session)
 ```
 nmem_session(action="get")                                     # Resume state

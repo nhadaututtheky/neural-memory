@@ -227,9 +227,9 @@ class InfinityDBTypedMixin:
                 continue
             if tags is not None and not tags.issubset(tm.tags):
                 continue
-            results.append(tm)
             if len(results) >= limit:
                 break
+            results.append(tm)
         return results
 
     async def count_typed_memories(

@@ -12,6 +12,7 @@ Domain handlers:
 - EvolutionHandler: evolution, suggest, habits, version, transplant
 - ProvenanceHandler: source registry, provenance, show
 - LifecycleHandler: edit, forget, consolidate, tool_stats, lifecycle
+- GCHandler: gc report/apply
 - InstructionHandler: refine, report_outcome
 - BudgetHandler: token budget analysis
 - TierHandler: auto-tier management (Pro feature)
@@ -26,6 +27,7 @@ from __future__ import annotations
 # Domain handler mixins
 from neural_memory.mcp.budget_handler import BudgetHandler
 from neural_memory.mcp.evolution_handler import EvolutionHandler
+from neural_memory.mcp.gc_handler import GCHandler
 from neural_memory.mcp.instruction_handler import InstructionHandler
 from neural_memory.mcp.lifecycle_handler import LifecycleHandler
 from neural_memory.mcp.offload_handler import OffloadHandler
@@ -45,6 +47,7 @@ class ToolHandler(
     EvolutionHandler,
     ProvenanceHandler,
     LifecycleHandler,
+    GCHandler,
     InstructionHandler,
     BudgetHandler,
     TierHandler,

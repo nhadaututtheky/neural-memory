@@ -196,9 +196,9 @@ class InMemoryCollectionsMixin:
             if tier is not None and tm.tier != tier:
                 continue
 
-            results.append(tm)
             if len(results) >= limit:
                 break
+            results.append(tm)
 
         results.sort(key=lambda t: (t.priority, t.created_at), reverse=True)
         return results

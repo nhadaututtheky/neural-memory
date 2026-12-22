@@ -1,0 +1,173 @@
+{
+  "version": 1,
+  "probes": [
+    {
+      "id": "rare-env-flag",
+      "kind": "rare_identifier",
+      "query": "NM_REQUIRE_EMBEDDING",
+      "memories": [
+        "NM_REQUIRE_EMBEDDING forces the embedding backend during benchmark runs",
+        "The dashboard uses Sigma.js for the 2D graph view",
+        "scheduled_consolidation_interval_hours defaults to 24"
+      ],
+      "gold_memory_indices": [0],
+      "modes": ["default"]
+    },
+    {
+      "id": "rare-windows-path",
+      "kind": "rare_identifier",
+      "query": "D:\\Project\\Rune\\Pay",
+      "memories": [
+        "The pay worker source lives in D:\\Project\\Rune\\Pay",
+        "pay-hub is retired and keeps no route",
+        "The sync hub runs on Cloudflare Workers with D1"
+      ],
+      "gold_memory_indices": [0],
+      "modes": ["default"]
+    },
+    {
+      "id": "rare-vietnamese-error",
+      "kind": "rare_identifier",
+      "query": "UNMOUNTABLE_BOOT_VOLUME nguyên nhân",
+      "memories": [
+        "Lỗi UNMOUNTABLE_BOOT_VOLUME xảy ra khi BCD ramdisk mất hậu tố SDI GUID",
+        "USB media menu tạo một BCD riêng cho từng menu",
+        "PE ISO dùng efisys_noprompt.bin để không bấm phím"
+      ],
+      "gold_memory_indices": [0],
+      "modes": ["default"]
+    },
+    {
+      "id": "decision-falkordb",
+      "kind": "decision",
+      "query": "why did we remove FalkorDB",
+      "memories": [
+        "Chose SQLite unified adapter over FalkorDB because FalkorDB had 35% feature coverage and zero production users",
+        "The dashboard is built with React and Sigma.js",
+        "PostgreSQL is supported for teams that need it"
+      ],
+      "gold_memory_indices": [0],
+      "modes": ["default"]
+    },
+    {
+      "id": "decision-budget",
+      "kind": "decision",
+      "query": "how does recall fit its token budget",
+      "memories": [
+        "Recall token budget ranks fibers by value per token",
+        "Earlier recall only used sequential truncation",
+        "The budget report includes dropped fiber count"
+      ],
+      "gold_memory_indices": [0],
+      "modes": ["default"]
+    },
+    {
+      "id": "error-cjk-pipe",
+      "kind": "error",
+      "query": "why do CJK characters disappear from a piped remember",
+      "memories": [
+        "Windows pipe CP1252 drops CJK; nmem remember reads UTF-8 first then the OEM code page",
+        "The CLI is built with typer and rich",
+        "JSON commands strip hints from output"
+      ],
+      "gold_memory_indices": [0],
+      "modes": ["default"]
+    },
+    {
+      "id": "instruction-pre-ship",
+      "kind": "instruction",
+      "query": "what must run before tagging a release",
+      "memories": [
+        "Always run python scripts/pre_ship.py before tagging a release",
+        "The pre-commit config runs ruff",
+        "Tagging triggers the release workflow"
+      ],
+      "gold_memory_indices": [0],
+      "modes": ["default"]
+    },
+    {
+      "id": "multi-hop-pay-deploy",
+      "kind": "multi_hop",
+      "query": "which worker should be deployed for pay.theio.vn",
+      "memories": [
+        "Never deploy pay-hub; it is retired",
+        "Deploy the pay worker from D:\\Project\\Rune\\Pay",
+        "Cloudflare routes are configured in wrangler"
+      ],
+      "gold_memory_indices": [0, 1],
+      "modes": ["default", "deep"]
+    },
+    {
+      "id": "multi-hop-evidence-gate",
+      "kind": "multi_hop",
+      "query": "how does the release gate decide that retrieval quality regressed",
+      "memories": [
+        "The evidence baseline is pinned in scripts/benchmark/evidence_baseline.json",
+        "The gate compares NM against same-run FTS5, vector and naive baselines",
+        "Release tags re-package candidate evidence"
+      ],
+      "gold_memory_indices": [0, 1],
+      "modes": ["default", "deep"]
+    },
+    {
+      "id": "multi-hop-dream-hubs",
+      "kind": "multi_hop",
+      "query": "why do dream hubs not hijack spreading activation",
+      "memories": [
+        "DREAM hub extraction marks synthesized hubs with _hub=True metadata",
+        "PPR dampens hub edges by hub_edge_dampening, default 0.5",
+        "Graph density scaling excludes hub synapses"
+      ],
+      "gold_memory_indices": [0, 1, 2],
+      "modes": ["default", "deep"]
+    },
+    {
+      "id": "decision-atom-gate",
+      "kind": "decision",
+      "query": "why is template compression downgraded",
+      "memories": [
+        "Template compression is downgraded to entity-only when atom preservation falls below 0.5",
+        "Extractive compression keeps the top sentences by entity density",
+        "Graph-only compression keeps the anchor content matchable"
+      ],
+      "gold_memory_indices": [0],
+      "modes": ["default"]
+    },
+    {
+      "id": "error-backup-overwrite",
+      "kind": "error",
+      "query": "why did the compression backup lose the original",
+      "memories": [
+        "The backup upsert overwrote the true original on the tier 1 to tier 2 upgrade",
+        "The fix preserves the first backup content and only extends the tier",
+        "Neuron snapshots cover the destructive tiers"
+      ],
+      "gold_memory_indices": [0, 1],
+      "modes": ["default"]
+    },
+    {
+      "id": "instruction-semantic-gc",
+      "kind": "instruction",
+      "query": "how should semantic garbage be handled",
+      "memories": [
+        "Never auto-delete semantic suspects; report them and let a human decide",
+        "Structural garbage may be archived automatically after a cap check",
+        "Dry-run is the GC default"
+      ],
+      "gold_memory_indices": [0],
+      "modes": ["default"]
+    },
+    {
+      "id": "multi-hop-gc-safety",
+      "kind": "multi_hop",
+      "query": "what makes GC apply safe",
+      "memories": [
+        "GC apply skips pinned, high-salience and high-value fibers",
+        "Apply is capped and archive-only, never a hard delete",
+        "The report classifies structural garbage separately from semantic suspects"
+      ],
+      "gold_memory_indices": [0, 1],
+      "modes": ["default", "deep"]
+    }
+  ]
+}

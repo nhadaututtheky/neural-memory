@@ -30,6 +30,12 @@ class BrainConfig:
     activation_threshold: float = 0.3
     max_spread_hops: int = 4
     max_context_tokens: int = 1500
+    # Two-mode recall contract: hard end-to-end context caps (see
+    # engine/recall_contract.py). Bounded at use time, not here.
+    default_recall_token_cap: int = 1200
+    deep_recall_token_cap: int = 8000
+    hot_context_token_share: float = 0.25
+    max_hot_context_memories: int = 10
     default_synapse_weight: float = 0.5
     hebbian_delta: float = 0.03
     hebbian_threshold: float = 0.5

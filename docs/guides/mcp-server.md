@@ -631,7 +631,7 @@ NeuralMemory is lightweight — it won't slow down your editor.
 
 **3 tools you need. 42 the agent handles automatically.**
 
-63 tools are available, but most users only interact with three:
+64 tools are available, but most users only interact with three:
 
 ### Essential (You Use These)
 
@@ -696,6 +696,7 @@ These tools fire automatically via MCP instructions and hooks — you don't need
 |------|-------------|
 | `nmem_edit` | Edit memory type, content, or priority |
 | `nmem_forget` | Soft delete (set expiry) or hard delete |
+| `nmem_gc` | Garbage report; optionally archive structural garbage (capped, never deletes) |
 | `nmem_todo` | Quick TODO with 30-day expiry |
 | `nmem_eternal` | Save project context, decisions, instructions |
 | `nmem_version` | Brain version control (snapshot, rollback, diff) |
@@ -748,7 +749,7 @@ measured on v4.64. Add ~2x for `always`.
 
 - **minimal** — `remember`, `recall`, `context`, `recap`
 - **standard** — minimal + `remember_batch`, `todo`, `session`, `situation`, `auto`, `eternal`
-- **full** — all 63 tools
+- **full** — all 64 tools
 
 > Hidden tools remain callable — only the schema listing changes. If the AI model already knows a tool name, it can still call it even when the tool is not exposed in `tools/list`.
 

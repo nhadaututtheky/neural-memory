@@ -379,6 +379,9 @@ class LifecycleHandler:
             val = args["prune_min_inactive_days"]
             if isinstance(val, (int, float)):
                 config_kwargs["prune_min_inactive_days"] = max(0, int(val))
+        for opt_in_key in ("gc_auto_apply", "budget_auto_apply", "distill_enabled"):
+            if opt_in_key in args:
+                config_kwargs[opt_in_key] = bool(args[opt_in_key])
 
         config = ConsolidationConfig(**config_kwargs) if config_kwargs else None
 

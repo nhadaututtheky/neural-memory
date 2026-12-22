@@ -26,6 +26,7 @@ from neural_memory.core.neuron import Neuron, NeuronType
 from neural_memory.core.synapse import Synapse, SynapseType
 from neural_memory.engine.abstraction import induce_abstraction
 from neural_memory.engine.clustering import UnionFind
+from neural_memory.engine.memory_value import ValueSignals, fiber_value, structural_prior
 from neural_memory.utils.simhash import is_near_duplicate as _simhash_near_dup
 from neural_memory.utils.timeutils import ensure_naive_utc, utcnow
 
@@ -55,6 +56,9 @@ _CAUSAL_SYNAPSE_TYPES = frozenset(
 # Used to keep polluted summaries out of new concept content and essence backfill.
 _TAG_POLLUTION_RE = re.compile(r"^\[.+\](?:\s*\[.+\])+")
 
+# A fiber at or above this unified value is protected from pruning.
+_VALUE_PROTECTION_THRESHOLD = 0.75
+
 
 class ConsolidationStrategy(StrEnum):
     """Available consolidation strategies."""
@@ -69,6 +73,9 @@ class ConsolidationStrategy(StrEnum):
     DREAM = "dream"
     LEARN_HABITS = "learn_habits"
     DEDUP = "dedup"
+    GC = "gc"  # Structural garbage report; apply only when gc_auto_apply is on
+    BUDGET = "budget"  # Opt-in budget plan; archive only when budget_auto_apply is on
+    DISTILL = "distill"  # Opt-in rule distillation with held-out acceptance + decay
     SEMANTIC_LINK = "semantic_link"
     COMPRESS = "compress"
     LIFECYCLE = "lifecycle"
@@ -106,6 +113,21 @@ class ConsolidationConfig:
     surface_regen_prune_threshold: int = 10
     maturation_fast_track_rehearsals: int = 10
     maturation_fast_track_time_days: float = 1.0
+    # GC is report-only by default; structural archiving is opt-in and capped.
+    gc_auto_apply: bool = False
+    gc_apply_cap: int = 25
+    # Budget is opt-in too: plan by value-per-token, archive evictions only on request.
+    budget_auto_apply: bool = False
+    budget_apply_cap: int = 25
+    budget_max_fibers: int = 10_000
+    budget_max_tokens: int = 2_000_000
+    adaptive_strategy: bool = False
+    # Rule distillation is opt-in and judged by a held-out split, not a target.
+    distill_enabled: bool = False
+    distill_min_support: int = 3
+    distill_max_rules: int = 20
+    distill_min_gain: float = 0.05
+    rule_half_life_days: float = 30.0
     strategy_timeout_seconds: float = 120.0
     total_timeout_seconds: float = 600.0
 
@@ -121,6 +143,20 @@ class ConsolidationConfig:
             object.__setattr__(self, "maturation_fast_track_rehearsals", 1)
         if self.maturation_fast_track_time_days <= 0:
             object.__setattr__(self, "maturation_fast_track_time_days", 0.1)
+        if self.gc_apply_cap < 0:
+            object.__setattr__(self, "gc_apply_cap", 0)
+        if self.budget_apply_cap < 0:
+            object.__setattr__(self, "budget_apply_cap", 0)
+        if self.budget_max_fibers < 0:
+            object.__setattr__(self, "budget_max_fibers", 0)
+        if self.budget_max_tokens < 0:
+            object.__setattr__(self, "budget_max_tokens", 0)
+        if self.distill_min_support < 1:
+            object.__setattr__(self, "distill_min_support", 1)
+        if self.distill_max_rules < 0:
+            object.__setattr__(self, "distill_max_rules", 0)
+        if self.rule_half_life_days <= 0:
+            object.__setattr__(self, "rule_half_life_days", 1.0)
 
 
 @dataclass(frozen=True)
@@ -300,6 +336,9 @@ class ConsolidationEngine:
             {
                 ConsolidationStrategy.SEMANTIC_LINK,
                 ConsolidationStrategy.DETECT_DRIFT,
+                ConsolidationStrategy.GC,
+                ConsolidationStrategy.BUDGET,
+                ConsolidationStrategy.DISTILL,
             }
         ),
     )
@@ -332,6 +371,9 @@ class ConsolidationEngine:
             ConsolidationStrategy.INTERFERENCE,
             ConsolidationStrategy.DEDUP,
             ConsolidationStrategy.MATURE,
+            ConsolidationStrategy.GC,
+            ConsolidationStrategy.BUDGET,
+            ConsolidationStrategy.DISTILL,
         }
     )
 
@@ -339,6 +381,45 @@ class ConsolidationEngine:
         """Drop the run-scoped fiber snapshot (must re-page after mutations)."""
         self._fiber_snapshot = None
         self._fiber_snapshot_report_id = None
+
+    async def _adaptive_stats(self) -> dict[str, Any]:
+        """Brain stats used by adaptive strategy selection (best effort)."""
+        stats: dict[str, Any] = {}
+        brain_id = self._storage.current_brain_id
+        if brain_id:
+            try:
+                counts = await self._storage.get_stats(brain_id)
+                stats["fibers"] = counts.get("fiber_count", 0)
+            except Exception:
+                logger.debug("Adaptive stats: get_stats failed", exc_info=True)
+            try:
+                stages = await self._storage.get_fiber_stage_counts(brain_id)
+                stats["fiber_stages"] = dict(stages) if isinstance(stages, dict) else {}
+            except NotImplementedError:
+                pass
+            except Exception:
+                logger.debug("Adaptive stats: fiber stage counts failed", exc_info=True)
+        try:
+            stats["typed_memories"] = await self._storage.count_typed_memories()
+        except NotImplementedError:
+            pass
+        except Exception:
+            logger.debug("Adaptive stats: typed memory count failed", exc_info=True)
+        try:
+            compression = await self._storage.get_compression_stats()
+            stats["compression_backups"] = compression.get("total_backups", 0)
+        except NotImplementedError:
+            pass
+        except Exception:
+            logger.debug("Adaptive stats: compression stats failed", exc_info=True)
+        try:
+            expired = await self._storage.get_expired_memories(limit=1)
+            stats["expired"] = 1 if expired else 0
+        except NotImplementedError:
+            pass
+        except Exception:
+            logger.debug("Adaptive stats: expiry scan failed", exc_info=True)
+        return stats
 
     async def _load_fibers_paged(
         self,
@@ -439,6 +520,9 @@ class ConsolidationEngine:
                 report, reference_time, dry_run
             ),
             ConsolidationStrategy.DEDUP: lambda: self._dedup(report, dry_run),
+            ConsolidationStrategy.GC: lambda: self._gc(report, reference_time, dry_run),
+            ConsolidationStrategy.BUDGET: lambda: self._budget(report, reference_time, dry_run),
+            ConsolidationStrategy.DISTILL: lambda: self._distill(report, reference_time, dry_run),
             ConsolidationStrategy.SEMANTIC_LINK: lambda: self._semantic_link(report, dry_run),
             ConsolidationStrategy.COMPRESS: lambda: self._compress(report, reference_time, dry_run),
             ConsolidationStrategy.LIFECYCLE: lambda: self._lifecycle(
@@ -532,6 +616,15 @@ class ConsolidationEngine:
             if run_all
             else set(normalized)
         )
+        if run_all and self._config.adaptive_strategy:
+            try:
+                from neural_memory.engine.memory_budget import select_strategies
+
+                adaptive = select_strategies(await self._adaptive_stats(), enabled=True)
+                if adaptive:
+                    requested = set(adaptive)
+            except Exception:
+                logger.debug("Adaptive strategy selection failed; running all", exc_info=True)
 
         strategy_timeout = self._config.strategy_timeout_seconds
         total_timeout = self._config.total_timeout_seconds
@@ -733,12 +826,16 @@ class ConsolidationEngine:
         if hasattr(self._storage, "get_pinned_neuron_ids"):
             pinned_neuron_ids = await self._storage.get_pinned_neuron_ids()
 
-        # Build fiber salience cache for high-salience protection
+        # Build fiber salience cache for high-salience protection. A fiber
+        # whose unified value is high is protected even when raw salience is
+        # not: value already folds in type, priority, causality and outcomes.
         fibers_for_salience = await self._load_fibers_paged(report)
         fiber_salience_cache: dict[str, list[Fiber]] = {}
+        protected_fiber_ids: set[str] = set()
         semantic_neuron_ids: set[str] = set()
         for fib in fibers_for_salience:
-            if fib.salience > 0.8:
+            if fib.salience > 0.8 or fiber_value(fib) >= _VALUE_PROTECTION_THRESHOLD:
+                protected_fiber_ids.add(fib.id)
                 for nid in fib.neuron_ids:
                     fiber_salience_cache.setdefault(nid, []).append(fib)
             # Track neurons in semantic-stage fibers (mature merged fibers)
@@ -826,12 +923,16 @@ class ConsolidationEngine:
                 should_prune = should_prune and days_since_creation >= grace_period
 
             if should_prune:
-                # High-salience fibers resist pruning
-                source_fibers = fiber_salience_cache.get(synapse.source_id, [])
-                for fib in source_fibers:
-                    if fib.salience > 0.8:
+                # High-value fibers resist pruning (check both endpoints).
+                for fib in fiber_salience_cache.get(synapse.source_id, []):
+                    if fib.id in protected_fiber_ids:
                         should_prune = False
                         break
+                if should_prune:
+                    for fib in fiber_salience_cache.get(synapse.target_id, []):
+                        if fib.id in protected_fiber_ids:
+                            should_prune = False
+                            break
 
             if should_prune:
                 # Protect bridge synapses (only connection between source and target)
@@ -924,8 +1025,10 @@ class ConsolidationEngine:
                     orphan_ids.append(neuron.id)
                     continue
 
-                # Dead neuron: has connections but never accessed, old enough, not pinned
-                if neuron.id in pinned_neuron_ids:
+                # Dead neuron: has connections but never accessed, old enough, not pinned.
+                # Never dead-prune a neuron that belongs to a fiber: fiber protection
+                # is meaningless if its neurons can be deleted underneath it.
+                if neuron.id in pinned_neuron_ids or neuron.id in fiber_neuron_ids:
                     continue
                 state = states.get(neuron.id)
                 freq = state.access_frequency if state else 0
@@ -2158,6 +2261,297 @@ class ConsolidationEngine:
                     except ValueError:
                         logger.debug("ALIAS synapse already exists")
 
+    async def _gc(
+        self,
+        report: ConsolidationReport,
+        reference_time: datetime,
+        dry_run: bool,
+    ) -> None:
+        """Classify garbage; archive structural classes only when opted in."""
+        from neural_memory.engine.gc import run_gc
+
+        try:
+            gc_report = await run_gc(
+                self._storage,
+                apply=self._config.gc_auto_apply and not dry_run,
+                cap=self._config.gc_apply_cap,
+                reference_time=reference_time,
+            )
+        except Exception:
+            logger.debug("GC strategy failed (non-critical)", exc_info=True)
+            return
+        report.extra["gc"] = {
+            "scanned": gc_report.scanned,
+            "counts": gc_report.counts,
+            "applied": len(gc_report.applied_ids),
+            "skipped": len(gc_report.skipped_ids),
+            "support_coverage": round(gc_report.support_coverage, 3),
+        }
+
+    async def _budget(
+        self,
+        report: ConsolidationReport,
+        reference_time: datetime,
+        dry_run: bool,
+    ) -> None:
+        """Plan budget evictions by net value per token (opt-in apply)."""
+        from neural_memory.engine.gc import is_archived, is_protected
+        from neural_memory.engine.memory_budget import (
+            BudgetLimits,
+            StoredMemory,
+            plan_budget,
+        )
+        from neural_memory.engine.recall_contract import estimate_tokens
+
+        all_fibers = await self._load_fibers_paged(report)
+        fibers = [fiber for fiber in all_fibers if not is_archived(fiber)]
+        limits = BudgetLimits(
+            enabled=True,
+            max_fibers=self._config.budget_max_fibers,
+            max_tokens=self._config.budget_max_tokens,
+        )
+        anchors: dict[str, Any] = {}
+        if fibers:
+            try:
+                anchors = await self._storage.get_neurons_batch(
+                    [f.anchor_neuron_id for f in fibers]
+                )
+            except NotImplementedError:
+                anchors = {}
+        typed_by_fiber: dict[str, Any] = {}
+        if all_fibers:
+            try:
+                typed_memories = await self._storage.find_typed_memories(limit=len(all_fibers))
+                typed_by_fiber = {tm.fiber_id: tm for tm in typed_memories}
+            except NotImplementedError:
+                typed_by_fiber = {}
+            except Exception:
+                logger.debug("Budget: typed memory scan failed", exc_info=True)
+                typed_by_fiber = {}
+            # find_typed_memories is capped at 1000 rows by storage, so a very
+            # large store can hide the HOT/BOUNDARY rows that matter most.
+            # Targeted scans make protection independent of that cap.
+            from neural_memory.core.memory_types import MemoryType
+
+            for query in ({"tier": "hot"}, {"memory_type": MemoryType.BOUNDARY}):
+                try:
+                    targeted = await self._storage.find_typed_memories(limit=1000, **query)
+                except NotImplementedError:
+                    break
+                except Exception:
+                    logger.debug("Budget: targeted typed scan failed", exc_info=True)
+                    continue
+                for tm in targeted:
+                    typed_by_fiber[tm.fiber_id] = tm
+
+        stored: list[StoredMemory] = []
+        protected_ids: set[str] = set()
+        for fiber in fibers:
+            anchor = anchors.get(fiber.anchor_neuron_id)
+            typed = typed_by_fiber.get(fiber.id)
+            protected = is_protected(fiber, typed=typed, anchor=anchor)
+            if protected:
+                protected_ids.add(fiber.id)
+            content = (
+                (anchor.content if anchor is not None else "")
+                or fiber.summary
+                or fiber.essence
+                or ""
+            )
+            stored.append(
+                StoredMemory(
+                    fiber_id=fiber.id,
+                    tokens=estimate_tokens(content),
+                    value=fiber_value(fiber),
+                    protected=protected,
+                )
+            )
+        decision = plan_budget(stored, limits=limits)
+        report.extra["budget"] = {
+            "reason": decision.reason.value,
+            "evict": len(decision.evict_ids),
+            "reclaimed_tokens": decision.reclaimed_tokens,
+            "applied": 0,
+        }
+        if not (self._config.budget_auto_apply and not dry_run):
+            return
+
+        from neural_memory.core.neuron import NeuronStatus
+        from neural_memory.engine.gc import archive_fiber
+
+        fibers_by_id = {fiber.id: fiber for fiber in fibers}
+        applied = 0
+        for fiber_id in decision.evict_ids:
+            if applied >= max(0, self._config.budget_apply_cap):
+                break
+            if fiber_id in protected_ids:
+                continue
+            candidate = fibers_by_id.get(fiber_id)
+            if candidate is None:
+                continue
+            try:
+                await archive_fiber(
+                    self._storage,
+                    candidate,
+                    reason_class="budget_eviction",
+                    reason="evicted by value-per-token budget",
+                    support={"budget_reason": decision.reason.value},
+                    status=NeuronStatus.SUPERSEDED,
+                )
+                applied += 1
+            except Exception:
+                logger.error("Budget eviction failed for fiber %s", fiber_id, exc_info=True)
+        report.extra["budget"]["applied"] = applied
+
+    async def _distill(
+        self,
+        report: ConsolidationReport,
+        reference_time: datetime,
+        dry_run: bool,
+    ) -> None:
+        """Mine rules, accept on held-out gain, decay old rules (opt-in)."""
+        from dataclasses import replace as dc_replace
+
+        from neural_memory.engine.rule_distiller import (
+            Rule,
+            accept_candidate,
+            baseline_label,
+            decay_rules,
+            held_out_accuracy,
+            mine_rule_candidates,
+            reinforce_rule,
+            rule_from_fiber,
+            rule_metadata,
+        )
+
+        fibers = await self._load_fibers_paged(report)
+        typed_by_fiber: dict[str, Any] = {}
+        try:
+            typed_memories = await self._storage.find_typed_memories(limit=max(len(fibers), 1))
+            typed_by_fiber = {tm.fiber_id: tm for tm in typed_memories}
+        except NotImplementedError:
+            typed_by_fiber = {}
+        except Exception:
+            logger.debug("Distill: typed memory scan failed", exc_info=True)
+        from neural_memory.core.memory_types import MemoryType as _MemoryType
+
+        for memory_type in (
+            _MemoryType.DECISION,
+            _MemoryType.ERROR,
+            _MemoryType.INSTRUCTION,
+        ):
+            try:
+                targeted = await self._storage.find_typed_memories(
+                    memory_type=memory_type, limit=1000
+                )
+            except NotImplementedError:
+                break
+            except Exception:
+                logger.debug("Distill: targeted typed scan failed", exc_info=True)
+                continue
+            for tm in targeted:
+                typed_by_fiber[tm.fiber_id] = tm
+
+        requested = max(0, self._config.distill_max_rules)
+        mined = mine_rule_candidates(
+            fibers,
+            typed_by_fiber,
+            min_support=self._config.distill_min_support,
+            max_candidates=requested + 1,
+        )
+        truncated = len(mined) > requested
+        candidates = mined[:requested]
+
+        accepted: list[tuple[Any, float]] = []
+        baseline = baseline_label(typed_by_fiber)
+        for candidate in candidates:
+            baseline_acc, rule_acc = held_out_accuracy(
+                candidate, typed_by_fiber, baseline_label=baseline
+            )
+            if accept_candidate(
+                candidate,
+                baseline=baseline_acc,
+                held_out=rule_acc,
+                min_gain=self._config.distill_min_gain,
+            ):
+                accepted.append((candidate, rule_acc))
+
+        rules = [rule for fiber in fibers if (rule := rule_from_fiber(fiber)) is not None]
+        accepted_topics = {candidate.topic for candidate, _ in accepted}
+        reinforced_ids = {rule.fiber_id for rule in rules if rule.topic in accepted_topics}
+        surviving = {
+            rule.fiber_id: rule
+            for rule in decay_rules(
+                [rule for rule in rules if rule.fiber_id not in reinforced_ids],
+                reference_time=reference_time,
+                half_life_days=self._config.rule_half_life_days,
+            )
+        }
+        summary: dict[str, Any] = {
+            "candidates": len(candidates),
+            "accepted": len(accepted),
+            "truncated": truncated,
+            "rules_created": 0,
+            "rules_reinforced": 0,
+            "rules_decayed": 0,
+            "rules_dropped": 0,
+        }
+        report.extra["distill"] = summary
+        if not self._config.distill_enabled or dry_run:
+            return
+
+        existing_topics = {rule.topic for rule in rules if rule.strength > 0}
+        created = 0
+        for candidate, rule_acc in accepted:
+            if created >= self._config.distill_max_rules:
+                break
+            if candidate.topic in existing_topics:
+                continue
+            anchor = Neuron.create(type=NeuronType.CONCEPT, content=candidate.advice)
+            await self._storage.add_neuron(anchor)
+            placeholder = Rule(
+                fiber_id="",
+                topic=candidate.topic,
+                advice=candidate.advice,
+                support=len(candidate.support_ids),
+                accuracy=rule_acc,
+                strength=0.5,
+                last_reinforced_at=reference_time,
+            )
+            fiber = Fiber.create(
+                neuron_ids={anchor.id},
+                synapse_ids=set(),
+                anchor_neuron_id=anchor.id,
+                agent_tags=set(candidate.tags),
+            )
+            rule = dc_replace(placeholder, fiber_id=fiber.id)
+            fiber = dc_replace(fiber, metadata={**fiber.metadata, "_rule": rule_metadata(rule)})
+            await self._storage.add_fiber(fiber)
+            existing_topics.add(candidate.topic)
+            created += 1
+        summary["rules_created"] = created
+
+        for rule in rules:
+            if rule.fiber_id in reinforced_ids:
+                reinforced = reinforce_rule(rule, reference_time=reference_time)
+                await self._storage.update_fiber_metadata(
+                    rule.fiber_id, {"_rule": rule_metadata(reinforced)}
+                )
+                summary["rules_reinforced"] += 1
+                continue
+            updated = surviving.get(rule.fiber_id)
+            if updated is None:
+                payload = rule_metadata(dc_replace(rule, strength=0.0))
+                await self._storage.update_fiber_metadata(
+                    rule.fiber_id, {"_rule": payload, "_rule_expired": True}
+                )
+                summary["rules_dropped"] += 1
+            else:
+                await self._storage.update_fiber_metadata(
+                    rule.fiber_id, {"_rule": rule_metadata(updated)}
+                )
+                summary["rules_decayed"] += 1
+
     async def _semantic_link(
         self,
         report: ConsolidationReport,
@@ -2270,21 +2664,18 @@ class ConsolidationEngine:
             return
 
         config = CompressionConfig()
+        states_map = await self._storage.get_neuron_states_batch([n.id for n in neurons])
         states_updated = 0
 
         for neuron in neurons:
-            # Retrieve last_accessed_at and access_frequency from neuron metadata
-            # (access_frequency is stored in neuron_states, not neurons directly)
-            last_accessed_raw: str | None = neuron.metadata.get("last_accessed_at")
-            last_accessed_at: datetime | None = None
-            if last_accessed_raw:
-                try:
-                    last_accessed_at = datetime.fromisoformat(last_accessed_raw)
-                except ValueError:
-                    pass
-
-            access_count: int = int(neuron.metadata.get("access_frequency", 0))
-            priority: int = int(neuron.metadata.get("priority", 5))
+            state = states_map.get(neuron.id)
+            access_count = state.access_frequency if state is not None else 0
+            last_accessed_at = state.last_activated if state is not None else None
+            priority = (
+                int(neuron.metadata.get("priority", 5))
+                if isinstance(neuron.metadata.get("priority", 5), int)
+                else 5
+            )
 
             heat = calculate_heat_score(
                 last_accessed_at=last_accessed_at,
@@ -2292,6 +2683,19 @@ class ConsolidationEngine:
                 priority=priority,
                 reference_time=reference_time,
                 config=config,
+                value_score=structural_prior(
+                    ValueSignals(
+                        priority=priority,
+                        access_count=access_count,
+                        days_since_access=(
+                            (reference_time - ensure_naive_utc(last_accessed_at)).total_seconds()
+                            / 86400.0
+                            if last_accessed_at is not None
+                            else None
+                        ),
+                        grounded=bool(neuron.grounded),
+                    )
+                ),
             )
 
             age_days = (reference_time - neuron.created_at).total_seconds() / 86400.0

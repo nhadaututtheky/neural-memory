@@ -69,6 +69,11 @@ TASK_DEFINITIONS: dict[str, dict[str, Any]] = {
         # Note: in MCP this piggybacks health pulse. As OP_COUNTER with a
         # higher threshold, it effectively runs less often.
     },
+    "micro_gc": {
+        "trigger_type": TriggerType.OP_COUNTER,
+        "config_key": "micro_gc_op_threshold",
+        "config_enabled_key": "micro_gc_enabled",
+    },
     "session_end": {
         "trigger_type": TriggerType.EVENT,
         "event_name": "session_end",

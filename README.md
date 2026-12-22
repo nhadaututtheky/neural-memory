@@ -40,7 +40,7 @@ Restart your AI tool. Your agent now remembers — no `init` needed, the MCP ser
 
 ## 3 Tools. That's It.
 
-63 MCP tools are available, but you only need three:
+64 MCP tools are available, but you only need three:
 
 | Tool | What it does |
 |------|-------------|
@@ -52,7 +52,7 @@ Fresh installs list the **standard** set of 10 tools to keep token use low; `nme
 
 Everything else — sessions, context loading, habit tracking, maintenance — works transparently in the background.
 
-> [All 63 MCP tools →](https://neuralmemory.theio.vn/api/mcp-tools/)
+> [All 64 MCP tools →](https://neuralmemory.theio.vn/api/mcp-tools/)
 
 ---
 
@@ -185,7 +185,7 @@ asyncio.run(main())
 
 ## Neural Memory Pro
 
-Free Neural Memory is complete — 63 tools, unlimited memories, fully offline. **You never have to pay.**
+Free Neural Memory is complete — 64 tools, unlimited memories, fully offline. **You never have to pay.**
 
 But past 10K memories, things change. Keyword matching misses semantically related content. Consolidation slows to minutes. Storage grows unbounded. If your agent's brain is getting big, Pro makes it smart.
 
@@ -349,7 +349,7 @@ Zero LLM calls, zero API cost. [Full benchmarks →](docs/benchmarks.md) ·
 | [Use with Rune](https://neuralmemory.theio.vn/guides/use-with-rune/) | How Rune’s neural-memory skill recalls and stores |
 | [Pro Quickstart](https://neuralmemory.theio.vn/guides/pro-quickstart/) | Get started with Pro features |
 | [CLI Reference](https://neuralmemory.theio.vn/getting-started/cli-reference/) | All 83 CLI commands |
-| [MCP Tools Reference](https://neuralmemory.theio.vn/api/mcp-tools/) | All 63 MCP tools with parameters |
+| [MCP Tools Reference](https://neuralmemory.theio.vn/api/mcp-tools/) | All 64 MCP tools with parameters |
 | [Cloud Sync](https://neuralmemory.theio.vn/guides/cloud-sync/) | Multi-device sync setup |
 | [Brain Health Guide](https://neuralmemory.theio.vn/guides/brain-health/) | Understanding and improving brain health |
 | [Embedding Setup](https://neuralmemory.theio.vn/guides/embedding-setup/) | Configure embedding providers |

@@ -7,7 +7,7 @@ description: "Learn NeuralMemory basics in five minutes: store memories, recall 
 This guide walks you through basic NeuralMemory usage in 5 minutes.
 
 !!! tip "3 tools you need"
-    NeuralMemory has 63 tools, but you only need three: **`nmem_remember`**, **`nmem_recall`**, and **`nmem_recap`**. A fresh install lists the standard set of 10 tools; `nmem config tier full` lists all 63 ([tool tiers](../guides/mcp-server.md#tool-tiers)).
+    NeuralMemory has 64 tools, but you only need three: **`nmem_remember`**, **`nmem_recall`**, and **`nmem_recap`**. A fresh install lists the standard set of 10 tools; `nmem config tier full` lists all 63 ([tool tiers](../guides/mcp-server.md#tool-tiers)).
 
 ## 0. Setup
 

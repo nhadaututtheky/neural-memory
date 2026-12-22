@@ -253,6 +253,9 @@ class MCPServer(
 
         tasks["enrichment"] = _run_enrichment
 
+        # Event-driven micro-GC (Phase 6): opt-in, capped, archive-only.
+        tasks["micro_gc"] = lambda: self._run_micro_gc(maint)
+
         self._scheduler = build_scheduler(tasks=tasks, config=maint)
         await self._scheduler.start()
 
@@ -350,6 +353,7 @@ class MCPServer(
             "nmem_edit",
             "nmem_forget",
             "nmem_consolidate",
+            "nmem_gc",
             "nmem_pin",
             "nmem_reflex",
             "nmem_goal",
@@ -421,6 +425,7 @@ class MCPServer(
             "nmem_edit": self._edit,
             "nmem_forget": self._forget,
             "nmem_consolidate": self._consolidate,
+            "nmem_gc": self._gc,
             "nmem_drift": self._drift,
             "nmem_surface": self._surface,
             "nmem_tool_stats": self._tool_stats,

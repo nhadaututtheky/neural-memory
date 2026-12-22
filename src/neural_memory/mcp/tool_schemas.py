@@ -1849,6 +1849,9 @@ _ALL_TOOL_SCHEMAS: list[dict[str, Any]] = [
                         "dream",
                         "learn_habits",
                         "dedup",
+                        "gc",
+                        "budget",
+                        "distill",
                         "semantic_link",
                         "compress",
                         "process_tool_events",
@@ -1872,6 +1875,18 @@ _ALL_TOOL_SCHEMAS: list[dict[str, Any]] = [
                 "prune_min_inactive_days": {
                     "type": "number",
                     "description": "Grace period in days before pruning inactive synapses (default: 7.0)",
+                },
+                "gc_auto_apply": {
+                    "type": "boolean",
+                    "description": "Opt in to archiving structural garbage during the gc strategy (default: false)",
+                },
+                "budget_auto_apply": {
+                    "type": "boolean",
+                    "description": "Opt in to archiving budget evictions during the budget strategy (default: false)",
+                },
+                "distill_enabled": {
+                    "type": "boolean",
+                    "description": "Opt in to rule creation and decay during the distill strategy (default: false)",
                 },
             },
             "required": [],
@@ -2407,6 +2422,46 @@ _ALL_TOOL_SCHEMAS: list[dict[str, Any]] = [
         "inputSchema": {
             "type": "object",
             "properties": {},
+            "required": [],
+        },
+    },
+    {
+        "name": "nmem_gc",
+        "description": "Garbage collection report. Classifies expired, superseded, "
+        "duplicate and tombstoned fibers (structural) plus paraphrases, outdated "
+        "decisions and never-used fibers (semantic suspects). Report-only by default; "
+        "action='apply' archives structural classes up to cap. Never deletes.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "action": {
+                    "type": "string",
+                    "enum": ["report", "apply"],
+                    "description": "report=classify only (default), apply=archive structural garbage up to cap",
+                },
+                "classes": {
+                    "type": "array",
+                    "items": {
+                        "type": "string",
+                        "enum": [
+                            "tombstoned",
+                            "superseded",
+                            "expired",
+                            "duplicate",
+                            "outdated_decision",
+                            "paraphrase",
+                            "never_used",
+                        ],
+                    },
+                    "description": "Restrict the pass to these classes (default: all)",
+                },
+                "cap": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 500,
+                    "description": "Maximum structural items archived when action='apply' (default: 50)",
+                },
+            },
             "required": [],
         },
     },

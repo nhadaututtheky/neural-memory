@@ -1,0 +1,717 @@
+{
+  "version": 1,
+  "probes": "scripts\\benchmark\\probes\\recall_contract.json",
+  "probe_count": 14,
+  "repeat": 3,
+  "metrics": {
+    "default": {
+      "count": 42,
+      "hit_rate": 1.0,
+      "recall_at_3": 0.9365079365079365,
+      "total_tokens": 2667.0,
+      "median_tokens": 70.0,
+      "p95_latency_ms": 7.809100090526044
+    },
+    "deep": {
+      "count": 12,
+      "hit_rate": 1.0,
+      "recall_at_3": 0.8055555555555555,
+      "total_tokens": 692.0,
+      "median_tokens": 64.5,
+      "p95_latency_ms": 6.603299989365041
+    }
+  },
+  "naive_by_kind": {
+    "decision": {
+      "count": 3,
+      "recall_at_3": 1.0
+    },
+    "error": {
+      "count": 2,
+      "recall_at_3": 1.0
+    },
+    "instruction": {
+      "count": 2,
+      "recall_at_3": 1.0
+    },
+    "multi_hop": {
+      "count": 4,
+      "recall_at_3": 1.0
+    },
+    "rare_identifier": {
+      "count": 3,
+      "recall_at_3": 1.0
+    }
+  },
+  "probe_summary": [
+    {
+      "probe_id": "decision-atom-gate",
+      "kind": "decision",
+      "mode": "default",
+      "runs": 3,
+      "hit_rate": 1.0,
+      "mean_recall_at_3": 1.0,
+      "median_tokens": 82.0,
+      "p95_latency_ms": 6.457200041040778
+    },
+    {
+      "probe_id": "decision-budget",
+      "kind": "decision",
+      "mode": "default",
+      "runs": 3,
+      "hit_rate": 1.0,
+      "mean_recall_at_3": 1.0,
+      "median_tokens": 55.0,
+      "p95_latency_ms": 6.355599965900183
+    },
+    {
+      "probe_id": "decision-falkordb",
+      "kind": "decision",
+      "mode": "default",
+      "runs": 3,
+      "hit_rate": 1.0,
+      "mean_recall_at_3": 1.0,
+      "median_tokens": 77.0,
+      "p95_latency_ms": 7.809100090526044
+    },
+    {
+      "probe_id": "error-backup-overwrite",
+      "kind": "error",
+      "mode": "default",
+      "runs": 3,
+      "hit_rate": 1.0,
+      "mean_recall_at_3": 0.6666666666666666,
+      "median_tokens": 41.0,
+      "p95_latency_ms": 6.174899986945093
+    },
+    {
+      "probe_id": "error-cjk-pipe",
+      "kind": "error",
+      "mode": "default",
+      "runs": 3,
+      "hit_rate": 1.0,
+      "mean_recall_at_3": 1.0,
+      "median_tokens": 73.0,
+      "p95_latency_ms": 6.251199985854328
+    },
+    {
+      "probe_id": "instruction-pre-ship",
+      "kind": "instruction",
+      "mode": "default",
+      "runs": 3,
+      "hit_rate": 1.0,
+      "mean_recall_at_3": 1.0,
+      "median_tokens": 88.0,
+      "p95_latency_ms": 5.98430004902184
+    },
+    {
+      "probe_id": "instruction-semantic-gc",
+      "kind": "instruction",
+      "mode": "default",
+      "runs": 3,
+      "hit_rate": 1.0,
+      "mean_recall_at_3": 1.0,
+      "median_tokens": 91.0,
+      "p95_latency_ms": 7.330800057388842
+    },
+    {
+      "probe_id": "multi-hop-dream-hubs",
+      "kind": "multi_hop",
+      "mode": "deep",
+      "runs": 3,
+      "hit_rate": 1.0,
+      "mean_recall_at_3": 0.5555555555555555,
+      "median_tokens": 34.0,
+      "p95_latency_ms": 4.838900058530271
+    },
+    {
+      "probe_id": "multi-hop-dream-hubs",
+      "kind": "multi_hop",
+      "mode": "default",
+      "runs": 3,
+      "hit_rate": 1.0,
+      "mean_recall_at_3": 0.7777777777777778,
+      "median_tokens": 65.0,
+      "p95_latency_ms": 6.613300065509975
+    },
+    {
+      "probe_id": "multi-hop-evidence-gate",
+      "kind": "multi_hop",
+      "mode": "deep",
+      "runs": 3,
+      "hit_rate": 1.0,
+      "mean_recall_at_3": 0.6666666666666666,
+      "median_tokens": 75.0,
+      "p95_latency_ms": 6.603299989365041
+    },
+    {
+      "probe_id": "multi-hop-evidence-gate",
+      "kind": "multi_hop",
+      "mode": "default",
+      "runs": 3,
+      "hit_rate": 1.0,
+      "mean_recall_at_3": 1.0,
+      "median_tokens": 96.0,
+      "p95_latency_ms": 7.356300018727779
+    },
+    {
+      "probe_id": "multi-hop-gc-safety",
+      "kind": "multi_hop",
+      "mode": "deep",
+      "runs": 3,
+      "hit_rate": 1.0,
+      "mean_recall_at_3": 1.0,
+      "median_tokens": 70.0,
+      "p95_latency_ms": 6.048299954272807
+    },
+    {
+      "probe_id": "multi-hop-gc-safety",
+      "kind": "multi_hop",
+      "mode": "default",
+      "runs": 3,
+      "hit_rate": 1.0,
+      "mean_recall_at_3": 1.0,
+      "median_tokens": 70.0,
+      "p95_latency_ms": 7.991199963726103
+    },
+    {
+      "probe_id": "multi-hop-pay-deploy",
+      "kind": "multi_hop",
+      "mode": "deep",
+      "runs": 3,
+      "hit_rate": 1.0,
+      "mean_recall_at_3": 1.0,
+      "median_tokens": 38.0,
+      "p95_latency_ms": 5.218200036324561
+    },
+    {
+      "probe_id": "multi-hop-pay-deploy",
+      "kind": "multi_hop",
+      "mode": "default",
+      "runs": 3,
+      "hit_rate": 1.0,
+      "mean_recall_at_3": 0.6666666666666666,
+      "median_tokens": 20.0,
+      "p95_latency_ms": 5.6955000618472695
+    },
+    {
+      "probe_id": "rare-env-flag",
+      "kind": "rare_identifier",
+      "mode": "default",
+      "runs": 3,
+      "hit_rate": 1.0,
+      "mean_recall_at_3": 1.0,
+      "median_tokens": 38.0,
+      "p95_latency_ms": 87.76470005977899
+    },
+    {
+      "probe_id": "rare-vietnamese-error",
+      "kind": "rare_identifier",
+      "mode": "default",
+      "runs": 3,
+      "hit_rate": 1.0,
+      "mean_recall_at_3": 1.0,
+      "median_tokens": 44.0,
+      "p95_latency_ms": 5.363599979318678
+    },
+    {
+      "probe_id": "rare-windows-path",
+      "kind": "rare_identifier",
+      "mode": "default",
+      "runs": 3,
+      "hit_rate": 1.0,
+      "mean_recall_at_3": 1.0,
+      "median_tokens": 42.0,
+      "p95_latency_ms": 4.828300094231963
+    }
+  ],
+  "comparison": {},
+  "results": [
+    {
+      "probe_id": "rare-env-flag",
+      "kind": "rare_identifier",
+      "mode": "default",
+      "hit": true,
+      "recall_at_3": 1.0,
+      "tokens": 38,
+      "latency_ms": 87.76
+    },
+    {
+      "probe_id": "rare-env-flag",
+      "kind": "rare_identifier",
+      "mode": "default",
+      "hit": true,
+      "recall_at_3": 1.0,
+      "tokens": 38,
+      "latency_ms": 4.11
+    },
+    {
+      "probe_id": "rare-env-flag",
+      "kind": "rare_identifier",
+      "mode": "default",
+      "hit": true,
+      "recall_at_3": 1.0,
+      "tokens": 38,
+      "latency_ms": 5.44
+    },
+    {
+      "probe_id": "rare-windows-path",
+      "kind": "rare_identifier",
+      "mode": "default",
+      "hit": true,
+      "recall_at_3": 1.0,
+      "tokens": 31,
+      "latency_ms": 4.83
+    },
+    {
+      "probe_id": "rare-windows-path",
+      "kind": "rare_identifier",
+      "mode": "default",
+      "hit": true,
+      "recall_at_3": 1.0,
+      "tokens": 42,
+      "latency_ms": 3.58
+    },
+    {
+      "probe_id": "rare-windows-path",
+      "kind": "rare_identifier",
+      "mode": "default",
+      "hit": true,
+      "recall_at_3": 1.0,
+      "tokens": 42,
+      "latency_ms": 2.94
+    },
+    {
+      "probe_id": "rare-vietnamese-error",
+      "kind": "rare_identifier",
+      "mode": "default",
+      "hit": true,
+      "recall_at_3": 1.0,
+      "tokens": 44,
+      "latency_ms": 5.36
+    },
+    {
+      "probe_id": "rare-vietnamese-error",
+      "kind": "rare_identifier",
+      "mode": "default",
+      "hit": true,
+      "recall_at_3": 1.0,
+      "tokens": 44,
+      "latency_ms": 4.47
+    },
+    {
+      "probe_id": "rare-vietnamese-error",
+      "kind": "rare_identifier",
+      "mode": "default",
+      "hit": true,
+      "recall_at_3": 1.0,
+      "tokens": 44,
+      "latency_ms": 4.44
+    },
+    {
+      "probe_id": "decision-falkordb",
+      "kind": "decision",
+      "mode": "default",
+      "hit": true,
+      "recall_at_3": 1.0,
+      "tokens": 77,
+      "latency_ms": 7.81
+    },
+    {
+      "probe_id": "decision-falkordb",
+      "kind": "decision",
+      "mode": "default",
+      "hit": true,
+      "recall_at_3": 1.0,
+      "tokens": 77,
+      "latency_ms": 6.11
+    },
+    {
+      "probe_id": "decision-falkordb",
+      "kind": "decision",
+      "mode": "default",
+      "hit": true,
+      "recall_at_3": 1.0,
+      "tokens": 77,
+      "latency_ms": 7.06
+    },
+    {
+      "probe_id": "decision-budget",
+      "kind": "decision",
+      "mode": "default",
+      "hit": true,
+      "recall_at_3": 1.0,
+      "tokens": 96,
+      "latency_ms": 6.36
+    },
+    {
+      "probe_id": "decision-budget",
+      "kind": "decision",
+      "mode": "default",
+      "hit": true,
+      "recall_at_3": 1.0,
+      "tokens": 55,
+      "latency_ms": 4.84
+    },
+    {
+      "probe_id": "decision-budget",
+      "kind": "decision",
+      "mode": "default",
+      "hit": true,
+      "recall_at_3": 1.0,
+      "tokens": 55,
+      "latency_ms": 4.98
+    },
+    {
+      "probe_id": "error-cjk-pipe",
+      "kind": "error",
+      "mode": "default",
+      "hit": true,
+      "recall_at_3": 1.0,
+      "tokens": 73,
+      "latency_ms": 6.25
+    },
+    {
+      "probe_id": "error-cjk-pipe",
+      "kind": "error",
+      "mode": "default",
+      "hit": true,
+      "recall_at_3": 1.0,
+      "tokens": 73,
+      "latency_ms": 5.67
+    },
+    {
+      "probe_id": "error-cjk-pipe",
+      "kind": "error",
+      "mode": "default",
+      "hit": true,
+      "recall_at_3": 1.0,
+      "tokens": 73,
+      "latency_ms": 5.2
+    },
+    {
+      "probe_id": "instruction-pre-ship",
+      "kind": "instruction",
+      "mode": "default",
+      "hit": true,
+      "recall_at_3": 1.0,
+      "tokens": 98,
+      "latency_ms": 5.69
+    },
+    {
+      "probe_id": "instruction-pre-ship",
+      "kind": "instruction",
+      "mode": "default",
+      "hit": true,
+      "recall_at_3": 1.0,
+      "tokens": 88,
+      "latency_ms": 5.98
+    },
+    {
+      "probe_id": "instruction-pre-ship",
+      "kind": "instruction",
+      "mode": "default",
+      "hit": true,
+      "recall_at_3": 1.0,
+      "tokens": 78,
+      "latency_ms": 5.16
+    },
+    {
+      "probe_id": "multi-hop-pay-deploy",
+      "kind": "multi_hop",
+      "mode": "default",
+      "hit": true,
+      "recall_at_3": 1.0,
+      "tokens": 38,
+      "latency_ms": 5.7
+    },
+    {
+      "probe_id": "multi-hop-pay-deploy",
+      "kind": "multi_hop",
+      "mode": "default",
+      "hit": true,
+      "recall_at_3": 0.5,
+      "tokens": 20,
+      "latency_ms": 3.68
+    },
+    {
+      "probe_id": "multi-hop-pay-deploy",
+      "kind": "multi_hop",
+      "mode": "default",
+      "hit": true,
+      "recall_at_3": 0.5,
+      "tokens": 20,
+      "latency_ms": 4.08
+    },
+    {
+      "probe_id": "multi-hop-pay-deploy",
+      "kind": "multi_hop",
+      "mode": "deep",
+      "hit": true,
+      "recall_at_3": 1.0,
+      "tokens": 38,
+      "latency_ms": 5.2
+    },
+    {
+      "probe_id": "multi-hop-pay-deploy",
+      "kind": "multi_hop",
+      "mode": "deep",
+      "hit": true,
+      "recall_at_3": 1.0,
+      "tokens": 38,
+      "latency_ms": 5.22
+    },
+    {
+      "probe_id": "multi-hop-pay-deploy",
+      "kind": "multi_hop",
+      "mode": "deep",
+      "hit": true,
+      "recall_at_3": 1.0,
+      "tokens": 38,
+      "latency_ms": 4.88
+    },
+    {
+      "probe_id": "multi-hop-evidence-gate",
+      "kind": "multi_hop",
+      "mode": "default",
+      "hit": true,
+      "recall_at_3": 1.0,
+      "tokens": 96,
+      "latency_ms": 6.67
+    },
+    {
+      "probe_id": "multi-hop-evidence-gate",
+      "kind": "multi_hop",
+      "mode": "default",
+      "hit": true,
+      "recall_at_3": 1.0,
+      "tokens": 96,
+      "latency_ms": 7.36
+    },
+    {
+      "probe_id": "multi-hop-evidence-gate",
+      "kind": "multi_hop",
+      "mode": "default",
+      "hit": true,
+      "recall_at_3": 1.0,
+      "tokens": 75,
+      "latency_ms": 7.27
+    },
+    {
+      "probe_id": "multi-hop-evidence-gate",
+      "kind": "multi_hop",
+      "mode": "deep",
+      "hit": true,
+      "recall_at_3": 0.5,
+      "tokens": 75,
+      "latency_ms": 6.11
+    },
+    {
+      "probe_id": "multi-hop-evidence-gate",
+      "kind": "multi_hop",
+      "mode": "deep",
+      "hit": true,
+      "recall_at_3": 0.5,
+      "tokens": 64,
+      "latency_ms": 6.6
+    },
+    {
+      "probe_id": "multi-hop-evidence-gate",
+      "kind": "multi_hop",
+      "mode": "deep",
+      "hit": true,
+      "recall_at_3": 1.0,
+      "tokens": 96,
+      "latency_ms": 5.48
+    },
+    {
+      "probe_id": "multi-hop-dream-hubs",
+      "kind": "multi_hop",
+      "mode": "default",
+      "hit": true,
+      "recall_at_3": 1.0,
+      "tokens": 65,
+      "latency_ms": 5.76
+    },
+    {
+      "probe_id": "multi-hop-dream-hubs",
+      "kind": "multi_hop",
+      "mode": "default",
+      "hit": true,
+      "recall_at_3": 1.0,
+      "tokens": 65,
+      "latency_ms": 6.61
+    },
+    {
+      "probe_id": "multi-hop-dream-hubs",
+      "kind": "multi_hop",
+      "mode": "default",
+      "hit": true,
+      "recall_at_3": 0.3333,
+      "tokens": 34,
+      "latency_ms": 3.3
+    },
+    {
+      "probe_id": "multi-hop-dream-hubs",
+      "kind": "multi_hop",
+      "mode": "deep",
+      "hit": true,
+      "recall_at_3": 0.3333,
+      "tokens": 34,
+      "latency_ms": 3.4
+    },
+    {
+      "probe_id": "multi-hop-dream-hubs",
+      "kind": "multi_hop",
+      "mode": "deep",
+      "hit": true,
+      "recall_at_3": 1.0,
+      "tokens": 65,
+      "latency_ms": 4.84
+    },
+    {
+      "probe_id": "multi-hop-dream-hubs",
+      "kind": "multi_hop",
+      "mode": "deep",
+      "hit": true,
+      "recall_at_3": 0.3333,
+      "tokens": 34,
+      "latency_ms": 2.95
+    },
+    {
+      "probe_id": "decision-atom-gate",
+      "kind": "decision",
+      "mode": "default",
+      "hit": true,
+      "recall_at_3": 1.0,
+      "tokens": 82,
+      "latency_ms": 6.44
+    },
+    {
+      "probe_id": "decision-atom-gate",
+      "kind": "decision",
+      "mode": "default",
+      "hit": true,
+      "recall_at_3": 1.0,
+      "tokens": 82,
+      "latency_ms": 5.68
+    },
+    {
+      "probe_id": "decision-atom-gate",
+      "kind": "decision",
+      "mode": "default",
+      "hit": true,
+      "recall_at_3": 1.0,
+      "tokens": 82,
+      "latency_ms": 6.46
+    },
+    {
+      "probe_id": "error-backup-overwrite",
+      "kind": "error",
+      "mode": "default",
+      "hit": true,
+      "recall_at_3": 0.5,
+      "tokens": 41,
+      "latency_ms": 4.43
+    },
+    {
+      "probe_id": "error-backup-overwrite",
+      "kind": "error",
+      "mode": "default",
+      "hit": true,
+      "recall_at_3": 0.5,
+      "tokens": 30,
+      "latency_ms": 3.46
+    },
+    {
+      "probe_id": "error-backup-overwrite",
+      "kind": "error",
+      "mode": "default",
+      "hit": true,
+      "recall_at_3": 1.0,
+      "tokens": 78,
+      "latency_ms": 6.17
+    },
+    {
+      "probe_id": "instruction-semantic-gc",
+      "kind": "instruction",
+      "mode": "default",
+      "hit": true,
+      "recall_at_3": 1.0,
+      "tokens": 91,
+      "latency_ms": 6.37
+    },
+    {
+      "probe_id": "instruction-semantic-gc",
+      "kind": "instruction",
+      "mode": "default",
+      "hit": true,
+      "recall_at_3": 1.0,
+      "tokens": 101,
+      "latency_ms": 6.42
+    },
+    {
+      "probe_id": "instruction-semantic-gc",
+      "kind": "instruction",
+      "mode": "default",
+      "hit": true,
+      "recall_at_3": 1.0,
+      "tokens": 80,
+      "latency_ms": 7.33
+    },
+    {
+      "probe_id": "multi-hop-gc-safety",
+      "kind": "multi_hop",
+      "mode": "default",
+      "hit": true,
+      "recall_at_3": 1.0,
+      "tokens": 70,
+      "latency_ms": 7.99
+    },
+    {
+      "probe_id": "multi-hop-gc-safety",
+      "kind": "multi_hop",
+      "mode": "default",
+      "hit": true,
+      "recall_at_3": 1.0,
+      "tokens": 70,
+      "latency_ms": 6.08
+    },
+    {
+      "probe_id": "multi-hop-gc-safety",
+      "kind": "multi_hop",
+      "mode": "default",
+      "hit": true,
+      "recall_at_3": 1.0,
+      "tokens": 70,
+      "latency_ms": 4.7
+    },
+    {
+      "probe_id": "multi-hop-gc-safety",
+      "kind": "multi_hop",
+      "mode": "deep",
+      "hit": true,
+      "recall_at_3": 1.0,
+      "tokens": 70,
+      "latency_ms": 3.9
+    },
+    {
+      "probe_id": "multi-hop-gc-safety",
+      "kind": "multi_hop",
+      "mode": "deep",
+      "hit": true,
+      "recall_at_3": 1.0,
+      "tokens": 70,
+      "latency_ms": 4.44
+    },
+    {
+      "probe_id": "multi-hop-gc-safety",
+      "kind": "multi_hop",
+      "mode": "deep",
+      "hit": true,
+      "recall_at_3": 1.0,
+      "tokens": 70,
+      "latency_ms": 6.05
+    }
+  ]
+}

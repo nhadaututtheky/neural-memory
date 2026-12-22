@@ -63,3 +63,34 @@ evidence_v1_<timestamp>.md
 `canonical: false` is accompanied by `non_canonical_reasons`. Common markers include `method_not_run:<method>`, `embedding_unavailable`, `git_worktree_dirty`, and `git_metadata_unknown`. `--enforce-gate` saves both artifacts first, then exits nonzero and prints every gate failure.
 
 The pinned last-good contract lives in `scripts/benchmark/evidence_baseline.json`. Its bundled source artifact is a quality-only legacy regression anchor: it proves the pinned rows and metrics, but it predates runtime provenance capture, so the baseline explicitly lists every unverified field in `legacy_metadata_missing`. Current canonical runs must prove their own clean Git state, runtime config, corpus hash, ground truth, model revision, and same-run comparisons. Updating the anchor requires an explicit baseline migration with a new verified source artifact, corpus hash, ordered ID set, metrics, and tests; never edit only the threshold values to make a regression pass.
+
+## Recall Contract Probes
+
+Repo-style probes for the two-mode recall contract, independent of LongMemEval:
+
+```bash
+python scripts/benchmark/recall_contract_probes.py \
+  --probes scripts/benchmark/probes/recall_contract.json --repeat 3 \
+  --baseline scripts/benchmark/recall_contract_baseline.json \
+  --output-dir scripts/benchmark/results/recall-contract
+
+python scripts/benchmark/recall_channels.py \
+  --probes scripts/benchmark/probes/recall_contract.json --repeat 3 \
+  --output-dir scripts/benchmark/results/recall-channels
+```
+
+Single runs are noisy (spreading activation depends on set iteration order), so quality gates require `--repeat 3`. The DEFAULT gate is total/median context tokens plus rare-identifier recall and p95; multi-hop hit rate belongs to DEEP and is reported separately. The pinned baseline is `scripts/benchmark/recall_contract_baseline.json` (repeat=3). The channel ablation never changes defaults: it recommends a channel only when rare recall improves by at least 5pp with p95 regressing at most 10%.
+
+## GC Probes and Memory Economics Ablation
+
+Labelled GC fixture (protected loss must be 0) and the opt-in switch ablation:
+
+```bash
+python scripts/benchmark/gc_probes.py \
+  --output-dir scripts/benchmark/results/memory-economics
+
+python scripts/benchmark/memory_economics_ablation.py \
+  --output-dir scripts/benchmark/results/memory-economics
+```
+
+Both are deterministic and offline. The ablation reports measured deltas only; no external target numbers are copied into the repo. `gc_probes.py` exits nonzero when a protected fiber is archived or the duplicate/paraphrase fixture stops hitting its intended SimHash band.

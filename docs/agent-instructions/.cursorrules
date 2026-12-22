@@ -88,7 +88,7 @@ Use for list queries when you don't need full details.
 ### Rules
 
 1. Be proactive — remember important info without being asked
-2. Store 3-5 memories per task — a bug fix has: root cause, fix, insight, prevention
+2. Save durable signals only (0-2 per task); never pad a count — a bug fix has: root cause, fix, insight, prevention
 3. Use rich language — "Chose X over Y because Z", not just "X"
 4. Check memory first — recall before asking repeated questions
 5. Use diverse types — fact/decision/error/preference/todo/workflow/insight/instruction
