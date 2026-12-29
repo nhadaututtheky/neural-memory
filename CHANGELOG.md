@@ -17,7 +17,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   recall latency at 1,000 memories on pull requests. The 10,000-memory scale
   run is a weekly and manual workflow. The eval pins ids and the clock because
   recall ranking otherwise changes with random neuron ids. CI fails if a
-  metric drops below the pinned floor.
+  metric drops below the pinned floor. Recall's activation queue still
+  orders by level only, so equal scores fall back to random UUID order.
+  That product tie-break is unchanged here.
 
 ## [4.66.0] - 2026-12-22
 

@@ -47,6 +47,7 @@ _OK_LEAD = {"strict", "lead", "correct"}
 _EVAL_NOW = datetime(2026, 7, 15, 12, 0, 0)
 _uuid_counter = 0
 _determinism_installed = False
+_saved_bindings: list[tuple[Any, str, Any]] = []
 
 
 def _next_uuid() -> uuid.UUID:
@@ -70,7 +71,10 @@ def install_eval_determinism(now: datetime | None = None) -> None:
     global _EVAL_NOW, _determinism_installed
     if now is not None:
         _EVAL_NOW = now
+    if _determinism_installed:
+        return
     original_uuid4 = uuid.uuid4
+    _saved_bindings.append((uuid, "uuid4", original_uuid4))
     uuid.uuid4 = _next_uuid
     for module in list(sys.modules.values()):
         if module is None or module.__name__ == __name__:
@@ -78,11 +82,24 @@ def install_eval_determinism(now: datetime | None = None) -> None:
         current = getattr(module, "uuid4", None)
         patched: Any = module
         if current is original_uuid4 or getattr(current, "__name__", "") == "uuid4":
+            _saved_bindings.append((module, "uuid4", current))
             patched.uuid4 = _next_uuid
         bound = getattr(module, "utcnow", None)
         if callable(bound) and getattr(bound, "__module__", "") == "neural_memory.utils.timeutils":
+            _saved_bindings.append((module, "utcnow", bound))
             patched.utcnow = _frozen_now
     _determinism_installed = True
+
+
+def restore_eval_determinism() -> None:
+    """Undo the eval clock and id pin. Tests must call this after the eval."""
+    global _determinism_installed, _uuid_counter
+    for module, attr, value in reversed(_saved_bindings):
+        patched: Any = module
+        setattr(patched, attr, value)
+    _saved_bindings.clear()
+    _determinism_installed = False
+    _uuid_counter = 0
 
 
 @dataclass

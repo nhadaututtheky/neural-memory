@@ -50,10 +50,18 @@ recall keeps the old sentence after a fact is rewritten.
 Multi-hop coverage@5 is 3 of 8. Duplicate detection is 8 true positives,
 0 false positives, 8 true negatives, 0 false negatives.
 
-Recall itself is not stable across random neuron ids. `ActivationState`
-orders the spread queue by activation level only, and several recall paths
-turn `fiber.neuron_ids` into a list, so equal scores change order when the
-ids change. The eval pins ids so the benchmark does not move with that bug.
+## Known product issue
+
+Recall ranking is not stable across random neuron ids. `ActivationState`
+orders the spread queue by activation level only. When two activations have
+the same level, the tie falls through to visit order, and that order follows
+the random UUID. Several recall paths also turn `fiber.neuron_ids` into a
+list, so set iteration order changes with the id. The same query can return
+a different top 5 from one process to the next.
+
+This PR does not change that ranking. The eval pins ids and the clock so the
+benchmark stays repeatable. A stable tie-break belongs in the next PR,
+together with remember-time `supersedes`.
 
 ## Latency
 

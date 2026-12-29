@@ -14,6 +14,7 @@ from neural_memory.eval.recall_eval import (
     judge_update,
     load_json,
     mrr,
+    restore_eval_determinism,
     validate_suite,
 )
 
@@ -51,9 +52,29 @@ def test_multi_hop_coverage_is_repeatable() -> None:
         row = await eval_multi_hop(suite, asked)
         return row["coverage_at_k"], [(item["id"], item["coverage"]) for item in row["rows"]]
 
-    first = asyncio.run(_once())
-    second = asyncio.run(_once())
-    assert first == second
+    try:
+        first = asyncio.run(_once())
+        second = asyncio.run(_once())
+        assert first == second
+    finally:
+        restore_eval_determinism()
+
+
+def test_eval_determinism_restores_clock_and_ids() -> None:
+    import uuid
+
+    from neural_memory.utils import timeutils
+
+    original_uuid4 = uuid.uuid4
+    original_utcnow = timeutils.utcnow
+    install_eval_determinism(datetime(2026, 7, 15, 12, 0, 0))
+    try:
+        assert uuid.uuid4 is not original_uuid4
+        assert timeutils.utcnow is not original_utcnow
+    finally:
+        restore_eval_determinism()
+    assert uuid.uuid4 is original_uuid4
+    assert timeutils.utcnow is original_utcnow
 
 
 def test_threshold_check_reports_regression() -> None:
