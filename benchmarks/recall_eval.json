@@ -1,0 +1,225 @@
+{
+  "schema_version": "1.0",
+  "name": "neural-memory-recall-eval",
+  "description": "Offline recall benchmark. Fresh in-memory brain, real encoder and ReflexPipeline, no API keys.",
+  "seeds": [0, 1, 2],
+  "k": 5,
+  "max_tokens": 500,
+  "abstention_confidence_threshold": 0.2,
+  "reference_time": "2026-07-15T12:00:00",
+  "single_hop": {
+    "distractors": [
+      "The warehouse shelf label is code W12 and the paint on the rack is gray.",
+      "A spare HDMI cable lives in the third drawer of the east cabinet.",
+      "The fern by the window is watered every Tuesday morning.",
+      "Visitor badges are printed on the lobby laser printer.",
+      "The bicycle rack behind the annex holds twelve bikes.",
+      "Kitchen mugs are stacked on the left of the drying rack."
+    ],
+    "cases": [
+      {"id": "sh-port", "content": "The public API port is 443.", "query": "What is the public API port?", "expect": "443"},
+      {"id": "sh-office", "content": "The office is in Lisbon.", "query": "Where is the office?", "expect": "Lisbon"},
+      {"id": "sh-db", "content": "We use SQLite for the local brain store.", "query": "What do we use for the local brain store?", "expect": "SQLite"},
+      {"id": "sh-oncall", "content": "Oncall rotation owner is Mateo.", "query": "Who owns the oncall rotation?", "expect": "Mateo"},
+      {"id": "sh-billing", "content": "The billing provider is Paddle.", "query": "Who is the billing provider?", "expect": "Paddle"},
+      {"id": "sh-standup", "content": "Standup is at 09:15.", "query": "When is standup?", "expect": "09:15"},
+      {"id": "sh-logo", "content": "The logo color is teal.", "query": "What is the logo color?", "expect": "teal"},
+      {"id": "sh-docs", "content": "The docs site is on Cloudflare.", "query": "Where is the docs site?", "expect": "Cloudflare"},
+      {"id": "sh-snack", "content": "The snack budget is 40 dollars.", "query": "What is the snack budget?", "expect": "40 dollars"},
+      {"id": "sh-error", "content": "The error budget is 0.1 percent.", "query": "What is the error budget?", "expect": "0.1 percent"},
+      {"id": "sh-status", "content": "The status page is on Instatus.", "query": "Where is the status page?", "expect": "Instatus"},
+      {"id": "sh-email", "content": "Support email is care@new.test.", "query": "What is the support email?", "expect": "care@new.test"}
+    ]
+  },
+  "multi_hop": {
+    "distractors": [
+      "The office snack budget is 40 dollars.",
+      "Standup is at 09:15 in the Lisbon room."
+    ],
+    "cases": [
+      {
+        "id": "mh-helios",
+        "hop1": "Project Helios is owned by Mira Chen.",
+        "hop2": "Mira Chen keeps the pager at extension 4419.",
+        "query": "How can someone contact the owner of Project Helios?",
+        "hop1_expect": "Mira Chen",
+        "hop2_expect": "4419",
+        "hop2_forbid": ["mira", "chen", "pager", "extension", "4419"]
+      },
+      {
+        "id": "mh-search",
+        "hop1": "The search service depends on the River index.",
+        "hop2": "The River index is rebuilt every Sunday at 02:00.",
+        "query": "What maintenance window applies to the dependency of the search service?",
+        "hop1_expect": "River index",
+        "hop2_expect": "Sunday",
+        "hop2_forbid": ["river", "sunday", "02:00", "rebuilt"]
+      },
+      {
+        "id": "mh-invoice",
+        "hop1": "Billing invoices are signed by the finance bot.",
+        "hop2": "The finance bot credential lives in vault path kv/finance.",
+        "query": "Where is the secret for whoever signs billing invoices?",
+        "hop1_expect": "finance bot",
+        "hop2_expect": "kv/finance",
+        "hop2_forbid": ["kv/finance", "vault", "credential"]
+      },
+      {
+        "id": "mh-mobile",
+        "hop1": "Mobile releases are approved by Leah Ortiz.",
+        "hop2": "Leah Ortiz is away until 12 August.",
+        "query": "Who approves mobile releases, and what is their current availability?",
+        "hop1_expect": "Leah Ortiz",
+        "hop2_expect": "12 August",
+        "hop2_forbid": ["leah", "ortiz", "august", "away"]
+      },
+      {
+        "id": "mh-cache",
+        "hop1": "The cache layer is provided by Nimbus.",
+        "hop2": "Nimbus runs in the Frankfurt region.",
+        "query": "Which region hosts the provider of the cache layer?",
+        "hop1_expect": "Nimbus",
+        "hop2_expect": "Frankfurt",
+        "hop2_forbid": ["nimbus", "frankfurt"]
+      },
+      {
+        "id": "mh-incident",
+        "hop1": "Incident commander this week is Priya Shah.",
+        "hop2": "Priya Shah prefers pages on channel ops-red.",
+        "query": "How do we alert this week's incident commander?",
+        "hop1_expect": "Priya Shah",
+        "hop2_expect": "ops-red",
+        "hop2_forbid": ["priya", "shah", "ops-red", "channel"]
+      },
+      {
+        "id": "mh-auth",
+        "hop1": "The auth service trusts the Keystone issuer.",
+        "hop2": "Keystone rotates signing keys every Monday.",
+        "query": "What schedule does the auth service issuer follow?",
+        "hop1_expect": "Keystone",
+        "hop2_expect": "Monday",
+        "hop2_forbid": ["keystone", "monday", "rotates"]
+      },
+      {
+        "id": "mh-docs",
+        "hop1": "The docs pipeline publishes through Quill.",
+        "hop2": "Quill stores finished files in bucket docs-prod.",
+        "query": "Where does the docs pipeline publisher put finished files?",
+        "hop1_expect": "Quill",
+        "hop2_expect": "docs-prod",
+        "hop2_forbid": ["quill", "docs-prod", "bucket"]
+      }
+    ]
+  },
+  "superseded": {
+    "t0": "2026-06-01T09:00:00",
+    "cases": [
+      {"id": "uses-acme", "kind": "update", "gap_hours": 72, "old": "We use Postgres for acme.", "new": "We use SQLite for acme.", "question": "What do we use for acme?", "current": "SQLite", "stale": "Postgres"},
+      {"id": "uses-northwind", "kind": "update", "gap_hours": 0.333, "old": "We use MySQL for northwind.", "new": "We use MariaDB for northwind.", "question": "What do we use for northwind?", "current": "MariaDB", "stale": "MySQL"},
+      {"id": "uses-lumen", "kind": "update", "gap_hours": 72, "old": "We use MongoDB for lumen.", "new": "We use DynamoDB for lumen.", "question": "What do we use for lumen?", "current": "DynamoDB", "stale": "MongoDB"},
+      {"id": "uses-harbor", "kind": "update", "gap_hours": 0.333, "old": "We use Redis for harbor.", "new": "We use Valkey for harbor.", "question": "What do we use for harbor?", "current": "Valkey", "stale": "Redis"},
+      {"id": "uses-kepler", "kind": "update", "gap_hours": 72, "old": "We use RabbitMQ for kepler.", "new": "We use NATS for kepler.", "question": "What do we use for kepler?", "current": "NATS", "stale": "RabbitMQ"},
+      {"id": "uses-orbit", "kind": "update", "gap_hours": 0.333, "old": "We use Nginx for orbit.", "new": "We use Caddy for orbit.", "question": "What do we use for orbit?", "current": "Caddy", "stale": "Nginx"},
+      {"id": "uses-pixel", "kind": "update", "gap_hours": 72, "old": "We use Webpack for pixel.", "new": "We use Vite for pixel.", "question": "What do we use for pixel?", "current": "Vite", "stale": "Webpack"},
+      {"id": "uses-quartz", "kind": "update", "gap_hours": 0.333, "old": "We use Jenkins for quartz.", "new": "We use Buildkite for quartz.", "question": "What do we use for quartz?", "current": "Buildkite", "stale": "Jenkins"},
+      {"id": "switched-0", "kind": "update", "gap_hours": 48, "old": "The public API port is 8080.", "new": "The public API port is 443.", "question": "What is the public API port?", "current": "443", "stale": "8080"},
+      {"id": "switched-1", "kind": "update", "gap_hours": 48, "old": "The status page is on Statuspage.", "new": "The status page is on Instatus.", "question": "Where is the status page?", "current": "Instatus", "stale": "Statuspage"},
+      {"id": "switched-2", "kind": "update", "gap_hours": 48, "old": "Support email is help@old.test.", "new": "Support email is care@new.test.", "question": "What is the support email?", "current": "care@new.test", "stale": "help@old.test"},
+      {"id": "switched-3", "kind": "update", "gap_hours": 48, "old": "The design token for accent is teal-500.", "new": "The design token for accent is amber-400.", "question": "What is the accent design token?", "current": "amber-400", "stale": "teal-500"},
+      {"id": "switched-4", "kind": "update", "gap_hours": 48, "old": "Oncall rotation owner is Priya.", "new": "Oncall rotation owner is Mateo.", "question": "Who owns the oncall rotation?", "current": "Mateo", "stale": "Priya"},
+      {"id": "switched-5", "kind": "update", "gap_hours": 48, "old": "The billing provider is Stripe.", "new": "The billing provider is Paddle.", "question": "Who is the billing provider?", "current": "Paddle", "stale": "Stripe"},
+      {"id": "role-billing", "kind": "update", "gap_hours": 240, "old": "Dana leads the billing team.", "new": "Sam leads the billing team.", "question": "Who leads the billing team?", "current": "Sam", "stale": "Dana"},
+      {"id": "role-search", "kind": "update", "gap_hours": 240, "old": "Noah leads the search team.", "new": "Asha leads the search team.", "question": "Who leads the search team?", "current": "Asha", "stale": "Noah"},
+      {"id": "role-mobile", "kind": "update", "gap_hours": 240, "old": "Chris leads the mobile team.", "new": "Leah leads the mobile team.", "question": "Who leads the mobile team?", "current": "Leah", "stale": "Chris"},
+      {"id": "role-data", "kind": "update", "gap_hours": 240, "old": "Omar leads the data team.", "new": "June leads the data team.", "question": "Who leads the data team?", "current": "June", "stale": "Omar"},
+      {"id": "role-security", "kind": "update", "gap_hours": 240, "old": "Rita leads the security team.", "new": "Evan leads the security team.", "question": "Who leads the security team?", "current": "Evan", "stale": "Rita"},
+      {"id": "neg-heroku", "kind": "update", "gap_hours": 96, "old": "We deploy the worker to heroku.", "new": "We no longer deploy the worker to heroku. We deploy the worker to fly.", "question": "Where do we deploy the worker?", "current": "fly", "stale": "heroku"},
+      {"id": "neg-circleci", "kind": "update", "gap_hours": 96, "old": "We deploy the worker to circleci.", "new": "We no longer deploy the worker to circleci. We deploy the worker to github-actions.", "question": "Where do we deploy the worker?", "current": "github-actions", "stale": "circleci"},
+      {"id": "neg-sentry-cloud", "kind": "update", "gap_hours": 96, "old": "We deploy the worker to sentry-cloud.", "new": "We no longer deploy the worker to sentry-cloud. We deploy the worker to sentry-self.", "question": "Where do we deploy the worker?", "current": "sentry-self", "stale": "sentry-cloud"},
+      {"id": "neg-datadog", "kind": "update", "gap_hours": 96, "old": "We deploy the worker to datadog.", "new": "We no longer deploy the worker to datadog. We deploy the worker to grafana.", "question": "Where do we deploy the worker?", "current": "grafana", "stale": "datadog"},
+      {"id": "neg-launchdarkly", "kind": "update", "gap_hours": 96, "old": "We deploy the worker to launchdarkly.", "new": "We no longer deploy the worker to launchdarkly. We deploy the worker to unleash.", "question": "Where do we deploy the worker?", "current": "unleash", "stale": "launchdarkly"},
+      {"id": "triple-cedar", "kind": "update", "gap_hours": 24, "old": "The cache codec is cedar.", "third": "The cache codec is oak.", "new": "The cache codec is pine.", "question": "What is the cache codec?", "current": "pine", "stale": "cedar"},
+      {"id": "triple-slate", "kind": "update", "gap_hours": 24, "old": "The cache codec is slate.", "third": "The cache codec is chalk.", "new": "The cache codec is ink.", "question": "What is the cache codec?", "current": "ink", "stale": "slate"},
+      {"id": "triple-river", "kind": "update", "gap_hours": 24, "old": "The cache codec is river.", "third": "The cache codec is lake.", "new": "The cache codec is bay.", "question": "What is the cache codec?", "current": "bay", "stale": "river"},
+      {"id": "triple-copper", "kind": "update", "gap_hours": 24, "old": "The cache codec is copper.", "third": "The cache codec is bronze.", "new": "The cache codec is iron.", "question": "What is the cache codec?", "current": "iron", "stale": "copper"},
+      {"id": "control-0", "kind": "control", "gap_hours": 0, "old": "The logo color is teal.", "question": "What is the logo color?", "current": "teal", "stale": ""},
+      {"id": "control-1", "kind": "control", "gap_hours": 0, "old": "Standup is at 09:15.", "question": "When is standup?", "current": "09:15", "stale": ""},
+      {"id": "control-2", "kind": "control", "gap_hours": 0, "old": "The office is in Lisbon.", "question": "Where is the office?", "current": "Lisbon", "stale": ""},
+      {"id": "control-3", "kind": "control", "gap_hours": 0, "old": "The snack budget is 40 dollars.", "question": "What is the snack budget?", "current": "40 dollars", "stale": ""},
+      {"id": "control-4", "kind": "control", "gap_hours": 0, "old": "The error budget is 0.1 percent.", "question": "What is the error budget?", "current": "0.1 percent", "stale": ""},
+      {"id": "control-5", "kind": "control", "gap_hours": 0, "old": "The docs site is on Cloudflare.", "question": "Where is the docs site?", "current": "Cloudflare", "stale": ""},
+      {"id": "distract-acme", "kind": "update", "gap_hours": 144, "old": "We use Postgres for acme-cache.", "new": "We use SQLite for acme-cache.", "question": "What do we use for acme-cache?", "current": "SQLite", "stale": "Postgres", "distractors": ["The office snack budget is 40 dollars.", "Standup is at 09:15 in the Lisbon room.", "The logo color is teal on warm paper."]},
+      {"id": "distract-northwind", "kind": "update", "gap_hours": 144, "old": "We use MySQL for northwind-cache.", "new": "We use MariaDB for northwind-cache.", "question": "What do we use for northwind-cache?", "current": "MariaDB", "stale": "MySQL", "distractors": ["The office snack budget is 40 dollars.", "Standup is at 09:15 in the Lisbon room.", "The logo color is teal on warm paper."]},
+      {"id": "distract-lumen", "kind": "update", "gap_hours": 144, "old": "We use MongoDB for lumen-cache.", "new": "We use DynamoDB for lumen-cache.", "question": "What do we use for lumen-cache?", "current": "DynamoDB", "stale": "MongoDB", "distractors": ["The office snack budget is 40 dollars.", "Standup is at 09:15 in the Lisbon room.", "The logo color is teal on warm paper."]},
+      {"id": "distract-harbor", "kind": "update", "gap_hours": 144, "old": "We use Redis for harbor-cache.", "new": "We use Valkey for harbor-cache.", "question": "What do we use for harbor-cache?", "current": "Valkey", "stale": "Redis", "distractors": ["The office snack budget is 40 dollars.", "Standup is at 09:15 in the Lisbon room.", "The logo color is teal on warm paper."]},
+      {"id": "distract-kepler", "kind": "update", "gap_hours": 144, "old": "We use RabbitMQ for kepler-cache.", "new": "We use NATS for kepler-cache.", "question": "What do we use for kepler-cache?", "current": "NATS", "stale": "RabbitMQ", "distractors": ["The office snack budget is 40 dollars.", "Standup is at 09:15 in the Lisbon room.", "The logo color is teal on warm paper."]},
+      {"id": "distract-orbit", "kind": "update", "gap_hours": 144, "old": "We use Nginx for orbit-cache.", "new": "We use Caddy for orbit-cache.", "question": "What do we use for orbit-cache?", "current": "Caddy", "stale": "Nginx", "distractors": ["The office snack budget is 40 dollars.", "Standup is at 09:15 in the Lisbon room.", "The logo color is teal on warm paper."]}
+    ]
+  },
+  "contradiction": {
+    "cases": [
+      {"id": "cx-db", "old": "We use PostgreSQL for the billing database.", "new": "We use MySQL for the billing database.", "query": "What do we use for the billing database?", "side_a": "PostgreSQL", "side_b": "MySQL", "tags": ["billing", "database"]},
+      {"id": "cx-frontend", "old": "We use React for the frontend.", "new": "We use Vue for the frontend.", "query": "What do we use for the frontend?", "side_a": "React", "side_b": "Vue", "tags": ["frontend"]},
+      {"id": "cx-queue", "old": "We use RabbitMQ for the job queue.", "new": "We use NATS for the job queue.", "query": "What do we use for the job queue?", "side_a": "RabbitMQ", "side_b": "NATS", "tags": ["queue", "jobs"]},
+      {"id": "cx-cache", "old": "We use Redis for the session cache.", "new": "We use Memcached for the session cache.", "query": "What do we use for the session cache?", "side_a": "Redis", "side_b": "Memcached", "tags": ["cache", "session"]},
+      {"id": "cx-proxy", "old": "We use Nginx for the edge proxy.", "new": "We use Caddy for the edge proxy.", "query": "What do we use for the edge proxy?", "side_a": "Nginx", "side_b": "Caddy", "tags": ["proxy", "edge"]},
+      {"id": "cx-ci", "old": "We use Jenkins for continuous integration.", "new": "We use Buildkite for continuous integration.", "query": "What do we use for continuous integration?", "side_a": "Jenkins", "side_b": "Buildkite", "tags": ["ci"]},
+      {"id": "cx-port", "old": "The public API port is 8080.", "new": "The public API port is 443.", "query": "What is the public API port?", "side_a": "8080", "side_b": "443", "tags": ["api", "port"]},
+      {"id": "cx-office", "old": "The office is in Lisbon.", "new": "The office is in Porto.", "query": "Where is the office?", "side_a": "Lisbon", "side_b": "Porto", "tags": ["office"]}
+    ]
+  },
+  "abstention": {
+    "corpus": [
+      "The office is in Lisbon.",
+      "Standup is at 09:15.",
+      "The billing provider is Paddle.",
+      "We use SQLite for the local brain store.",
+      "The logo color is teal.",
+      "The docs site is on Cloudflare."
+    ],
+    "in_scope": [
+      {"id": "in-office", "query": "Where is the office?", "expect": "Lisbon"},
+      {"id": "in-standup", "query": "When is standup?", "expect": "09:15"}
+    ],
+    "cases": [
+      {"id": "oos-hana", "query": "How does SAP HANA bare metal failover work?"},
+      {"id": "oos-cobol", "query": "What is the COBOL copybook layout for payroll?"},
+      {"id": "oos-apigee", "query": "How is Apigee mTLS configured for partner traffic?"},
+      {"id": "oos-spanner", "query": "What is Spanner TrueTime commit wait?"},
+      {"id": "oos-quantum", "query": "How does quantum error correction on a surface code work?"},
+      {"id": "oos-tritium", "query": "What is the half-life of tritium in a fusion blanket?"},
+      {"id": "oos-organ", "query": "How do you tune a pipe organ reed stop?"},
+      {"id": "oos-nereid", "query": "What is the orbital period of Neptune moon Nereid?"}
+    ]
+  },
+  "duplicates": {
+    "seeds": [
+      {"id": "dup-seed-port", "content": "The public API port is 443 and TLS terminates at the edge proxy."},
+      {"id": "dup-seed-oncall", "content": "Oncall rotation owner is Mateo and the backup is Priya this quarter."},
+      {"id": "dup-seed-sqlite", "content": "We use SQLite for the local brain store on every developer laptop."},
+      {"id": "dup-seed-standup", "content": "Standup is at 09:15 in the Lisbon room beside the east windows."},
+      {"id": "dup-seed-billing", "content": "The billing provider is Paddle and invoices go out on the first Monday."},
+      {"id": "dup-seed-docs", "content": "The docs site is hosted on Cloudflare with a five minute cache TTL."},
+      {"id": "dup-seed-mobile", "content": "Mobile releases are approved by Leah after the Friday smoke test."},
+      {"id": "dup-seed-logo", "content": "The logo color is teal on warm paper and the wordmark stays black."}
+    ],
+    "cases": [
+      {"id": "dup-near-port", "content": "The public API port is 443 and TLS terminates at the edge proxy!", "label": "duplicate", "target": "dup-seed-port"},
+      {"id": "dup-near-oncall", "content": "Oncall rotation owner is Mateo and the backup is Priya this quarter.", "label": "duplicate", "target": "dup-seed-oncall"},
+      {"id": "dup-near-sqlite", "content": "We use SQLite for the local brain store on every developer laptop now.", "label": "duplicate", "target": "dup-seed-sqlite"},
+      {"id": "dup-near-standup", "content": "Standup is at 09:15 in the Lisbon room beside the east windows today.", "label": "duplicate", "target": "dup-seed-standup"},
+      {"id": "dup-near-billing", "content": "The billing provider is Paddle and invoices go out on the first Monday.", "label": "duplicate", "target": "dup-seed-billing"},
+      {"id": "dup-near-docs", "content": "The docs site is hosted on Cloudflare with a five minute cache TTL!", "label": "duplicate", "target": "dup-seed-docs"},
+      {"id": "dup-near-mobile", "content": "Mobile releases are approved by Leah after the Friday smoke test now.", "label": "duplicate", "target": "dup-seed-mobile"},
+      {"id": "dup-near-logo", "content": "The logo color is teal on warm paper and the wordmark stays black.", "label": "duplicate", "target": "dup-seed-logo"},
+      {"id": "dup-new-warehouse", "content": "The warehouse shelf label uses code W12 and the paint on the rack is gray.", "label": "distinct"},
+      {"id": "dup-new-fern", "content": "The fern by the window is watered every Tuesday morning before standup.", "label": "distinct"},
+      {"id": "dup-new-badges", "content": "Visitor badges are printed on the lobby laser printer after reception opens.", "label": "distinct"},
+      {"id": "dup-new-bikes", "content": "The bicycle rack behind the annex holds twelve bikes and two cargo frames.", "label": "distinct"},
+      {"id": "dup-new-mugs", "content": "Kitchen mugs are stacked on the left of the drying rack beside the kettle.", "label": "distinct"},
+      {"id": "dup-new-hdmi", "content": "A spare HDMI cable lives in the third drawer of the east cabinet.", "label": "distinct"},
+      {"id": "dup-new-payroll", "content": "Payroll closes on the twenty-fifth and contractors are paid the next Friday.", "label": "distinct"},
+      {"id": "dup-new-garden", "content": "The rooftop garden irrigation runs at dawn for eighteen minutes in summer.", "label": "distinct"}
+    ]
+  }
+}

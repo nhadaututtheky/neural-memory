@@ -78,6 +78,24 @@ jobs:
           files: ./coverage.xml
           fail_ci_if_error: false
 
+  recall-eval:
+    name: Recall Eval
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install -e ".[dev]"
+
+      - name: Run offline recall benchmark
+        run: python scripts/recall_eval.py --check --scale 1000
+
   docs:
     name: Docs Freshness
     runs-on: ubuntu-latest

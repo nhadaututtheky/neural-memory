@@ -48,7 +48,7 @@ CLI_CATEGORIES: list[tuple[str, str, list[str]]] = [
     (
         "info",
         "Information & Diagnostics",
-        ["stats", "status", "health", "check", "doctor", "dashboard", "ui", "graph"],
+        ["stats", "status", "health", "check", "doctor", "dashboard", "ui", "graph", "eval"],
     ),
     (
         "training",
