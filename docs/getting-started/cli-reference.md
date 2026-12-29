@@ -484,7 +484,7 @@ nmem eval [OPTIONS]
 | Option | Type | Required | Default | Description |
 |--------|------|----------|---------|-------------|
 | `--check` | boolean | No | `False` | Fail if metrics drop below the pinned floors |
-| `--skip-scale` | boolean | No | `False` | Skip the 1k/10k latency pass |
+| `--skip-scale` | boolean | No | `False` | Skip the 1k latency pass |
 | `--json-out` | path | No | — | Write the full report as JSON |
 
 Uses the real encoder and recall. No API keys. Quality metrics are the

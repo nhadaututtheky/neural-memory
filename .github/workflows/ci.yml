@@ -81,7 +81,7 @@ jobs:
   recall-eval:
     name: Recall Eval
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
 
@@ -94,7 +94,7 @@ jobs:
         run: pip install -e ".[dev]"
 
       - name: Run offline recall benchmark
-        run: python scripts/recall_eval.py --check --scale 1000,10000
+        run: python scripts/recall_eval.py --check --scale 1000
 
   docs:
     name: Docs Freshness

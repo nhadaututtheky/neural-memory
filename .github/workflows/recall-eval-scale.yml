@@ -1,0 +1,29 @@
+name: Recall Eval Scale
+
+on:
+  schedule:
+    # Weekly UTC. The 10k encode is too slow for every pull request.
+    - cron: "0 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scale:
+    name: Recall latency at 10k
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install -e ".[dev]"
+
+      - name: Run 10k recall scale
+        run: python scripts/recall_eval.py --check --scale 10000

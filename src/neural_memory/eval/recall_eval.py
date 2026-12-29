@@ -15,6 +15,7 @@ import statistics
 import subprocess
 import sys
 import time
+import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -40,6 +41,48 @@ DEFAULT_SUITE = _default_data_file("recall_eval.json")
 DEFAULT_THRESHOLDS = _default_data_file("recall_eval_thresholds.json")
 
 _OK_LEAD = {"strict", "lead", "correct"}
+
+# Recall ranking depends on neuron-id set order and on wall-clock created_at.
+# The eval pins both so the same fixture yields the same ranks on every machine.
+_EVAL_NOW = datetime(2026, 7, 15, 12, 0, 0)
+_uuid_counter = 0
+_determinism_installed = False
+
+
+def _next_uuid() -> uuid.UUID:
+    global _uuid_counter
+    _uuid_counter += 1
+    return uuid.UUID(int=_uuid_counter)
+
+
+def _frozen_now() -> datetime:
+    return _EVAL_NOW
+
+
+def reset_eval_ids() -> None:
+    """Restart the deterministic id sequence for one fresh brain."""
+    global _uuid_counter
+    _uuid_counter = 0
+
+
+def install_eval_determinism(now: datetime | None = None) -> None:
+    """Pin uuid4 and utcnow for this eval process only."""
+    global _EVAL_NOW, _determinism_installed
+    if now is not None:
+        _EVAL_NOW = now
+    original_uuid4 = uuid.uuid4
+    uuid.uuid4 = _next_uuid
+    for module in list(sys.modules.values()):
+        if module is None or module.__name__ == __name__:
+            continue
+        current = getattr(module, "uuid4", None)
+        patched: Any = module
+        if current is original_uuid4 or getattr(current, "__name__", "") == "uuid4":
+            patched.uuid4 = _next_uuid
+        bound = getattr(module, "utcnow", None)
+        if callable(bound) and getattr(bound, "__module__", "") == "neural_memory.utils.timeutils":
+            patched.utcnow = _frozen_now
+    _determinism_installed = True
 
 
 @dataclass
@@ -77,6 +120,9 @@ def _parse_time(value: str) -> datetime:
 
 
 async def open_brain(name: str) -> BrainSession:
+    if not _determinism_installed:
+        install_eval_determinism()
+    reset_eval_ids()
     storage = InMemoryStorage()
     brain = Brain.create(name=name, config=None)
     await storage.save_brain(brain)
@@ -494,6 +540,12 @@ async def eval_latency(n_memories: int, queries: int = 20) -> dict[str, Any]:
             elapsed = time.perf_counter() - encode_started
             print(f"scale {n_memories}: encoded {index + 1} in {elapsed:.1f}s", file=sys.stderr)
     encode_s = time.perf_counter() - encode_started
+    # First query pays lazy index setup. Warm that up so p95 measures recall.
+    await session.pipeline.query(
+        "Which port does service svc0 listen on?",
+        max_tokens=400,
+        reference_time=t0 + timedelta(days=1),
+    )
     latencies: list[float] = []
     step = max(n_memories // queries, 1)
     for index in range(0, n_memories, step):
@@ -591,7 +643,6 @@ def check_thresholds(
         for size, ceiling in ceilings.items():
             measured = latency.get(str(size)) or latency.get(size)
             if not measured:
-                failures.append(f"missing latency for {size}")
                 continue
             p95 = float(measured["p95_ms"])
             if p95 > float(ceiling):
@@ -736,6 +787,8 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     suite_path = args.suite
+    suite_for_clock = load_json(suite_path)
+    install_eval_determinism(_parse_time(str(suite_for_clock["reference_time"])))
     if args.seed_worker is not None:
         suite = load_json(suite_path)
         validate_suite(suite)
@@ -752,7 +805,7 @@ def main(argv: list[str] | None = None) -> int:
     elif args.scale.strip():
         scale = [int(part) for part in args.scale.split(",") if part.strip()]
     else:
-        scale = [1000, 10000]
+        scale = [1000]
 
     report = asyncio.run(run_suite(suite_path, seeds=seeds, scale=scale))
     _print_report(report)

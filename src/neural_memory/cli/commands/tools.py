@@ -1244,7 +1244,7 @@ def eval_cmd(
     ] = False,
     skip_scale: Annotated[
         bool,
-        typer.Option("--skip-scale", help="Skip the 1k/10k latency pass"),
+        typer.Option("--skip-scale", help="Skip the 1k latency pass"),
     ] = False,
     json_out: Annotated[
         Path | None,

@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+import asyncio
+from datetime import datetime
 from pathlib import Path
 
 from neural_memory.eval.recall_eval import (
     check_thresholds,
+    eval_multi_hop,
     hit_at,
+    install_eval_determinism,
     judge_update,
     load_json,
     mrr,
@@ -36,6 +40,20 @@ def test_judge_update_labels() -> None:
     assert judge_update("only SQLite here", "SQLite", "Postgres") == "strict"
     assert judge_update("Postgres then SQLite", "SQLite", "Postgres") == "stale_first"
     assert judge_update("Lisbon", "Lisbon", "") == "correct"
+
+
+def test_multi_hop_coverage_is_repeatable() -> None:
+    suite = load_json(SUITE)
+    install_eval_determinism(datetime.fromisoformat(suite["reference_time"]))
+    asked = datetime.fromisoformat(suite["reference_time"])
+
+    async def _once() -> tuple[float, list[tuple[str, bool]]]:
+        row = await eval_multi_hop(suite, asked)
+        return row["coverage_at_k"], [(item["id"], item["coverage"]) for item in row["rows"]]
+
+    first = asyncio.run(_once())
+    second = asyncio.run(_once())
+    assert first == second
 
 
 def test_threshold_check_reports_regression() -> None:

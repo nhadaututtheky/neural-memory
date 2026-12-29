@@ -14,8 +14,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `ReflexPipeline` on a fresh in-memory brain. No API keys. The suite covers
   single-hop lookup, multi-hop coverage, the 40-case superseded-fact set,
   contradiction discovery, abstention, and ingest duplicate F1, and reports
-  recall latency at 1,000 and 10,000 memories. CI fails if a metric drops
-  below the pinned floor.
+  recall latency at 1,000 memories on pull requests. The 10,000-memory scale
+  run is a weekly and manual workflow. The eval pins ids and the clock because
+  recall ranking otherwise changes with random neuron ids. CI fails if a
+  metric drops below the pinned floor.
 
 ## [4.66.0] - 2026-12-22
 

@@ -269,6 +269,9 @@ nmem eval --check
 nmem eval --skip-scale
 ```
 
+Pull-request CI runs the 1,000-memory latency pass. The 10,000-memory pass is
+`make eval-scale`.
+
 ### nmem mirror
 
 Write a one-way Markdown mirror of the current brain. SQLite stays the

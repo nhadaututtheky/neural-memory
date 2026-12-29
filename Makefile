@@ -1,4 +1,4 @@
-.PHONY: install install-dev lint format typecheck test test-cov security audit check clean build docs serve eval
+.PHONY: install install-dev lint format typecheck test test-cov security audit check clean build docs serve eval eval-scale
 
 # Install package
 install:
@@ -26,9 +26,13 @@ typecheck:
 test:
 	pytest tests/ -v
 
-# Offline recall benchmark (fresh brain, no API keys)
+# Offline recall benchmark (fresh brain, no API keys). PR gate uses 1k.
 eval:
-	python scripts/recall_eval.py --check --scale 1000,10000
+	python scripts/recall_eval.py --check --scale 1000
+
+# 10k latency pass. Too slow for every pull request.
+eval-scale:
+	python scripts/recall_eval.py --check --scale 10000
 
 # Run tests with coverage
 test-cov:

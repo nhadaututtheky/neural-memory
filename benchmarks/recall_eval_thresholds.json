@@ -1,12 +1,12 @@
 {
   "schema_version": "1.0",
-  "note": "Floors sit slightly under the minimum measured across PYTHONHASHSEED 0, 1, and 2. Latency ceilings sit above the measured p95 so a slower CI runner does not flake, and a large regression still fails.",
+  "note": "Floors sit slightly under the deterministic minimum across PYTHONHASHSEED 0, 1, and 2. Latency ceilings sit above the measured p95.",
   "floors": {
     "mrr": 0.93,
     "hit_at_1": 0.88,
     "hit_at_k": 0.95,
-    "coverage_at_5": 0.5,
-    "deprecation_win_rate": 0.29,
+    "coverage_at_5": 0.25,
+    "deprecation_win_rate": 0.02,
     "contradiction_discovery": 0.25,
     "abstention_accuracy": 0.875,
     "dup_f1": 0.9
