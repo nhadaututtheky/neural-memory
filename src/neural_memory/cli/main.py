@@ -21,6 +21,7 @@ _MACHINE_ORIENTED_UPDATE_CHECK_SKIP_COMMANDS = frozenset(
         "recall",
         "stats",
         "status",
+        "eval",
     }
 )
 

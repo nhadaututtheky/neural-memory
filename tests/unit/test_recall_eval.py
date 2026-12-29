@@ -1,0 +1,52 @@
+"""Schema and metric helpers for the offline recall benchmark."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from neural_memory.eval.recall_eval import (
+    check_thresholds,
+    hit_at,
+    judge_update,
+    load_json,
+    mrr,
+    validate_suite,
+)
+
+SUITE = Path(__file__).resolve().parents[2] / "benchmarks" / "recall_eval.json"
+
+
+def test_suite_schema_and_hop2_queries() -> None:
+    suite = load_json(SUITE)
+    validate_suite(suite)
+    assert suite["schema_version"] == "1.0"
+    assert len(suite["superseded"]["cases"]) == 40
+    assert len(suite["duplicates"]["cases"]) == 16
+
+
+def test_mrr_and_hit_at() -> None:
+    ranks = [1, 2, None, 5]
+    assert mrr(ranks) == (1.0 + 0.5 + 0.0 + 0.2) / 4
+    assert hit_at(ranks, 1) == 0.25
+    assert hit_at(ranks, 5) == 0.75
+
+
+def test_judge_update_labels() -> None:
+    assert judge_update("SQLite then Postgres", "SQLite", "Postgres") == "lead"
+    assert judge_update("only SQLite here", "SQLite", "Postgres") == "strict"
+    assert judge_update("Postgres then SQLite", "SQLite", "Postgres") == "stale_first"
+    assert judge_update("Lisbon", "Lisbon", "") == "correct"
+
+
+def test_threshold_check_reports_regression() -> None:
+    quality = {
+        "mrr": 0.5,
+        "hit_at_k": 1.0,
+        "coverage_at_5": 0.5,
+        "deprecation_win_rate": 0.3,
+        "abstention_accuracy": 1.0,
+        "dup_f1": 1.0,
+    }
+    failures = check_thresholds(quality, None, {"floors": {"mrr": 0.9}})
+    assert failures
+    assert "mrr" in failures[0]

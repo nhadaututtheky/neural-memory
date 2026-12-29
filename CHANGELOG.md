@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **Offline recall benchmark.** `make eval` and `nmem eval` run a versioned
+  fixture (`benchmarks/recall_eval.json`) through the real encoder and
+  `ReflexPipeline` on a fresh in-memory brain. No API keys. The suite covers
+  single-hop lookup, multi-hop coverage, the 40-case superseded-fact set,
+  contradiction discovery, abstention, and ingest duplicate F1, and reports
+  recall latency at 1,000 and 10,000 memories. CI fails if a metric drops
+  below the pinned floor.
+
 ## [4.66.0] - 2026-12-22
 
 Memory Economics release: two-mode recall contract, write-time admission, unified memory value, atom-preserving compression with lazy rehydration, GC structural report, opt-in budget/adaptive sleep and rule distillation, plus repo probes and an ablation runner.

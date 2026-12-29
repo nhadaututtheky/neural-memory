@@ -258,6 +258,17 @@ Switch to a brain.
 nmem brain use NAME
 ```
 
+### nmem eval
+
+Run the offline recall benchmark on a fresh in-memory brain. Uses the real
+encoder and recall. No API keys.
+
+```bash
+nmem eval
+nmem eval --check
+nmem eval --skip-scale
+```
+
 ### nmem mirror
 
 Write a one-way Markdown mirror of the current brain. SQLite stays the

@@ -1,4 +1,4 @@
-.PHONY: install install-dev lint format typecheck test test-cov security audit check clean build docs serve
+.PHONY: install install-dev lint format typecheck test test-cov security audit check clean build docs serve eval
 
 # Install package
 install:
@@ -25,6 +25,10 @@ typecheck:
 # Run tests
 test:
 	pytest tests/ -v
+
+# Offline recall benchmark (fresh brain, no API keys)
+eval:
+	python scripts/recall_eval.py --check --scale 1000,10000
 
 # Run tests with coverage
 test-cov:

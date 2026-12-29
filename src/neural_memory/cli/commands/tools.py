@@ -1237,6 +1237,42 @@ def lifecycle(
     run_async(_lifecycle())
 
 
+def eval_cmd(
+    check: Annotated[
+        bool,
+        typer.Option("--check", help="Fail if metrics drop below the pinned floors"),
+    ] = False,
+    skip_scale: Annotated[
+        bool,
+        typer.Option("--skip-scale", help="Skip the 1k/10k latency pass"),
+    ] = False,
+    json_out: Annotated[
+        Path | None,
+        typer.Option("--json-out", help="Write the full report as JSON"),
+    ] = None,
+) -> None:
+    """Run the offline recall benchmark on a fresh in-memory brain.
+
+    Uses the real encoder and recall. No API keys. Quality metrics are the
+    minimum across the fixture hash seeds.
+
+    Examples:
+        nmem eval
+        nmem eval --check
+        nmem eval --skip-scale --json-out /tmp/recall-eval.json
+    """
+    from neural_memory.eval.recall_eval import main as eval_main
+
+    argv: list[str] = []
+    if check:
+        argv.append("--check")
+    if skip_scale:
+        argv.append("--skip-scale")
+    if json_out is not None:
+        argv.extend(["--json-out", str(json_out)])
+    raise typer.Exit(eval_main(argv))
+
+
 def register(app: typer.Typer) -> None:
     """Register tool commands on the app."""
     app.command()(mcp)
@@ -1253,3 +1289,4 @@ def register(app: typer.Typer) -> None:
     app.command()(doctor)
     app.command()(setup)
     app.command()(lifecycle)
+    app.command(name="eval")(eval_cmd)
