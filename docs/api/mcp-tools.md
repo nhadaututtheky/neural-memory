@@ -89,7 +89,7 @@ Complete reference for all NeuralMemory MCP tools.
 
 ### `nmem_remember`
 
-Store a memory. Auto-detects type, auto-resolves contradicted errors (RESOLVED_BY synapse). Use after completing a task, fixing a bug, or making a decision. Don't use for temporary notes (use ephemeral=true) or project context (use nmem_eternal).
+Store a memory. Auto-detects type, auto-resolves contradicted errors (RESOLVED_BY synapse). Use after completing a task, fixing a bug, or making a decision. When correcting a fact, pass supersedes with the old memory id so the old fact stops being current. Don't use for temporary notes (use ephemeral=true) or project context (use nmem_eternal).
 
 | Parameter | Type | Required | Default | Description |
 |-----------|------|----------|---------|-------------|
@@ -105,6 +105,7 @@ Store a memory. Auto-detects type, auto-resolves contradicted errors (RESOLVED_B
 | `event_at` | string | No | — | ISO datetime of when the event originally occurred (e.g. '2026-03-02T08:00:00'). Defaults to current time if not prov... |
 | `valid_from` | string | No | — | Inclusive lower bound of the memory's validity window (ISO 8601). Recall before this moment heavily penalizes the sco... |
 | `valid_until` | string | No | — | Inclusive upper bound of the memory's validity window (ISO 8601). After this cliff, recall scores drop 10x and the li... |
+| `supersedes` | any | No | — | Memory id, or list of ids, that this memory replaces. Each old anchor gets valid_until just before now and a SUPERSED... |
 | `trust_score` | number | No | — | Trust level 0.0-1.0. Capped by source ceiling (user_input max 0.9, ai_inference max 0.7). NULL = unscored. |
 | `source_id` | string | No | — | Link this memory to a registered source. Creates a SOURCE_OF synapse for provenance tracking. |
 | `context` | object | No | — | Structured context dict merged into content server-side using type-specific templates. Keys like 'reason', 'alternati... |

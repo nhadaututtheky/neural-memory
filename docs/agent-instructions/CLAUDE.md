@@ -9,6 +9,7 @@
 nmem_recap()                          # Start of session — resume context
 nmem_recall("<project> <topic>")      # Before answering from memory
 nmem_remember(content="...", type="...", priority=7, tags=["project","topic"])  # After each task
+nmem_remember(content="...", supersedes="<old-memory-id>")  # When a stored fact is corrected
 nmem_auto(action="process", text="<summary>")   # End of session
 nmem_auto(action="flush", text="<recent>")       # Before /compact or /new
 ```

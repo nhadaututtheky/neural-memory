@@ -389,7 +389,7 @@ class FiberMixin:
         created_sql = ""
         if created_before is not None:
             params.append(d.serialize_dt(created_before))
-            created_sql = f" AND f.created_at <= {d.ph(n)}"
+            created_sql = f" AND COALESCE(f.time_start, f.created_at) <= {d.ph(n)}"
             n += 1
 
         params.append(total_limit)

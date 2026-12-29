@@ -95,7 +95,8 @@ class InMemoryCollectionsMixin:
                 continue
             if not (fiber.neuron_ids & nid_set):
                 continue
-            if created_before is not None and fiber.created_at > created_before:
+            event_at = fiber.time_start or fiber.created_at
+            if created_before is not None and event_at > created_before:
                 continue
             # fiber.tags property = auto_tags | agent_tags (union)
             if tags is not None:
@@ -109,7 +110,7 @@ class InMemoryCollectionsMixin:
             seen.add(fiber.id)
             result.append(fiber)
 
-        result.sort(key=lambda f: f.salience, reverse=True)
+        result.sort(key=lambda f: (-f.salience, f.created_at, f.id))
         return result
 
     async def update_fiber(self, fiber: Fiber) -> None:

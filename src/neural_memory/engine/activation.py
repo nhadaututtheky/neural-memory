@@ -8,6 +8,7 @@ import logging
 import math
 from collections import defaultdict
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import TYPE_CHECKING
 
 from neural_memory.core.synapse import SYNAPSE_ROLES, SynapseRole
@@ -148,9 +149,24 @@ class ActivationState:
     path: list[str]
     source: str
 
+    # Stable keys for equal activation. Content and created_at stay the same
+    # across runs; neuron id is only the last resort.
+    tie_created: datetime | None = None
+    tie_content: str = ""
+
     def __lt__(self, other: ActivationState) -> bool:
-        """For heap ordering (higher activation = higher priority)."""
-        return self.level > other.level
+        """Higher activation first, then an order that does not follow UUID luck."""
+        if self.level != other.level:
+            return self.level > other.level
+        if self.tie_created != other.tie_created:
+            if self.tie_created is None:
+                return False
+            if other.tie_created is None:
+                return True
+            return self.tie_created < other.tie_created
+        if self.tie_content != other.tie_content:
+            return self.tie_content < other.tie_content
+        return self.neuron_id < other.neuron_id
 
 
 class SpreadingActivation:
@@ -276,12 +292,15 @@ class SpreadingActivation:
                 if cached_level is not None and cached_level > initial_level:
                     initial_level = min(1.0, cached_level)
 
+            anchor_neuron = anchor_neurons_map[anchor_id]
             state = ActivationState(
                 neuron_id=anchor_id,
                 level=initial_level,
                 hops=0,
                 path=[anchor_id],
                 source=anchor_id,
+                tie_created=anchor_neuron.created_at,
+                tie_content=anchor_neuron.content,
             )
             heapq.heappush(queue, state)
 
@@ -348,6 +367,15 @@ class SpreadingActivation:
                     current.neuron_id,
                     direction="both",
                     min_weight=0.1,
+                )
+                neighbors = sorted(
+                    neighbors,
+                    key=lambda pair: (
+                        pair[0].created_at,
+                        pair[0].content,
+                        pair[0].id,
+                        pair[1].id,
+                    ),
                 )
                 neighbor_cache[current.neuron_id] = neighbors
                 # Populate neuron_objects with newly seen neighbors
@@ -440,6 +468,8 @@ class SpreadingActivation:
                     hops=hop,
                     path=new_path,
                     source=current.source,
+                    tie_created=neighbor_neuron.created_at,
+                    tie_content=neighbor_neuron.content,
                 )
                 heapq.heappush(queue, new_state)
 
@@ -593,7 +623,9 @@ class SpreadingActivation:
             for neuron_id, result in activations.items()
             if result.activation_level >= min_activation
         ]
-        filtered.sort(key=lambda x: x[1].activation_level, reverse=True)
+        filtered.sort(
+            key=lambda x: (-x[1].activation_level, x[1].hop_distance, x[0]),
+        )
 
         # Take top neurons
         selected_neurons = [n[0] for n in filtered[:max_neurons]]

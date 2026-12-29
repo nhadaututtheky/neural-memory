@@ -124,7 +124,7 @@ class InMemoryStorage(
 
             results.append(neuron)
 
-        results.sort(key=lambda n: n.id)
+        results.sort(key=lambda n: (n.created_at, n.content, n.id))
         return results[offset : offset + limit]
 
     async def update_neuron(self, neuron: Neuron) -> None:

@@ -828,8 +828,16 @@ class ReflexPipeline:
         )
 
         # 4.66 Penalize neurons outside their validity window (item #3 cliff)
+        _before_validity = activations
         activations = await self._apply_validity_penalty(
             activations, as_of=as_of, neuron_cache=_post_neurons
+        )
+        _validity_dropped = [nid for nid in _before_validity if nid not in activations]
+        activations = await self._promote_superseding_replacements(
+            activations,
+            _before_validity,
+            _validity_dropped,
+            as_of=as_of,
         )
 
         # 4.7 Deprioritize disputed neurons (conflict resolution)
@@ -1007,8 +1015,7 @@ class ReflexPipeline:
                         nid
                         for nid, _ in sorted(
                             activations.items(),
-                            key=lambda x: x[1].activation_level,
-                            reverse=True,
+                            key=lambda x: (-x[1].activation_level, x[1].hop_distance, x[0]),
                         )
                     ][: self._config.reranker_max_candidates]
                     neuron_batch = await self._storage.get_neurons_batch(top_nids)
@@ -1109,7 +1116,7 @@ class ReflexPipeline:
             try:
                 from neural_memory.engine.causal_inclusion import gather_causal_context
 
-                _fiber_neuron_ids = [list(f.neuron_ids) for f in fibers_matched[:10]]
+                _fiber_neuron_ids = [sorted(f.neuron_ids) for f in fibers_matched[:10]]
                 _causal_max_hops = getattr(self._config, "causal_auto_include_max_hops", 2)
                 # Budget: 20% of max_tokens (approximate 4 chars/token), min 200 chars
                 _causal_budget = max(200, int(max_tokens * 0.2 * 4))
@@ -2086,7 +2093,7 @@ class ReflexPipeline:
                         if hits > 0:
                             score = hits / max(len(_q_tokens), 1)
                             scored_cols.append((score, cf))
-                    scored_cols.sort(key=lambda x: x[0], reverse=True)
+                    scored_cols.sort(key=lambda x: (-x[0], x[1].created_at, x[1].id))
                     fibers_matched = [f for _, f in scored_cols[:max_fibers]]
 
                     # Build minimal activations from column fiber neurons
@@ -2094,7 +2101,7 @@ class ReflexPipeline:
                         col_neuron_ids = set()
                         for f in fibers_matched:
                             col_neuron_ids.update(f.neuron_ids)
-                        for nid in list(col_neuron_ids)[:30]:
+                        for nid in sorted(col_neuron_ids)[:30]:
                             activations[nid] = ActivationResult(
                                 neuron_id=nid,
                                 activation_level=0.3,
@@ -2203,7 +2210,9 @@ class ReflexPipeline:
 
         # Sort each cluster by activation level
         for cluster_key in clusters:
-            clusters[cluster_key].sort(key=lambda x: x[1].activation_level, reverse=True)
+            clusters[cluster_key].sort(
+                key=lambda x: (-x[1].activation_level, x[1].hop_distance, x[0])
+            )
 
         # Distribute K across clusters proportionally, minimum 1 per cluster
         num_clusters = len(clusters)
@@ -2471,6 +2480,53 @@ class ReflexPipeline:
             # Below threshold → effectively pruned, matches existing
             # `_deprioritize_disputed` behavior for severely demoted nodes.
         return result
+
+    async def _promote_superseding_replacements(
+        self,
+        activations: dict[str, ActivationResult],
+        previous: dict[str, ActivationResult],
+        dropped_ids: list[str],
+        *,
+        as_of: datetime | None,
+    ) -> dict[str, ActivationResult]:
+        """When an old fact falls out of its window, surface the fact that replaced it.
+
+        SUPERSEDES is stored new -> old, so the replacement is the incoming
+        source. Validity pruning can remove the old anchor before causal
+        processing sees that edge.
+        """
+        seeds = list(dict.fromkeys([*activations.keys(), *dropped_ids]))
+        if not seeds:
+            return activations
+        incoming = await self._storage.get_synapses_for_neurons(seeds, direction="in")
+        reference = as_of if as_of is not None else utcnow()
+        promoted = dict(activations)
+        for old_id in seeds:
+            for syn in incoming.get(old_id) or []:
+                if syn.type not in SUPERSESSION_SOURCE_IS_NEWER:
+                    continue
+                newer_id = syn.source_id
+                newer = await self._storage.get_neuron(newer_id)
+                if newer is None or not newer.is_currently_valid(reference):
+                    continue
+                prior = previous.get(old_id)
+                level = (
+                    prior.activation_level
+                    if prior is not None
+                    else self._config.activation_threshold
+                )
+                level = max(level, self._config.activation_threshold)
+                existing = promoted.get(newer_id)
+                if existing is not None and existing.activation_level >= level:
+                    continue
+                promoted[newer_id] = ActivationResult(
+                    neuron_id=newer_id,
+                    activation_level=min(level, 1.0),
+                    hop_distance=prior.hop_distance if prior is not None else 1,
+                    path=[*(prior.path if prior is not None else []), newer_id],
+                    source_anchor=prior.source_anchor if prior is not None else newer_id,
+                )
+        return promoted
 
     async def _filter_fibers_by_anchor_status(
         self,
@@ -3002,7 +3058,7 @@ class ReflexPipeline:
         results = await asyncio.gather(*[_compute_sim(nid, emb) for nid, emb in embed_pairs])
         threshold = self._config.embedding_similarity_threshold
         scored = [(nid, sim) for nid, sim in results if sim >= threshold]
-        scored.sort(key=lambda x: x[1], reverse=True)
+        scored.sort(key=lambda x: (-x[1], x[0]))
         return [nid for nid, _ in scored[:top_k]]
 
     async def _find_anchors_ranked(
@@ -3337,8 +3393,7 @@ class ReflexPipeline:
         # Get highly activated neurons
         top_neurons = sorted(
             activations.values(),
-            key=lambda a: a.activation_level,
-            reverse=True,
+            key=lambda a: (-a.activation_level, a.hop_distance, a.neuron_id),
         )[:20]
 
         top_neuron_ids = [a.neuron_id for a in top_neurons]
@@ -3349,6 +3404,9 @@ class ReflexPipeline:
             tag_mode=tag_mode,
             created_before=created_before,
         )
+        # Drop out-of-window anchors before near-duplicate suppression, otherwise
+        # an expired fact can knock out the wording that replaced it.
+        fibers = await self._filter_fibers_by_anchor_status(fibers, as_of=created_before)
 
         # Apply point-in-time temporal filter
         if valid_at is not None:
@@ -3663,7 +3721,7 @@ class ReflexPipeline:
 
         # Score all fibers and cache scores
         scored: list[tuple[float, Fiber]] = [(_fiber_score(f), f) for f in fibers]
-        scored.sort(key=lambda x: x[0], reverse=True)
+        scored.sort(key=lambda x: (-x[0], x[1].created_at, x[1].id))
         score_cache: dict[str, float] = {f.id: s for s, f in scored}
 
         # --- T1.1 + T1.3: MMR diversity + SimHash dedup greedy selection ---

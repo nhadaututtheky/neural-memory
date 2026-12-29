@@ -15,7 +15,6 @@ import statistics
 import subprocess
 import sys
 import time
-import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -42,64 +41,43 @@ DEFAULT_THRESHOLDS = _default_data_file("recall_eval_thresholds.json")
 
 _OK_LEAD = {"strict", "lead", "correct"}
 
-# Recall ranking depends on neuron-id set order and on wall-clock created_at.
-# The eval pins both so the same fixture yields the same ranks on every machine.
+# Fixture events are dated July 2026. Wall-clock created_at would otherwise
+# move recency scores when the eval runs on a later day. Neuron ids stay random.
 _EVAL_NOW = datetime(2026, 7, 15, 12, 0, 0)
-_uuid_counter = 0
 _determinism_installed = False
 _saved_bindings: list[tuple[Any, str, Any]] = []
-
-
-def _next_uuid() -> uuid.UUID:
-    global _uuid_counter
-    _uuid_counter += 1
-    return uuid.UUID(int=_uuid_counter)
 
 
 def _frozen_now() -> datetime:
     return _EVAL_NOW
 
 
-def reset_eval_ids() -> None:
-    """Restart the deterministic id sequence for one fresh brain."""
-    global _uuid_counter
-    _uuid_counter = 0
-
-
 def install_eval_determinism(now: datetime | None = None) -> None:
-    """Pin uuid4 and utcnow for this eval process only."""
+    """Freeze the eval clock. Neuron ids stay random; recall tie-breaks no longer use them."""
     global _EVAL_NOW, _determinism_installed
     if now is not None:
         _EVAL_NOW = now
     if _determinism_installed:
         return
-    original_uuid4 = uuid.uuid4
-    _saved_bindings.append((uuid, "uuid4", original_uuid4))
-    uuid.uuid4 = _next_uuid
     for module in list(sys.modules.values()):
         if module is None or module.__name__ == __name__:
             continue
-        current = getattr(module, "uuid4", None)
-        patched: Any = module
-        if current is original_uuid4 or getattr(current, "__name__", "") == "uuid4":
-            _saved_bindings.append((module, "uuid4", current))
-            patched.uuid4 = _next_uuid
         bound = getattr(module, "utcnow", None)
         if callable(bound) and getattr(bound, "__module__", "") == "neural_memory.utils.timeutils":
+            patched: Any = module
             _saved_bindings.append((module, "utcnow", bound))
             patched.utcnow = _frozen_now
     _determinism_installed = True
 
 
 def restore_eval_determinism() -> None:
-    """Undo the eval clock and id pin. Tests must call this after the eval."""
-    global _determinism_installed, _uuid_counter
+    """Undo the eval clock pin. Tests must call this after the eval."""
+    global _determinism_installed
     for module, attr, value in reversed(_saved_bindings):
         patched: Any = module
         setattr(patched, attr, value)
     _saved_bindings.clear()
     _determinism_installed = False
-    _uuid_counter = 0
 
 
 @dataclass
@@ -139,7 +117,6 @@ def _parse_time(value: str) -> datetime:
 async def open_brain(name: str) -> BrainSession:
     if not _determinism_installed:
         install_eval_determinism()
-    reset_eval_ids()
     storage = InMemoryStorage()
     brain = Brain.create(name=name, config=None)
     await storage.save_brain(brain)
@@ -326,28 +303,49 @@ async def eval_multi_hop(suite: dict[str, Any], asked_at: datetime) -> dict[str,
     }
 
 
-async def eval_superseded(suite: dict[str, Any]) -> dict[str, Any]:
+async def _superseded_rows(suite: dict[str, Any], *, use_supersedes: bool) -> list[dict[str, Any]]:
+    from neural_memory.engine.supersede import apply_supersedes
+
     block = suite["superseded"]
     t0 = _parse_time(block["t0"])
     rows: list[dict[str, Any]] = []
     for case in block["cases"]:
-        session = await open_brain(case["id"])
+        session = await open_brain(f"{case['id']}-{'sup' if use_supersedes else 'plain'}")
         gap = timedelta(hours=float(case["gap_hours"]))
-        await session.encoder.encode(case["old"], timestamp=t0, tags={case["id"]})
+        old = await session.encoder.encode(case["old"], timestamp=t0, tags={case["id"]})
         cursor = t0
         for extra in case.get("distractors") or []:
             cursor = cursor + timedelta(hours=1)
             await session.encoder.encode(extra, timestamp=cursor, tags={"noise"})
         new_text = case.get("new") or ""
         third = case.get("third") or ""
+        previous_anchor = old.fiber.anchor_neuron_id
         if third:
             mid = t0 + gap
-            await session.encoder.encode(third, timestamp=mid, tags={case["id"]})
+            mid_encoded = await session.encoder.encode(third, timestamp=mid, tags={case["id"]})
+            if use_supersedes and previous_anchor and mid_encoded.fiber.anchor_neuron_id:
+                await apply_supersedes(
+                    session.storage,
+                    mid_encoded.fiber.anchor_neuron_id,
+                    [previous_anchor],
+                    when=mid,
+                )
+            previous_anchor = mid_encoded.fiber.anchor_neuron_id
             t_new = mid + gap
         else:
             t_new = t0 + gap
         if new_text:
-            await session.encoder.encode(new_text, timestamp=t_new, tags={case["id"]})
+            encoded = await session.encoder.encode(new_text, timestamp=t_new, tags={case["id"]})
+            if use_supersedes and previous_anchor and encoded.fiber.anchor_neuron_id:
+                targets = [previous_anchor]
+                if third and old.fiber.anchor_neuron_id:
+                    targets.append(old.fiber.anchor_neuron_id)
+                await apply_supersedes(
+                    session.storage,
+                    encoded.fiber.anchor_neuron_id,
+                    targets,
+                    when=t_new,
+                )
         asked_at = (t_new if new_text else t0) + timedelta(hours=1)
         result = await session.pipeline.query(
             case["question"],
@@ -359,6 +357,10 @@ async def eval_superseded(suite: dict[str, Any]) -> dict[str, Any]:
         rows.append(
             {"id": case["id"], "kind": case["kind"], "label": label, "win": label in _OK_LEAD}
         )
+    return rows
+
+
+def _superseded_summary(rows: list[dict[str, Any]]) -> dict[str, Any]:
     updates = [row for row in rows if row["kind"] == "update"]
     controls = [row for row in rows if row["kind"] == "control"]
     wins = sum(1 for row in updates if row["win"])
@@ -375,6 +377,18 @@ async def eval_superseded(suite: dict[str, Any]) -> dict[str, Any]:
         "strict": strict,
         "rows": rows,
     }
+
+
+async def eval_superseded(suite: dict[str, Any]) -> dict[str, Any]:
+    plain = _superseded_summary(await _superseded_rows(suite, use_supersedes=False))
+    linked = _superseded_summary(await _superseded_rows(suite, use_supersedes=True))
+    linked["without_supersedes"] = {
+        "deprecation_win_rate": plain["deprecation_win_rate"],
+        "stale_gone_rate": plain["stale_gone_rate"],
+        "wins": plain["wins"],
+        "strict": plain["strict"],
+    }
+    return linked
 
 
 async def eval_contradiction(suite: dict[str, Any], asked_at: datetime) -> dict[str, Any]:
@@ -602,6 +616,8 @@ async def run_quality(suite: dict[str, Any]) -> dict[str, Any]:
         "coverage_at_5": multi["coverage_at_k"],
         "deprecation_win_rate": superseded["deprecation_win_rate"],
         "stale_gone_rate": superseded["stale_gone_rate"],
+        "deprecation_win_rate_plain": superseded["without_supersedes"]["deprecation_win_rate"],
+        "stale_gone_rate_plain": superseded["without_supersedes"]["stale_gone_rate"],
         "contradiction_discovery": contradiction["discovery_rate"],
         "contradiction_both_sides": contradiction["both_sides_rate"],
         "abstention_accuracy": abstention["accuracy"],
@@ -629,6 +645,8 @@ def aggregate_quality(seed_runs: list[dict[str, Any]]) -> dict[str, Any]:
         "coverage_at_5",
         "deprecation_win_rate",
         "stale_gone_rate",
+        "deprecation_win_rate_plain",
+        "stale_gone_rate_plain",
         "contradiction_discovery",
         "contradiction_both_sides",
         "abstention_accuracy",
@@ -737,6 +755,7 @@ async def run_suite(
                         "wins",
                         "strict",
                         "updates",
+                        "without_supersedes",
                     )
                 },
                 "contradiction": {
@@ -776,6 +795,8 @@ def _print_report(report: dict[str, Any]) -> None:
     print(f"  coverage@5            {quality['coverage_at_5']:.4f}")
     print(f"  deprecation win rate  {quality['deprecation_win_rate']:.4f}")
     print(f"  stale gone rate       {quality['stale_gone_rate']:.4f}")
+    print(f"  deprecation plain     {quality['deprecation_win_rate_plain']:.4f}")
+    print(f"  stale gone plain      {quality['stale_gone_rate_plain']:.4f}")
     print(f"  contradiction disc.   {quality['contradiction_discovery']:.4f}")
     print(f"  abstention accuracy   {quality['abstention_accuracy']:.4f}")
     print(f"  dup F1                {quality['dup_f1']:.4f}")

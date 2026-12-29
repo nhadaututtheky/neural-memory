@@ -546,6 +546,20 @@ class RememberHandler:
                         "error": f"Invalid event_at format: {raw_event_at}. Use ISO format (e.g. '2026-03-02T08:00:00')."
                     }
 
+            supersede_ids: list[str] = []
+            if args.get("supersedes") is not None:
+                from neural_memory.engine.supersede import (
+                    parse_supersedes,
+                    resolve_supersede_targets,
+                )
+
+                try:
+                    supersede_ids = await resolve_supersede_targets(
+                        storage, parse_supersedes(args.get("supersedes"))
+                    )
+                except ValueError as exc:
+                    return {"error": str(exc)}
+
             # Item #3 review H3: validate validity args BEFORE encoding so a
             # malformed bound never produces a half-stored ghost neuron.
             valid_from_arg = args.get("valid_from")
@@ -804,6 +818,17 @@ class RememberHandler:
         verbose_extraction = bool(args.get("verbose_extraction", False))
         extraction_stats = result.extraction_stats if verbose_extraction else None
 
+        superseded: list[str] = []
+        if supersede_ids and result.fiber.anchor_neuron_id:
+            from neural_memory.engine.supersede import apply_supersedes
+
+            superseded = await apply_supersedes(
+                storage,
+                result.fiber.anchor_neuron_id,
+                supersede_ids,
+                when=utcnow(),
+            )
+
         # Compact mode: minimal response for agent efficiency (saves ~200-400 tokens)
         compact = bool(args.get("compact", True))
         if compact:
@@ -840,6 +865,8 @@ class RememberHandler:
                 compact_response["deja_vu_warnings"] = len(deja_vu)
             if extraction_stats is not None:
                 compact_response["extraction_stats"] = extraction_stats
+            if superseded:
+                compact_response["superseded"] = superseded
             return compact_response
 
         response: dict[str, Any] = {
@@ -858,6 +885,9 @@ class RememberHandler:
 
         if extraction_stats is not None:
             response["extraction_stats"] = extraction_stats
+
+        if superseded:
+            response["superseded"] = superseded
 
         if source_id and isinstance(source_id, str):
             response["source_id"] = source_id
