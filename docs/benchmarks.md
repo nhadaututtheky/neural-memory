@@ -38,20 +38,20 @@ The 40-case validity set is unchanged (34 updates, 6 controls).
 | hit@1 | 0.9167 |
 | hit@5 | 1.0000 |
 | coverage@5 (multi-hop) | 0.7500 |
-| Deprecation win rate | 0.8529 |
-| Stale wording gone | 0.8529 |
+| Deprecation win rate | 1.0000 |
+| Stale wording gone | 1.0000 |
 | Deprecation win rate, no supersedes | 0.6176 |
 | Stale wording gone, no supersedes | 0.2059 |
 | Contradiction discovery | 0.3750 |
 | Abstention accuracy | 1.0000 |
 | Duplicate F1 | 1.0000 |
 
-With `supersedes`, deprecation win rate is 29 of 34 updates and stale wording
-is gone on 29 of 34. The other 5 updates are corrections whose own sentence
-still names the old target, so the stale token remains in the current fact.
-Without `supersedes`, the same updates score 0.6176 and 0.2059. Before the
-stable tie-break, the no-supersedes arm was 0.0294 and 0.0000, and
-coverage@5 was 0.3750.
+With `supersedes`, deprecation win rate and stale wording gone are both
+34 of 34. A correction that itself names the old target, such as
+"no longer ... heroku", counts as current wording. The previous sentence
+still counts as stale when it remains in the answer. Without `supersedes`,
+the same updates score 0.6176 and 0.2059. Before the stable tie-break, the
+no-supersedes arm was 0.0294 and 0.0000, and coverage@5 was 0.3750.
 
 Multi-hop coverage@5 is 6 of 8. Duplicate detection is 8 true positives,
 0 false positives, 8 true negatives, 0 false negatives.
@@ -99,7 +99,7 @@ exceeds the latency ceiling in that file.
 | hit@1 | 0.9167 |
 | hit@5 | 1.0 |
 | coverage@5 | 0.75 |
-| Deprecation win rate | 0.8529 |
+| Deprecation win rate | 1.0 |
 | Contradiction discovery | 0.375 |
 | Abstention accuracy | 1.0 |
 | Duplicate F1 | 1.0 |

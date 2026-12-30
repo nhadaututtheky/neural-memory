@@ -16,7 +16,7 @@ MIRROR_NOTICE = (
     "and will be overwritten the next time the mirror syncs. -->"
 )
 
-_RESERVED_STEMS = frozenset({"_index", "README", ".neuralmemory-mirror"})
+_RESERVED_STEMS = frozenset({"_index", "index", "README", ".neuralmemory-mirror"})
 _SAFE_ID = re.compile(r"[A-Za-z0-9._-]{1,80}")
 
 

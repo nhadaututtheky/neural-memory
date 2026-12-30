@@ -6,7 +6,7 @@
     "hit_at_1": 0.9167,
     "hit_at_k": 1.0,
     "coverage_at_5": 0.75,
-    "deprecation_win_rate": 0.8529,
+    "deprecation_win_rate": 1.0,
     "contradiction_discovery": 0.375,
     "abstention_accuracy": 1.0,
     "dup_f1": 1.0

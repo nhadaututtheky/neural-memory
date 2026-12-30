@@ -48,7 +48,17 @@ nmem mirror ./vault
 nmem mirror ./vault --name work
 nmem mirror ./vault --full
 nmem mirror ./vault --json
+nmem mirror ./vault --format okf
 ```
+
+The default format is the Obsidian vault: YAML frontmatter and
+`[[wikilinks]]`. `--format okf` writes Open Knowledge Format v0.3 instead.
+Concept files start with frontmatter, links are relative Markdown links,
+and the root `index.md` is a compact catalog of topic folders. A fact
+closed by `SUPERSEDES` is `status: deprecated` with `superseded_by` set to
+the replacement. `contradicts` and `evidence_for` edges are stored as
+`x-nm-contradicts` and `x-nm-corroborates`. The same incremental sync and
+generated-file deletion rules apply.
 
 The default is incremental: a file is rewritten only when its bytes differ
 from the database. `--full` rewrites every file. Both modes overwrite local

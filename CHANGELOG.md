@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **OKF mirror.** `nmem mirror <dir> --format okf` writes an Open Knowledge
+  Format v0.3 bundle: frontmatter, relative Markdown links, and a root
+  `index.md`. Closed facts are `status: deprecated` with `superseded_by`.
+  The Obsidian vault remains the default. The recall eval counts a
+  correction that itself names the old target as current wording.
+
 - **Remember-time supersedes.** `nmem_remember`, the CLI, and the encode API
   accept optional memory ids. Each superseded anchor gets `valid_until` just
   before the correction, and the new anchor gets a `SUPERSEDES` link. The

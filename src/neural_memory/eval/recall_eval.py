@@ -164,7 +164,13 @@ def first_rank(
     return None
 
 
-def judge_update(text: str, current: str, stale: str) -> str:
+def judge_update(
+    text: str,
+    current: str,
+    stale: str,
+    correction: str = "",
+    previous: str = "",
+) -> str:
     blob = text.lower()
     cur = current.lower()
     old = stale.lower()
@@ -174,6 +180,12 @@ def judge_update(text: str, current: str, stale: str) -> str:
     hit_old = bool(old) and at_old >= 0
     if not old:
         return "correct" if hit_cur else "miss"
+    # A correction may name the old target, e.g. "no longer ... heroku".
+    # That wording is current. Count stale only when the previous sentence remains.
+    named = correction.lower().strip()
+    prior = previous.lower().strip()
+    if hit_cur and named and old in named and (not prior or prior not in blob):
+        return "strict"
     if hit_cur and not hit_old:
         return "strict"
     if hit_cur and at_cur < at_old:
@@ -353,7 +365,13 @@ async def _superseded_rows(suite: dict[str, Any], *, use_supersedes: bool) -> li
             max_tokens=400,
         )
         text = f"{result.answer or ''}\n{result.context or ''}"
-        label = judge_update(text, case["current"], case.get("stale") or "")
+        label = judge_update(
+            text,
+            case["current"],
+            case.get("stale") or "",
+            correction=case.get("new") or "",
+            previous=case.get("old") or "",
+        )
         rows.append(
             {"id": case["id"], "kind": case["kind"], "label": label, "win": label in _OK_LEAD}
         )
