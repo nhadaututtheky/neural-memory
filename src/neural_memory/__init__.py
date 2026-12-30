@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-__version__ = "4.66.0"
+__version__ = "4.67.0"
 
 # Map public name -> (module, attribute) for lazy resolution.
 _LAZY: dict[str, tuple[str, str]] = {

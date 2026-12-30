@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.67.0] - 2026-12-30
+
+Recall correctness and export release: stable recall ties, remember-time
+supersedes, an offline recall benchmark, and an OKF v0.3 mirror.
+
 ### Added
 
 - **OKF mirror.** `nmem mirror <dir> --format okf` writes an Open Knowledge
@@ -23,16 +28,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Recall's related-information section also drops concept fragments that
   belong only to a closed fact.
 
-### Fixed
-
-- **Stable recall ties.** Equal activation scores now order by created time,
-  content, and id. The validity time-travel test no longer depends on random
-  neuron ids. The recall eval still freezes the clock, because fixture dates
-  and the wall clock would otherwise change recency scores. It no longer pins
-  neuron ids.
-
-### Added
-
 - **Offline recall benchmark.** `make eval` and `nmem eval` run a versioned
   fixture (`benchmarks/recall_eval.json`) through the real encoder and
   `ReflexPipeline` on a fresh in-memory brain. No API keys. The suite covers
@@ -41,6 +36,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   recall latency at 1,000 memories on pull requests. The 10,000-memory scale
   run is a weekly and manual workflow. CI fails if a metric drops below the
   pinned floor.
+
+### Fixed
+
+- **Stable recall ties.** Equal activation scores now order by created time,
+  content, and id. The validity time-travel test no longer depends on random
+  neuron ids. The recall eval still freezes the clock, because fixture dates
+  and the wall clock would otherwise change recency scores. It no longer pins
+  neuron ids.
 
 ## [4.66.0] - 2026-12-22
 
