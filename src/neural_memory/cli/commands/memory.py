@@ -252,6 +252,13 @@ def remember(
             "--ephemeral", help="Session-scoped memory: auto-expires after 24h, never synced"
         ),
     ] = False,
+    supersedes: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--supersedes",
+            help="Memory id this fact replaces. Repeat to replace more than one.",
+        ),
+    ] = None,
     stdin: Annotated[
         bool,
         typer.Option(
@@ -343,6 +350,14 @@ def remember(
                 "error": f"Project '{project}' not found. Create it with: nmem project create \"{project}\""
             }
 
+        if supersedes:
+            from neural_memory.engine.supersede import parse_supersedes, resolve_supersede_targets
+
+            try:
+                await resolve_supersede_targets(storage, parse_supersedes(supersedes))
+            except ValueError as exc:
+                return {"error": str(exc)}
+
         enc = await _encode_and_store(
             storage,
             brain.config,
@@ -372,6 +387,23 @@ def remember(
             response["project"] = project
         if enc["typed_mem"].expires_at:
             response["expires_in_days"] = enc["typed_mem"].days_until_expiry
+        if supersedes:
+            from neural_memory.engine.supersede import (
+                apply_supersedes,
+                parse_supersedes,
+                resolve_supersede_targets,
+            )
+
+            fiber = await storage.get_fiber(enc["fiber_id"])
+            if fiber is None or not fiber.anchor_neuron_id:
+                return {"error": "Stored memory has no anchor to supersede from"}
+            try:
+                targets = await resolve_supersede_targets(storage, parse_supersedes(supersedes))
+            except ValueError as exc:
+                return {"error": str(exc)}
+            response["superseded"] = await apply_supersedes(
+                storage, fiber.anchor_neuron_id, targets
+            )
         if force and sensitive_matches:
             response["warnings"] = [
                 f"[!] Stored with {len(sensitive_matches)} sensitive item(s) - consider using --redact"

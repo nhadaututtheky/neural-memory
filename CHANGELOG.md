@@ -9,17 +9,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Remember-time supersedes.** `nmem_remember`, the CLI, and the encode API
+  accept optional memory ids. Each superseded anchor gets `valid_until` just
+  before the correction, and the new anchor gets a `SUPERSEDES` link. The
+  correction stays current. `as_of` before that moment can still read the old
+  fact. Recap and the dashboard timeline omit facts whose window has closed.
+  Recall's related-information section also drops concept fragments that
+  belong only to a closed fact.
+
+### Fixed
+
+- **Stable recall ties.** Equal activation scores now order by created time,
+  content, and id. The validity time-travel test no longer depends on random
+  neuron ids. The recall eval still freezes the clock, because fixture dates
+  and the wall clock would otherwise change recency scores. It no longer pins
+  neuron ids.
+
+### Added
+
 - **Offline recall benchmark.** `make eval` and `nmem eval` run a versioned
   fixture (`benchmarks/recall_eval.json`) through the real encoder and
   `ReflexPipeline` on a fresh in-memory brain. No API keys. The suite covers
   single-hop lookup, multi-hop coverage, the 40-case superseded-fact set,
   contradiction discovery, abstention, and ingest duplicate F1, and reports
   recall latency at 1,000 memories on pull requests. The 10,000-memory scale
-  run is a weekly and manual workflow. The eval pins ids and the clock because
-  recall ranking otherwise changes with random neuron ids. CI fails if a
-  metric drops below the pinned floor. Recall's activation queue still
-  orders by level only, so equal scores fall back to random UUID order.
-  That product tie-break is unchanged here.
+  run is a weekly and manual workflow. CI fails if a metric drops below the
+  pinned floor.
 
 ## [4.66.0] - 2026-12-22
 

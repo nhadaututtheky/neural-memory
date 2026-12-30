@@ -17,6 +17,10 @@ class EncodeRequest(BaseModel):
     timestamp: datetime | None = Field(None, description="When this memory occurred (default: now)")
     metadata: dict[str, Any] | None = Field(None, description="Additional metadata to attach")
     tags: list[str] | None = Field(None, description="Tags for categorization")
+    supersedes: list[str] | None = Field(
+        None,
+        description="Memory ids this fact replaces. Old anchors stop being current.",
+    )
 
 
 class QueryRequest(BaseModel):
@@ -141,6 +145,10 @@ class EncodeResponse(BaseModel):
     neurons_created: int = Field(..., description="Number of neurons created")
     neurons_linked: int = Field(..., description="Number of existing neurons linked")
     synapses_created: int = Field(..., description="Number of synapses created")
+    superseded: list[str] = Field(
+        default_factory=list,
+        description="Anchor ids whose validity was closed by supersedes",
+    )
 
 
 class SubgraphResponse(BaseModel):

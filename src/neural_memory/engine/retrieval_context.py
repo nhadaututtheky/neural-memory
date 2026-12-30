@@ -527,6 +527,7 @@ async def format_context(
     clean_for_prompt: bool = False,
     _compiled_content: dict[str, str] | None = None,
     _budget_config: BudgetConfig | None = None,
+    as_of: datetime | None = None,
 ) -> tuple[str, int]:
     """Format activated memories into context for agent injection.
 
@@ -626,6 +627,11 @@ async def format_context(
         # Fetch more than strictly needed so post-dedup pool still fills.
         top_ids = [r.neuron_id for r in sorted_activations[:40]]
         neuron_map = await storage.get_neurons_batch(top_ids)
+        hidden_ids = await _neurons_only_in_closed_fibers(storage, top_ids, neuron_map, as_of=as_of)
+        if hidden_ids:
+            neuron_map = {
+                nid: neuron for nid, neuron in neuron_map.items() if nid not in hidden_ids
+            }
 
         # Collect already-emitted fiber texts for cross-section dedup.
         # Lines so far include "## Relevant Memories" header + fiber bullets.
@@ -665,6 +671,52 @@ async def format_context(
             lines.append(line)
 
     return "\n".join(lines), token_estimate
+
+
+async def _neurons_only_in_closed_fibers(
+    storage: Any,
+    neuron_ids: list[str],
+    neuron_map: dict[str, Any],
+    as_of: datetime | None = None,
+) -> set[str]:
+    """Hide related-info neurons that only belong to facts that are no longer current.
+
+    Concept fragments such as "use postgres" stay linked after the old anchor
+    expires. A neuron that also belongs to a current fiber stays visible.
+    Duck-typed neurons without ``is_currently_valid`` are left alone.
+    """
+    if not neuron_ids or not hasattr(storage, "find_fibers_batch"):
+        return set()
+    now = as_of or utcnow()
+    hidden: set[str] = set()
+    for nid, neuron in neuron_map.items():
+        valid = getattr(neuron, "is_currently_valid", None)
+        if callable(valid) and not valid(now):
+            hidden.add(nid)
+    try:
+        fibers = await storage.find_fibers_batch(neuron_ids, limit_per_neuron=8)
+    except Exception:
+        return hidden
+    anchor_ids = [f.anchor_neuron_id for f in fibers if getattr(f, "anchor_neuron_id", None)]
+    anchors = await storage.get_neurons_batch(anchor_ids) if anchor_ids else {}
+    fibers_by_neuron: dict[str, list[Any]] = {nid: [] for nid in neuron_ids}
+    for fiber in fibers:
+        for nid in getattr(fiber, "neuron_ids", ()) or ():
+            if nid in fibers_by_neuron:
+                fibers_by_neuron[nid].append(fiber)
+    for nid, owned in fibers_by_neuron.items():
+        if not owned or nid in hidden:
+            continue
+        current = False
+        for fiber in owned:
+            anchor = anchors.get(fiber.anchor_neuron_id)
+            valid = getattr(anchor, "is_currently_valid", None) if anchor is not None else None
+            if anchor is None or not callable(valid) or valid(now):
+                current = True
+                break
+        if not current:
+            hidden.add(nid)
+    return hidden
 
 
 def _format_if_structured(content: str, metadata: dict[str, Any]) -> str:

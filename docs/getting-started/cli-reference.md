@@ -128,6 +128,7 @@ nmem remember [OPTIONS]
 | `--redact / -r` | boolean | No | `False` | Auto-redact sensitive content before storing |
 | `--timestamp / --at` | text | No | — | ISO datetime of original event (e.g. '2026-03-02T08:00:00'). Defaults to now. |
 | `--ephemeral` | boolean | No | `False` | Session-scoped memory: auto-expires after 24h, never synced |
+| `--supersedes` | text | No | — | Memory id this fact replaces. Repeat to replace more than one. |
 | `--stdin` | boolean | No | `False` | Read content from stdin even when an argument is also present |
 | `--file` | text | No | — | Read content from a UTF-8 file (bypasses shell pipe encoding entirely) |
 | `--json / -j` | boolean | No | `False` | Output as JSON |

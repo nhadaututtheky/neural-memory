@@ -10,13 +10,14 @@ and `ReflexPipeline`. No API keys.
 
 Fixture: `benchmarks/recall_eval.json` (`schema_version` 1.0).
 Quality numbers are the **minimum** across `PYTHONHASHSEED` 0, 1, and 2.
-The eval also pins neuron ids and freezes the clock at the fixture reference
-time. Without that pin, coverage@5 moved between runs because recall walks
-sets of neuron ids and breaks activation ties by visit order.
+The eval freezes the clock at the fixture reference time. Fixture memories
+are dated July 2026, and a live clock would change recency scores. Neuron
+ids stay random. Recall now breaks activation ties by created time, content,
+and id, so the same fixture keeps the same ranks without pinning ids.
 
-`main` has no remember-time `supersedes` argument, so superseded-fact hygiene
-measures default recall after a fact is rewritten. The 40-case validity set is
-included unchanged (34 updates, 6 controls).
+Superseded-fact hygiene stores each update with `supersedes` pointing at the
+previous memory. A second arm rewrites the same facts without `supersedes`.
+The 40-case validity set is unchanged (34 updates, 6 controls).
 
 ## Corpus
 
@@ -36,32 +37,24 @@ included unchanged (34 updates, 6 controls).
 | MRR (single-hop) | 0.9583 |
 | hit@1 | 0.9167 |
 | hit@5 | 1.0000 |
-| coverage@5 (multi-hop) | 0.3750 |
-| Deprecation win rate | 0.0294 |
-| Stale wording gone | 0.0000 |
+| coverage@5 (multi-hop) | 0.7500 |
+| Deprecation win rate | 0.8529 |
+| Stale wording gone | 0.8529 |
+| Deprecation win rate, no supersedes | 0.6176 |
+| Stale wording gone, no supersedes | 0.2059 |
 | Contradiction discovery | 0.3750 |
 | Abstention accuracy | 1.0000 |
 | Duplicate F1 | 1.0000 |
 
-Deprecation win rate is 1 of 34 updates. Stale wording is gone on 0 of 34.
-That is the known gap a remember-time `supersedes` path would fix: default
-recall keeps the old sentence after a fact is rewritten.
+With `supersedes`, deprecation win rate is 29 of 34 updates and stale wording
+is gone on 29 of 34. The other 5 updates are corrections whose own sentence
+still names the old target, so the stale token remains in the current fact.
+Without `supersedes`, the same updates score 0.6176 and 0.2059. Before the
+stable tie-break, the no-supersedes arm was 0.0294 and 0.0000, and
+coverage@5 was 0.3750.
 
-Multi-hop coverage@5 is 3 of 8. Duplicate detection is 8 true positives,
+Multi-hop coverage@5 is 6 of 8. Duplicate detection is 8 true positives,
 0 false positives, 8 true negatives, 0 false negatives.
-
-## Known product issue
-
-Recall ranking is not stable across random neuron ids. `ActivationState`
-orders the spread queue by activation level only. When two activations have
-the same level, the tie falls through to visit order, and that order follows
-the random UUID. Several recall paths also turn `fiber.neuron_ids` into a
-list, so set iteration order changes with the id. The same query can return
-a different top 5 from one process to the next.
-
-This PR does not change that ranking. The eval pins ids and the clock so the
-benchmark stays repeatable. A stable tie-break belongs in the next PR,
-together with remember-time `supersedes`.
 
 ## Latency
 
@@ -72,8 +65,11 @@ p95 does not include lazy index setup.
 
 | Memories | Encode | Recall p50 | Recall p95 |
 |---:|---:|---:|---:|
-| 1,000 | 18.0 s | 21.6 ms | 32.2 ms |
+| 1,000 | 17.4 s | 27.1 ms | 37.9 ms |
 | 10,000 | 1478.3 s | 405.7 ms | 471.7 ms |
+
+The 1,000-memory row is from this change. The 10,000-memory row is the
+previous scale run and was not repeated here.
 
 Pull-request CI measures the 1,000-memory latency. The 10,000-memory run is
 the weekly and manual `Recall Eval Scale` workflow.
@@ -99,13 +95,13 @@ exceeds the latency ceiling in that file.
 
 | Metric | Floor |
 |---|---:|
-| MRR | 0.93 |
-| hit@1 | 0.88 |
-| hit@5 | 0.95 |
-| coverage@5 | 0.25 |
-| Deprecation win rate | 0.02 |
-| Contradiction discovery | 0.25 |
-| Abstention accuracy | 0.875 |
-| Duplicate F1 | 0.90 |
+| MRR | 0.9583 |
+| hit@1 | 0.9167 |
+| hit@5 | 1.0 |
+| coverage@5 | 0.75 |
+| Deprecation win rate | 0.8529 |
+| Contradiction discovery | 0.375 |
+| Abstention accuracy | 1.0 |
+| Duplicate F1 | 1.0 |
 | Recall p95 at 1,000 | 150 ms ceiling |
 | Recall p95 at 10,000 | 2000 ms ceiling |

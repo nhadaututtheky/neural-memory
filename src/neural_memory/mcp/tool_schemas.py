@@ -117,6 +117,7 @@ _ALL_TOOL_SCHEMAS: list[dict[str, Any]] = [
         "name": "nmem_remember",
         "description": "Store a memory. Auto-detects type, auto-resolves contradicted errors (RESOLVED_BY synapse). "
         "Use after completing a task, fixing a bug, or making a decision. "
+        "When correcting a fact, pass supersedes with the old memory id so the old fact stops being current. "
         "Don't use for temporary notes (use ephemeral=true) or project context (use nmem_eternal).",
         "inputSchema": {
             "type": "object",
@@ -197,6 +198,15 @@ _ALL_TOOL_SCHEMAS: list[dict[str, Any]] = [
                     "description": "Inclusive upper bound of the memory's validity window "
                     "(ISO 8601). After this cliff, recall scores drop 10x and the lifecycle "
                     "sweep eventually flips status to 'expired'. Complements gradual decay.",
+                },
+                "supersedes": {
+                    "description": "Memory id, or list of ids, that this memory replaces. "
+                    "Each old anchor gets valid_until just before now and a SUPERSEDES link "
+                    "from the new anchor. The new text stays current. Pass this when correcting a fact.",
+                    "oneOf": [
+                        {"type": "string"},
+                        {"type": "array", "items": {"type": "string"}, "maxItems": 20},
+                    ],
                 },
                 "trust_score": {
                     "type": "number",

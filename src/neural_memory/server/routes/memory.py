@@ -97,6 +97,14 @@ async def encode_memory(
 
     tags = set(request.tags) if request.tags else None
 
+    if request.supersedes:
+        from neural_memory.engine.supersede import parse_supersedes, resolve_supersede_targets
+
+        try:
+            await resolve_supersede_targets(storage, parse_supersedes(request.supersedes))
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
     try:
         result = await encoder.encode(
             content=request.content,
@@ -108,11 +116,28 @@ async def encode_memory(
         logger.error("Encode failed for content length %d", len(request.content), exc_info=True)
         raise HTTPException(status_code=500, detail="Memory encoding failed")
 
+    superseded: list[str] = []
+    if request.supersedes:
+        from neural_memory.engine.supersede import (
+            apply_supersedes,
+            parse_supersedes,
+            resolve_supersede_targets,
+        )
+
+        if not result.fiber.anchor_neuron_id:
+            raise HTTPException(status_code=500, detail="Stored memory has no anchor")
+        try:
+            targets = await resolve_supersede_targets(storage, parse_supersedes(request.supersedes))
+            superseded = await apply_supersedes(storage, result.fiber.anchor_neuron_id, targets)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
     return EncodeResponse(
         fiber_id=result.fiber.id,
         neurons_created=len(result.neurons_created),
         neurons_linked=len(result.neurons_linked),
         synapses_created=len(result.synapses_created),
+        superseded=superseded,
     )
 
 

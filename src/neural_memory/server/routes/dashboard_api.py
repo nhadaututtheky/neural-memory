@@ -477,8 +477,14 @@ async def get_timeline(
     """Get chronological list of memories for timeline visualization."""
     neurons = await storage.find_neurons(limit=min(offset + limit, 2000))
 
+    from neural_memory.utils.timeutils import utcnow
+
     entries: list[TimelineEntry] = []
+    now = utcnow()
     for n in neurons:
+        valid = getattr(n, "is_currently_valid", None)
+        if callable(valid) and not valid(now):
+            continue
         created = n.metadata.get("_created_at", "") if n.metadata else ""
         if not created and hasattr(n, "created_at") and n.created_at:
             created = (

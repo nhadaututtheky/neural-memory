@@ -25,6 +25,9 @@ When user states a PREFERENCE:
 When a FACT is learned:
   nmem_remember(content="...", type="fact", priority=5)
 
+When a stored fact is corrected:
+  nmem_remember(content="...", supersedes="<old-memory-id>")
+
 When a TODO is identified:
   nmem_todo(task="...", priority=6)
 

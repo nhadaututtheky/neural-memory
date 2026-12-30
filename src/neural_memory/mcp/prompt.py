@@ -318,6 +318,7 @@ Priority scale: 9-10 critical (security, data loss), 7-8 important (decisions, p
 
 For scratch notes, debugging context, or temporary reasoning that should NOT persist:
 `nmem_remember(content="...", ephemeral=true)` — auto-expires after 24h, never synced, excluded from consolidation. Use `nmem_recall(permanent_only=true)` to filter them out.
+When a fact changes, call `nmem_remember` with `supersedes` set to the old memory id. The old fact stays in history and drops out of current recall.
 
 ## DO NOT SAVE (as permanent)
 

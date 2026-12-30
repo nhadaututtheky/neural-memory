@@ -267,6 +267,10 @@ class EternalContext:
             if fiber.anchor_neuron_id:
                 neuron = await self._storage.get_neuron(fiber.anchor_neuron_id)
                 if neuron:
+                    from neural_memory.utils.timeutils import utcnow
+
+                    if not neuron.is_currently_valid(utcnow()):
+                        return None
                     return neuron.content
         except (OSError, LookupError, ValueError) as e:
             logger.warning("Failed to get content for fiber %s: %s", fiber_id, e)

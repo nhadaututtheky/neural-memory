@@ -269,7 +269,7 @@ class SQLiteFiberMixin:
             params.extend(tags)
 
         if created_before is not None:
-            sql += " AND f.created_at <= ?"
+            sql += " AND COALESCE(f.time_start, f.created_at) <= ?"
             params.append(created_before.isoformat())
 
         sql += " ORDER BY f.salience DESC LIMIT ?"

@@ -69,7 +69,7 @@ def test_eval_determinism_restores_clock_and_ids() -> None:
     original_utcnow = timeutils.utcnow
     install_eval_determinism(datetime(2026, 7, 15, 12, 0, 0))
     try:
-        assert uuid.uuid4 is not original_uuid4
+        assert uuid.uuid4 is original_uuid4
         assert timeutils.utcnow is not original_utcnow
     finally:
         restore_eval_determinism()
