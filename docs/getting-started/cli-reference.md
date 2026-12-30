@@ -1228,6 +1228,7 @@ nmem mirror [OPTIONS]
 | `--name / -n` | text | No | — | Brain name (default: current) |
 | `--full` | boolean | No | `False` | Rewrite every file. Default is incremental. |
 | `--json / -j` | boolean | No | `False` | Print counts as JSON |
+| `--format / -f` | text | No | `obsidian` | obsidian (default, wikilinks) or okf (Open Knowledge Format v0.3). |
 
 SQLite stays the source of truth. One file per memory, grouped by topic,
 with YAML frontmatter and [[wikilinks]]. Edits to the Markdown are never

@@ -41,6 +41,17 @@ def test_judge_update_labels() -> None:
     assert judge_update("only SQLite here", "SQLite", "Postgres") == "strict"
     assert judge_update("Postgres then SQLite", "SQLite", "Postgres") == "stale_first"
     assert judge_update("Lisbon", "Lisbon", "") == "correct"
+    correction = "We no longer deploy the worker to heroku. We deploy the worker to fly."
+    previous = "We deploy the worker to heroku."
+    assert (
+        judge_update(correction, "fly", "heroku", correction=correction, previous=previous)
+        == "strict"
+    )
+    leaked = correction + "\n" + previous
+    assert (
+        judge_update(leaked, "fly", "heroku", correction=correction, previous=previous)
+        == "stale_first"
+    )
 
 
 def test_multi_hop_coverage_is_repeatable() -> None:

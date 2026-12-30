@@ -8,7 +8,15 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from neural_memory.mirror.okf import (
+    bundle_path,
+    render_okf_memory,
+    render_okf_root_index,
+    render_okf_topic_index,
+)
 from neural_memory.mirror.render import (
+    MIRROR_NOTICE,
+    _heading,
     assign_topic_dirs,
     memory_path,
     memory_stem,
@@ -239,6 +247,38 @@ def _links_for(
     return {neuron_id: tuple(sorted(pairs)) for neuron_id, pairs in grouped.items()}
 
 
+def _superseded_by(edges: list[tuple[str, str, str]]) -> dict[str, str]:
+    """Map a closed neuron to the neuron that supersedes it.
+
+    SUPERSEDES is stored new -> old. When several newer neurons point at the
+    same old neuron, the lexicographically first source wins so the mirror
+    stays stable.
+    """
+    chosen: dict[str, str] = {}
+    for source_id, target_id, synapse_type in edges:
+        if synapse_type != "supersedes" or source_id == target_id:
+            continue
+        previous = chosen.get(target_id)
+        if previous is None or source_id < previous:
+            chosen[target_id] = source_id
+    return chosen
+
+
+def _stale_after(metadata: dict[str, Any]) -> str:
+    """OKF stale_after needs an offset. Naive validity bounds are stored as UTC."""
+    value = metadata.get("_valid_until")
+    if not isinstance(value, str) or not value.strip():
+        return ""
+    text = value.strip()
+    if text.endswith(("Z", "z")):
+        return text
+    if len(text) >= 6 and (text[-6] in "+-" and text[-3] == ":"):
+        return text
+    if "T" in text:
+        return text + "Z"
+    return ""
+
+
 def _extra_tags(metadata: dict[str, Any]) -> set[str]:
     raw = metadata.get("tags")
     if not isinstance(raw, list):
@@ -252,10 +292,13 @@ async def write_mirror(
     *,
     brain_name: str,
     incremental: bool = True,
+    output_format: str = "obsidian",
 ) -> MirrorResult:
     """Write the mirror into ``dest``. Overwrites local edits. Does not read them."""
     if dest.exists() and not dest.is_dir():
         raise NotADirectoryError(f"Mirror destination is not a directory: {dest}")
+    if output_format not in {"obsidian", "okf"}:
+        raise ValueError(f"Unknown mirror format: {output_format}")
     dest.mkdir(parents=True, exist_ok=True)
 
     if getattr(storage, "_dialect", None) is not None:
@@ -271,38 +314,76 @@ async def write_mirror(
 
     documents: dict[str, str] = {}
     by_folder: dict[str, list[str]] = {}
+    path_of = {
+        item["id"]: bundle_path(folders[_topic(item["metadata"])], item["id"]) for item in neurons
+    }
+    replacements = _superseded_by(edges)
     for item in neurons:
         topic = _topic(item["metadata"])
         folder = folders[topic]
         tags = tuple(sorted(fiber_tags.get(item["id"], set()) | _extra_tags(item["metadata"])))
         relative = memory_path(folder, item["id"])
-        documents[relative] = render_memory(
-            neuron_id=item["id"],
-            neuron_type=item["type"],
-            content=item["content"],
-            created_at=item["created_at"],
-            lifecycle=item["lifecycle"] or "active",
-            tier=_tier(item["metadata"]),
-            topic=topic or "",
-            tags=tags,
-            links=links.get(item["id"], ()),
-            stem_of=stems,
-        )
+        lifecycle = item["lifecycle"] or "active"
+        if output_format == "okf":
+            replacement = replacements.get(item["id"], "")
+            documents[relative] = render_okf_memory(
+                neuron_id=item["id"],
+                neuron_type=item["type"],
+                content=item["content"],
+                created_at=item["created_at"],
+                lifecycle=lifecycle,
+                tier=_tier(item["metadata"]),
+                topic=topic or "",
+                tags=tags,
+                links=links.get(item["id"], ()),
+                path_of=path_of,
+                deprecated=bool(replacement) or lifecycle in {"superseded", "expired"},
+                superseded_by=path_of.get(replacement, ""),
+                stale_after=_stale_after(item["metadata"]),
+            )
+        else:
+            documents[relative] = render_memory(
+                neuron_id=item["id"],
+                neuron_type=item["type"],
+                content=item["content"],
+                created_at=item["created_at"],
+                lifecycle=lifecycle,
+                tier=_tier(item["metadata"]),
+                topic=topic or "",
+                tags=tags,
+                links=links.get(item["id"], ()),
+                stem_of=stems,
+            )
         by_folder.setdefault(folder, []).append(item["id"])
 
     topic_rows: list[tuple[str, int]] = []
+    by_id = {item["id"]: item for item in neurons}
     for folder in sorted(by_folder):
         ordered_ids = sorted(by_folder[folder])
-        ordered_stems = tuple(stems[neuron_id] for neuron_id in ordered_ids)
-        documents[f"{folder}/_index.md"] = render_topic_index(folder, ordered_stems)
+        if output_format == "okf":
+            entries = tuple(
+                (_heading(by_id[neuron_id]["content"], neuron_id), f"{stems[neuron_id]}.md")
+                for neuron_id in ordered_ids
+            )
+            documents[f"{folder}/index.md"] = render_okf_topic_index(folder, entries)
+        else:
+            ordered_stems = tuple(stems[neuron_id] for neuron_id in ordered_ids)
+            documents[f"{folder}/_index.md"] = render_topic_index(folder, ordered_stems)
         topic_rows.append((folder, len(ordered_ids)))
 
-    documents["README.md"] = render_readme(
-        brain_name=brain_name,
-        memory_count=len(neurons),
-        synapse_count=len(edges),
-        topics=tuple(topic_rows),
-    )
+    if output_format == "okf":
+        documents["index.md"] = render_okf_root_index(
+            brain_name=brain_name,
+            memory_count=len(neurons),
+            topics=tuple(topic_rows),
+        )
+    else:
+        documents["README.md"] = render_readme(
+            brain_name=brain_name,
+            memory_count=len(neurons),
+            synapse_count=len(edges),
+            topics=tuple(topic_rows),
+        )
 
     manifest_path = _under(dest, _MANIFEST)
     previous: dict[str, str] = {}
@@ -334,7 +415,7 @@ async def write_mirror(
         if relative in current or not relative.endswith(".md"):
             continue
         path = _under(dest, relative)
-        if path.is_file() and path.read_bytes().startswith(b"<!-- Generated by Neural Memory."):
+        if path.is_file() and MIRROR_NOTICE.encode("utf-8") in path.read_bytes():
             path.unlink()
             removed += 1
             _drop_empty(dest, path.parent)
@@ -342,6 +423,7 @@ async def write_mirror(
     manifest = {
         "kind": "neuralmemory-mirror",
         "version": 1,
+        "format": output_format,
         "brain": brain_name,
         "note": "Sync cache only. Not memories. Edits to the Markdown are never imported.",
         "files": current,

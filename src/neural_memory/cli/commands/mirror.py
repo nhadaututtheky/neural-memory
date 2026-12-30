@@ -24,6 +24,14 @@ def mirror_cmd(
         typer.Option("--full", help="Rewrite every file. Default is incremental."),
     ] = False,
     json_output: Annotated[bool, typer.Option("--json", "-j", help="Print counts as JSON")] = False,
+    output_format: Annotated[
+        str,
+        typer.Option(
+            "--format",
+            "-f",
+            help="obsidian (default, wikilinks) or okf (Open Knowledge Format v0.3).",
+        ),
+    ] = "obsidian",
 ) -> None:
     """Write a read-only Markdown mirror of a brain.
 
@@ -35,6 +43,7 @@ def mirror_cmd(
         nmem mirror ./vault
         nmem mirror ./vault --name viz50k
         nmem mirror ./vault --full
+        nmem mirror ./vault --format okf
     """
 
     async def _mirror() -> None:
@@ -50,6 +59,10 @@ def mirror_cmd(
             typer.secho(f"Not a directory: {dest}", fg=typer.colors.RED)
             raise typer.Exit(1)
 
+        if output_format not in {"obsidian", "okf"}:
+            typer.secho("Format must be obsidian or okf.", fg=typer.colors.RED)
+            raise typer.Exit(1)
+
         storage = await get_storage(config, brain_name=brain_name)
         started = time.perf_counter()
         result = await write_mirror(
@@ -57,6 +70,7 @@ def mirror_cmd(
             dest,
             brain_name=brain_name,
             incremental=not full,
+            output_format=output_format,
         )
         elapsed = time.perf_counter() - started
         if json_output:
