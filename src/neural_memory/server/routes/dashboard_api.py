@@ -482,7 +482,8 @@ async def get_timeline(
     entries: list[TimelineEntry] = []
     now = utcnow()
     for n in neurons:
-        if not n.is_currently_valid(now):
+        valid = getattr(n, "is_currently_valid", None)
+        if callable(valid) and not valid(now):
             continue
         created = n.metadata.get("_created_at", "") if n.metadata else ""
         if not created and hasattr(n, "created_at") and n.created_at:

@@ -169,6 +169,28 @@ class ActivationState:
         return self.neuron_id < other.neuron_id
 
 
+def _tie_created(neuron: object) -> datetime | None:
+    value = getattr(neuron, "created_at", None)
+    return value if isinstance(value, datetime) else None
+
+
+def _tie_content(neuron: object) -> str:
+    value = getattr(neuron, "content", "")
+    return value if isinstance(value, str) else ""
+
+
+def _neighbor_sort_key(pair: tuple[object, object]) -> tuple[bool, str, str, str, str]:
+    neuron, synapse = pair
+    created = _tie_created(neuron)
+    return (
+        created is None,
+        created.isoformat() if created is not None else "",
+        _tie_content(neuron),
+        str(getattr(neuron, "id", "")),
+        str(getattr(synapse, "id", "")),
+    )
+
+
 class SpreadingActivation:
     """
     Spreading activation algorithm for neural memory retrieval.
@@ -299,8 +321,8 @@ class SpreadingActivation:
                 hops=0,
                 path=[anchor_id],
                 source=anchor_id,
-                tie_created=anchor_neuron.created_at,
-                tie_content=anchor_neuron.content,
+                tie_created=_tie_created(anchor_neuron),
+                tie_content=_tie_content(anchor_neuron),
             )
             heapq.heappush(queue, state)
 
@@ -368,15 +390,7 @@ class SpreadingActivation:
                     direction="both",
                     min_weight=0.1,
                 )
-                neighbors = sorted(
-                    neighbors,
-                    key=lambda pair: (
-                        pair[0].created_at,
-                        pair[0].content,
-                        pair[0].id,
-                        pair[1].id,
-                    ),
-                )
+                neighbors = sorted(neighbors, key=_neighbor_sort_key)
                 neighbor_cache[current.neuron_id] = neighbors
                 # Populate neuron_objects with newly seen neighbors
                 for _nn, _s in neighbors:
@@ -468,8 +482,8 @@ class SpreadingActivation:
                     hops=hop,
                     path=new_path,
                     source=current.source,
-                    tie_created=neighbor_neuron.created_at,
-                    tie_content=neighbor_neuron.content,
+                    tie_created=_tie_created(neighbor_neuron),
+                    tie_content=_tie_content(neighbor_neuron),
                 )
                 heapq.heappush(queue, new_state)
 

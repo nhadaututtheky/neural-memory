@@ -15,13 +15,18 @@ from neural_memory.server.routes.dashboard_api import router
 
 @dataclass
 class FakeNeuron:
-    """Minimal neuron for testing."""
+    """Minimal neuron for testing. Matches the Neuron fields the dashboard reads."""
 
     id: str
     content: str
     type: Any  # StrEnum-like with .value
     metadata: dict[str, Any] = field(default_factory=dict)
     created_at: str | None = None
+
+    def is_currently_valid(self, now: Any) -> bool:
+        """Dashboard timeline asks every neuron whether it is still current."""
+        del now
+        return True
 
 
 @dataclass

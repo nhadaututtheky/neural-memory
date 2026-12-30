@@ -153,7 +153,11 @@ def _make_storage_mock(
 
     # get_neurons_batch
     async def mock_get_neurons_batch(ids: list[str]) -> dict[str, Any]:
-        return {nid: SimpleNamespace(id=nid) for nid in ids if nid in neurons}
+        return {
+            nid: SimpleNamespace(id=nid, content=nid, created_at=None)
+            for nid in ids
+            if nid in neurons
+        }
 
     storage.get_neurons_batch = mock_get_neurons_batch
 
@@ -163,8 +167,10 @@ def _make_storage_mock(
     ) -> list:
         result = []
         for target_id, weight in neighbors.get(neuron_id, []):
-            neuron_obj = SimpleNamespace(id=target_id)
-            synapse_obj = SimpleNamespace(weight=weight, target_id=target_id)
+            neuron_obj = SimpleNamespace(id=target_id, content=target_id, created_at=None)
+            synapse_obj = SimpleNamespace(
+                id=f"{neuron_id}->{target_id}", weight=weight, target_id=target_id
+            )
             result.append((neuron_obj, synapse_obj))
         return result
 

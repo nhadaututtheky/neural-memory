@@ -14,6 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   before the correction, and the new anchor gets a `SUPERSEDES` link. The
   correction stays current. `as_of` before that moment can still read the old
   fact. Recap and the dashboard timeline omit facts whose window has closed.
+  Recall's related-information section also drops concept fragments that
+  belong only to a closed fact.
 
 ### Fixed
 

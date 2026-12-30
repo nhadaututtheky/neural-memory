@@ -1186,6 +1186,7 @@ class ReflexPipeline:
             max_tokens,
             encryptor=_encryptor,
             brain_id=_brain_id,
+            as_of=as_of,
         )
 
         if _reflex_prefix:
@@ -2149,6 +2150,7 @@ class ReflexPipeline:
             max_tokens,
             encryptor=_encryptor,
             brain_id=_brain_id,
+            as_of=as_of,
         )
 
         _latency = (time.perf_counter() - start_time) * 1000
