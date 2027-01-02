@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Memory residue benchmark.** The offline recall eval adds 30 multi-session
+  scenarios. Session 1 recalls a source and writes a derived memory. The
+  source is then kept, forgotten, superseded, or flagged. The arm reports how
+  often the derived memory is still returned as current, the keep-minus-removed
+  gap, and the false-flag rate on good-source controls. No CI floor is set yet.
+
 ## [4.67.0] - 2026-12-30
 
 Recall correctness and export release: stable recall ties, remember-time
