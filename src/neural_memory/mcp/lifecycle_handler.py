@@ -230,6 +230,11 @@ class LifecycleHandler:
                 }
 
             # Permanent deletion: fiber + typed_memory + neurons
+            if fiber is not None and fiber.anchor_neuron_id:
+                from neural_memory.engine.lineage import cascade_needs_review
+
+                await cascade_needs_review(storage, fiber.anchor_neuron_id)
+
             storage.disable_auto_save()
             try:
                 if typed_mem is not None:
@@ -265,6 +270,10 @@ class LifecycleHandler:
 
         expired_tm = dc_replace(typed_mem, expires_at=utcnow())
         await storage.update_typed_memory(expired_tm)
+        if fiber is not None and fiber.anchor_neuron_id:
+            from neural_memory.engine.lineage import cascade_needs_review
+
+            await cascade_needs_review(storage, fiber.anchor_neuron_id)
 
         logger.info("Soft-deleted memory %s (reason: %s)", memory_id, reason or "none")
         return {

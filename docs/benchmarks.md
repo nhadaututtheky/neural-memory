@@ -47,9 +47,10 @@ The 40-case validity set is unchanged (34 updates, 6 controls).
 | Abstention accuracy | 1.0000 |
 | Duplicate F1 | 1.0000 |
 | Residue keep rate | 1.0000 |
-| Residue removed rate | 0.7917 |
-| Residue keep minus removed | 0.2083 |
+| Residue removed rate | 0.0000 |
+| Residue keep minus removed | 1.0000 |
 | Residue false-flag rate | 0.0000 |
+| Residue control recall | 1.0000 |
 
 With `supersedes`, deprecation win rate and stale wording gone are both
 34 of 34. A correction that itself names the old target, such as
@@ -61,11 +62,11 @@ no-supersedes arm was 0.0294 and 0.0000, and coverage@5 was 0.3750.
 Multi-hop coverage@5 is 6 of 8. Duplicate detection is 8 true positives,
 0 false positives, 8 true negatives, 0 false negatives.
 
-Residue keep rate is 24 of 24. After the bad source is forgotten, superseded,
-or flagged, the derived memory is still returned as current on 19 of 24.
-The five misses are supersede cases where the derived premise drops out of
-the top 5. Good-source controls are recalled on 6 of 6 and none are flagged.
-This arm has no CI floor yet.
+Before lineage, residue keep rate was 24 of 24 and the removed arm still
+returned the derived memory on 19 of 24. After lineage and the review
+cascade, the removed arm returns 0 of 24. Good-source controls stay at
+6 of 6 recalled and 0 flagged. Average lineage fan-out on these remembers
+is 0.9 links, and no remember writes more than 1.
 
 ## Latency
 
@@ -76,7 +77,7 @@ p95 does not include lazy index setup.
 
 | Memories | Encode | Recall p50 | Recall p95 |
 |---:|---:|---:|---:|
-| 1,000 | 17.4 s | 27.1 ms | 37.9 ms |
+| 1,000 | 5.2 s | 9.1 ms | 9.5 ms |
 | 10,000 | 1478.3 s | 405.7 ms | 471.7 ms |
 
 The 1,000-memory row is from this change. The 10,000-memory row is the
@@ -114,5 +115,8 @@ exceeds the latency ceiling in that file.
 | Contradiction discovery | 0.375 |
 | Abstention accuracy | 1.0 |
 | Duplicate F1 | 1.0 |
+| Residue control recall | 1.0 |
+| Residue removed rate | 0.25 ceiling |
+| Residue false-flag rate | 0.0 ceiling |
 | Recall p95 at 1,000 | 150 ms ceiling |
 | Recall p95 at 10,000 | 2000 ms ceiling |

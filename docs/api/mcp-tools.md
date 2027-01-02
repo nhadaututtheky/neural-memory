@@ -105,6 +105,7 @@ Store a memory. Auto-detects type, auto-resolves contradicted errors (RESOLVED_B
 | `event_at` | string | No | — | ISO datetime of when the event originally occurred (e.g. '2026-03-02T08:00:00'). Defaults to current time if not prov... |
 | `valid_from` | string | No | — | Inclusive lower bound of the memory's validity window (ISO 8601). Recall before this moment heavily penalizes the sco... |
 | `valid_until` | string | No | — | Inclusive upper bound of the memory's validity window (ISO 8601). After this cliff, recall scores drop 10x and the li... |
+| `derived_from` | array[string] | No | — | Memory ids this write was derived from. Omit to link recent related recalls automatically. Pass an empty list to writ... |
 | `supersedes` | any | No | — | Memory id, or list of ids, that this memory replaces. Each old anchor gets valid_until just before now and a SUPERSED... |
 | `trust_score` | number | No | — | Trust level 0.0-1.0. Capped by source ceiling (user_input max 0.9, ai_inference max 0.7). NULL = unscored. |
 | `source_id` | string | No | — | Link this memory to a registered source. Creates a SOURCE_OF synapse for provenance tracking. |
@@ -307,10 +308,11 @@ Quick brain stats: counts and freshness. For quality assessment use nmem_health 
 
 ### `nmem_health`
 
-Primary health check — purity score, grade, warnings. Call FIRST, then fix top penalty. For specific alerts use nmem_alerts. For trends use nmem_evolution.
+Primary health check — purity score, grade, warnings. Call FIRST, then fix top penalty. Lists memories marked needs_review. Pass confirm_review with a memory id to clear that flag after you verify it. For specific alerts use nmem_alerts. For trends use nmem_evolution.
 
 | Parameter | Type | Required | Default | Description |
 |-----------|------|----------|---------|-------------|
+| `confirm_review` | string | No | — | Memory id to clear from needs_review after an explicit verify. |
 | `compact` | boolean | No | — | Return compact response (strip metadata hints, truncate lists). Saves 60-80% tokens. |
 | `token_budget` | integer | No | — | Max tokens for response. Progressively strips content to fit budget. |
 

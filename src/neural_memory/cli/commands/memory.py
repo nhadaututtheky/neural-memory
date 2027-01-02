@@ -161,6 +161,7 @@ async def _encode_and_store(
     project_id: str | None,
     event_timestamp: datetime | None = None,
     ephemeral: bool = False,
+    derived_from: list[str] | None = None,
 ) -> dict[str, Any]:
     """Encode content into neural graph and store typed memory metadata."""
     encoder = MemoryEncoder(storage, brain_config)
@@ -170,6 +171,7 @@ async def _encode_and_store(
         content=content,
         timestamp=event_timestamp or utcnow(),
         tags=tags,
+        derived_from=derived_from,
     )
 
     # Mark neurons as ephemeral if requested
@@ -257,6 +259,14 @@ def remember(
         typer.Option(
             "--supersedes",
             help="Memory id this fact replaces. Repeat to replace more than one.",
+        ),
+    ] = None,
+    derived_from: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--derived-from",
+            help="Memory id this write was derived from. Repeat for more than one. "
+            "Pass --derived-from none to write no lineage links.",
         ),
     ] = None,
     stdin: Annotated[
@@ -369,6 +379,7 @@ def remember(
             project_id=project_id,
             event_timestamp=event_timestamp,
             ephemeral=ephemeral,
+            derived_from=[] if derived_from == ["none"] else derived_from,
         )
 
         response = {

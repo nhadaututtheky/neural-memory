@@ -605,11 +605,15 @@ class RememberHandler:
                 # typed_memories row, so recall can scope it too.
                 encode_metadata["_project_id"] = project_id
 
+            derived_from = args.get("derived_from")
+            if derived_from is not None and not isinstance(derived_from, list):
+                return {"error": "derived_from must be a list of memory ids"}
             result = await encoder.encode(
                 content=encode_content,
                 timestamp=event_timestamp,
                 tags=tags if tags else None,
                 metadata=encode_metadata,
+                derived_from=derived_from,
             )
 
             # Attach encryption metadata to fiber

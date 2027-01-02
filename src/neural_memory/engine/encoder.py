@@ -431,6 +431,7 @@ class MemoryEncoder:
         skip_time_neurons: bool = False,
         initial_stage: str = "",
         salience_ceiling: float = 0.0,
+        derived_from: list[str] | None = None,
     ) -> EncodingResult:
         """
         Encode content into neural structures.
@@ -551,6 +552,16 @@ class MemoryEncoder:
                     "outbox job was not created"
                 ) from exc
             enrichment_status = "pending" if jobs else "none"
+
+        if fiber.anchor_neuron_id:
+            from neural_memory.engine.lineage import link_derived_from
+
+            await link_derived_from(
+                self._storage,
+                fiber.anchor_neuron_id,
+                content,
+                derived_from=derived_from,
+            )
 
         return EncodingResult(
             fiber=fiber,

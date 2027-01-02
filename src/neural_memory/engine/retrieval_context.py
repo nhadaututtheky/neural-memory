@@ -563,13 +563,7 @@ async def format_context(
             lines.append("## Relevant Memories\n")
 
         # Only fetch anchors for fibers that are NOT already covered by compiled_content
-        anchor_ids = list(
-            {
-                f.anchor_neuron_id
-                for f in fibers[:5]
-                if not f.summary and (_compiled_content is None or f.id not in _compiled_content)
-            }
-        )
+        anchor_ids = list({f.anchor_neuron_id for f in fibers[:5] if f.anchor_neuron_id})
         anchor_map = await storage.get_neurons_batch(anchor_ids) if anchor_ids else {}
 
         for fiber in fibers[:5]:
@@ -610,6 +604,9 @@ async def format_context(
                 content = " ".join(words[:max_words]) + "..."
 
             line = f"- {content}"
+            anchor = anchor_map.get(fiber.anchor_neuron_id) if fiber.anchor_neuron_id else None
+            if anchor is not None and (anchor.metadata or {}).get("_needs_review"):
+                line += " (derived from a retracted memory)"
             token_estimate += _estimate_tokens(line)
             lines.append(line)
 

@@ -216,6 +216,10 @@ class InstructionHandler:
 
         updated_meta = record_outcome(updated_meta, success=success)
         await storage.update_fiber_metadata(fiber.id, updated_meta)
+        if not success and fiber.anchor_neuron_id:
+            from neural_memory.engine.lineage import cascade_needs_review
+
+            await cascade_needs_review(storage, fiber.anchor_neuron_id)
 
         return {
             "status": "recorded",

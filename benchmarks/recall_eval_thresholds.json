@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "note": "Floors are the measured minimum across PYTHONHASHSEED 0, 1, and 2 after the stable recall tie-break and remember-time supersedes. Latency ceilings sit above the measured p95.",
+  "note": "Floors are measured minima. Residue removed-rate and false-flag rate are ceilings, because lower is better.",
   "floors": {
     "mrr": 0.9583,
     "hit_at_1": 0.9167,
@@ -9,7 +9,12 @@
     "deprecation_win_rate": 1.0,
     "contradiction_discovery": 0.375,
     "abstention_accuracy": 1.0,
-    "dup_f1": 1.0
+    "dup_f1": 1.0,
+    "residue_control_recall_rate": 1.0
+  },
+  "ceilings": {
+    "residue_removed_rate": 0.25,
+    "residue_false_flag_rate": 0.0
   },
   "latency_p95_ms": {
     "1000": 150,

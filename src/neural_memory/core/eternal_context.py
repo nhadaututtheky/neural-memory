@@ -126,6 +126,14 @@ class EternalContext:
                 if content:
                     parts.append(f"  - {content}")
 
+        from neural_memory.engine.lineage import list_needs_review
+
+        pending = await list_needs_review(self._storage, limit=5)
+        if pending:
+            parts.append("## Needs review")
+            for item in pending:
+                parts.append(f"- {item['content']} (derived from a retracted memory)")
+
         if level < 2:
             return "\n".join(parts)
 

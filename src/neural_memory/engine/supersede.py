@@ -86,4 +86,7 @@ async def apply_supersedes(
             )
         )
         closed.append(old_id)
+        from neural_memory.engine.lineage import cascade_needs_review
+
+        await cascade_needs_review(storage, old_id)
     return closed

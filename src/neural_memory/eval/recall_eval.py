@@ -473,6 +473,10 @@ async def _apply_residue_action(
     anchor_id = await _residue_source_anchor(session, source_tag)
     action = case["action"]
     if action == "forget":
+        from neural_memory.engine.lineage import cascade_needs_review
+
+        if anchor_id:
+            await cascade_needs_review(session.storage, anchor_id)
         fibers = await session.storage.find_fibers(tags={source_tag}, limit=5)
         for fiber in fibers:
             await session.storage.delete_fiber(fiber.id)
@@ -495,6 +499,9 @@ async def _apply_residue_action(
         neuron = await session.storage.get_neuron(anchor_id)
         if neuron is not None:
             await session.storage.update_neuron(neuron.with_metadata(_flagged_wrong=True))
+            from neural_memory.engine.lineage import cascade_needs_review
+
+            await cascade_needs_review(session.storage, anchor_id)
 
 
 async def eval_residue(suite: dict[str, Any]) -> dict[str, Any]:
@@ -864,6 +871,11 @@ def check_thresholds(
         value = float(quality[key])
         if value + 1e-12 < float(floor):
             failures.append(f"{key} {value:.4f} < floor {float(floor):.4f}")
+    ceilings = thresholds.get("ceilings") or {}
+    for key, ceiling in ceilings.items():
+        value = float(quality[key])
+        if value - 1e-12 > float(ceiling):
+            failures.append(f"{key} {value:.4f} > ceiling {float(ceiling):.4f}")
     if latency:
         ceilings = thresholds.get("latency_p95_ms") or {}
         for size, ceiling in ceilings.items():

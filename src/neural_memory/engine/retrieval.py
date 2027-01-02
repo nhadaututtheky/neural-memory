@@ -1222,6 +1222,17 @@ class ReflexPipeline:
 
             self._spawn_background(_bg_writes_and_access(), "reinforce+last_accessed")
 
+        from neural_memory.engine.lineage import record_recall
+
+        record_recall(
+            self._storage,
+            [
+                (fiber.anchor_neuron_id, 1.0 - (index * 0.05))
+                for index, fiber in enumerate(fibers_matched[:5])
+                if fiber.anchor_neuron_id
+            ],
+        )
+
         result = RetrievalResult(
             answer=reconstruction.answer,
             confidence=reconstruction.confidence,
@@ -2154,6 +2165,17 @@ class ReflexPipeline:
         )
 
         _latency = (time.perf_counter() - start_time) * 1000
+
+        from neural_memory.engine.lineage import record_recall
+
+        record_recall(
+            self._storage,
+            [
+                (fiber.anchor_neuron_id, 1.0 - (index * 0.05))
+                for index, fiber in enumerate(fibers_matched[:5])
+                if fiber.anchor_neuron_id
+            ],
+        )
 
         return RetrievalResult(
             answer=reconstruction.answer,
@@ -3613,6 +3635,8 @@ class ReflexPipeline:
             # --- T4.2: Stale penalty for outdated version references ---
             if fiber_meta.get("_stale"):
                 score *= 0.8  # -20% penalty for outdated version references
+            if fiber.id in _review_fiber_ids:
+                score *= 0.05
 
             # --- Preference-aware boost: preference fibers rank higher for preference queries ---
             if _is_pref_query and _preference_boost > 1.0:
@@ -3720,6 +3744,18 @@ class ReflexPipeline:
                             score += overlap * 0.2
 
             return score
+
+        review_anchor_ids = [f.anchor_neuron_id for f in fibers if f.anchor_neuron_id]
+        review_anchors = (
+            await self._storage.get_neurons_batch(review_anchor_ids) if review_anchor_ids else {}
+        )
+        _review_fiber_ids = {
+            fiber.id
+            for fiber in fibers
+            if fiber.anchor_neuron_id
+            and (review_anchors.get(fiber.anchor_neuron_id) is not None)
+            and (review_anchors[fiber.anchor_neuron_id].metadata or {}).get("_needs_review")
+        }
 
         # Score all fibers and cache scores
         scored: list[tuple[float, Fiber]] = [(_fiber_score(f), f) for f in fibers]

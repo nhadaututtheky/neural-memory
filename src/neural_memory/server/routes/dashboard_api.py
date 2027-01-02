@@ -1918,6 +1918,10 @@ async def record_recall_feedback(
         recall_verdict_at=utcnow().isoformat(),
     )
     await storage.update_neuron(updated)
+    if body.verdict == "wrong":
+        from neural_memory.engine.lineage import cascade_needs_review
+
+        await cascade_needs_review(storage, neuron_id)
 
     ranking = "stored_only"
     success_rate: float | None = None

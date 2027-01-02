@@ -199,6 +199,13 @@ _ALL_TOOL_SCHEMAS: list[dict[str, Any]] = [
                     "(ISO 8601). After this cliff, recall scores drop 10x and the lifecycle "
                     "sweep eventually flips status to 'expired'. Complements gradual decay.",
                 },
+                "derived_from": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "Memory ids this write was derived from. "
+                    "Omit to link recent related recalls automatically. "
+                    "Pass an empty list to write no lineage links.",
+                },
                 "supersedes": {
                     "description": "Memory id, or list of ids, that this memory replaces. "
                     "Each old anchor gets valid_until just before now and a SUPERSEDES link "
@@ -870,8 +877,18 @@ _ALL_TOOL_SCHEMAS: list[dict[str, Any]] = [
     {
         "name": "nmem_health",
         "description": "Primary health check — purity score, grade, warnings. Call FIRST, then fix top penalty. "
+        "Lists memories marked needs_review. Pass confirm_review with a memory id to clear that flag after you verify it. "
         "For specific alerts use nmem_alerts. For trends use nmem_evolution.",
-        "inputSchema": {"type": "object", "properties": {}, "required": []},
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "confirm_review": {
+                    "type": "string",
+                    "description": "Memory id to clear from needs_review after an explicit verify.",
+                }
+            },
+            "required": [],
+        },
     },
     {
         "name": "nmem_evolution",

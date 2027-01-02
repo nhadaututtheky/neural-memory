@@ -326,6 +326,11 @@ export default function TimelinePage() {
                     <Badge variant="outline" className="mt-0.5 shrink-0">
                       {entry.neuron_type}
                     </Badge>
+                    {entry.metadata?._needs_review ? (
+                      <Badge variant="destructive" className="mt-0.5 shrink-0">
+                        needs review
+                      </Badge>
+                    ) : null}
                     <div className="min-w-0 flex-1">
                       <p className="line-clamp-3 text-base leading-relaxed">
                         {entry.content}

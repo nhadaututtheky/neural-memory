@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Memory lineage and review cascade.** A remember after a recall links
+  `DERIVED_FROM` to recently recalled memories that share content words.
+  The link set is capped. `derived_from` overrides or opts out. Forgetting,
+  superseding, or flagging a source marks descendants `needs_review` with
+  decay and a depth limit. Recall down-ranks those memories and labels them
+  in context. Nothing is deleted. An explicit confirm clears the flag.
+  Recap, health, and the dashboard timeline show memories that need review.
+
 - **Memory residue benchmark.** The offline recall eval adds 30 multi-session
   scenarios. Session 1 recalls a source and writes a derived memory. The
   source is then kept, forgotten, superseded, or flagged. The arm reports how

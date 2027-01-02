@@ -384,6 +384,12 @@ class StatsHandler:
             ],
             "roadmap": self._build_health_roadmap(report),
         }
+        from neural_memory.engine.lineage import confirm_review, list_needs_review
+
+        confirm_id = args.get("confirm_review")
+        if isinstance(confirm_id, str) and confirm_id:
+            result["review_cleared"] = await confirm_review(storage, confirm_id)
+        result["needs_review"] = await list_needs_review(storage, limit=10)
 
         # Deep analysis: Gromov delta-hyperbolicity (expensive, opt-in, cached 1h)
         if args.get("deep", False):
