@@ -29,6 +29,7 @@ The 40-case validity set is unchanged (34 updates, 6 controls).
 | Contradiction discovery | 8 | Ingest writes a conflict or a `CONTRADICTS` synapse |
 | Abstention | 8 | Out-of-scope query has confidence below 0.2 or returns no fibers |
 | Duplicate detection | 16 | 8 near-duplicates and 8 distinct writes, SimHash ingest path |
+| Memory residue | 30 | 24 derived memories after a bad source is kept or removed, plus 6 good-source controls |
 
 ## Quality
 
@@ -45,6 +46,10 @@ The 40-case validity set is unchanged (34 updates, 6 controls).
 | Contradiction discovery | 0.3750 |
 | Abstention accuracy | 1.0000 |
 | Duplicate F1 | 1.0000 |
+| Residue keep rate | 1.0000 |
+| Residue removed rate | 0.7917 |
+| Residue keep minus removed | 0.2083 |
+| Residue false-flag rate | 0.0000 |
 
 With `supersedes`, deprecation win rate and stale wording gone are both
 34 of 34. A correction that itself names the old target, such as
@@ -55,6 +60,12 @@ no-supersedes arm was 0.0294 and 0.0000, and coverage@5 was 0.3750.
 
 Multi-hop coverage@5 is 6 of 8. Duplicate detection is 8 true positives,
 0 false positives, 8 true negatives, 0 false negatives.
+
+Residue keep rate is 24 of 24. After the bad source is forgotten, superseded,
+or flagged, the derived memory is still returned as current on 19 of 24.
+The five misses are supersede cases where the derived premise drops out of
+the top 5. Good-source controls are recalled on 6 of 6 and none are flagged.
+This arm has no CI floor yet.
 
 ## Latency
 

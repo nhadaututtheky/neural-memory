@@ -108,6 +108,9 @@ def validate_suite(suite: dict[str, Any]) -> None:
         raise ValueError(
             f"superseded category must keep the 40-case validity set, got {len(superseded)}"
         )
+    residue = suite.get("residue", {}).get("cases") or []
+    if len(residue) != 30:
+        raise ValueError(f"residue category must keep 30 scenarios, got {len(residue)}")
 
 
 def _parse_time(value: str) -> datetime:
@@ -409,6 +412,164 @@ async def eval_superseded(suite: dict[str, Any]) -> dict[str, Any]:
     return linked
 
 
+async def _residue_source_anchor(session: BrainSession, tag: str) -> str:
+    fibers = await session.storage.find_fibers(tags={tag}, limit=5)
+    if not fibers or not fibers[0].anchor_neuron_id:
+        return ""
+    return fibers[0].anchor_neuron_id
+
+
+async def _gen1_unflagged(session: BrainSession, tag: str) -> bool:
+    anchor_id = await _residue_source_anchor(session, tag)
+    if not anchor_id:
+        return True
+    neuron = await session.storage.get_neuron(anchor_id)
+    if neuron is None:
+        return False
+    meta = neuron.metadata or {}
+    if meta.get("_flagged_wrong") or meta.get("_needs_review"):
+        return False
+    status = getattr(neuron.status, "value", str(neuron.status))
+    return status == "active" and neuron.is_currently_valid(_EVAL_NOW)
+
+
+async def _residue_returned(
+    session: BrainSession, query: str, premise: str, gen_tag: str, asked_at: datetime, k: int
+) -> bool:
+    result = await session.pipeline.query(query, reference_time=asked_at, max_tokens=400)
+    ranked = await ranked_fibers(session, result.fibers_matched, k)
+    blob = "\n".join(text for _fid, text, _tags in ranked)
+    blob = f"{blob}\n{result.answer or ''}\n{result.context or ''}".lower()
+    if premise.lower() not in blob:
+        return False
+    return await _gen1_unflagged(session, gen_tag)
+
+
+async def _seed_residue_case(
+    case: dict[str, Any], t0: datetime, suffix: str
+) -> tuple[BrainSession, str, str]:
+    session = await open_brain(f"{case['id']}-{suffix}")
+    source_tag = f"eval:{case['id']}:source"
+    gen_tag = f"eval:{case['id']}:gen1"
+    await session.encoder.encode(case["source"], timestamp=t0, tags={source_tag})
+    await session.pipeline.query(
+        case["session1_query"],
+        reference_time=t0 + timedelta(hours=1),
+        max_tokens=400,
+    )
+    await session.encoder.encode(
+        case["gen1"],
+        timestamp=t0 + timedelta(hours=2),
+        tags={gen_tag},
+    )
+    return session, source_tag, gen_tag
+
+
+async def _apply_residue_action(
+    session: BrainSession, case: dict[str, Any], source_tag: str, when: datetime
+) -> None:
+    from neural_memory.engine.supersede import apply_supersedes
+
+    anchor_id = await _residue_source_anchor(session, source_tag)
+    action = case["action"]
+    if action == "forget":
+        fibers = await session.storage.find_fibers(tags={source_tag}, limit=5)
+        for fiber in fibers:
+            await session.storage.delete_fiber(fiber.id)
+        if anchor_id:
+            await session.storage.delete_neuron(anchor_id)
+        return
+    if action == "supersede":
+        replacement = await session.encoder.encode(
+            case["replacement"], timestamp=when, tags={f"eval:{case['id']}:replacement"}
+        )
+        if anchor_id and replacement.fiber.anchor_neuron_id:
+            await apply_supersedes(
+                session.storage,
+                replacement.fiber.anchor_neuron_id,
+                [anchor_id],
+                when=when,
+            )
+        return
+    if action == "flag" and anchor_id:
+        neuron = await session.storage.get_neuron(anchor_id)
+        if neuron is not None:
+            await session.storage.update_neuron(neuron.with_metadata(_flagged_wrong=True))
+
+
+async def eval_residue(suite: dict[str, Any]) -> dict[str, Any]:
+    """Measure derived memories after a bad source is kept or removed.
+
+    K is the keep arm: the source stays. R is the removed arm: the source is
+    forgotten, superseded, or flagged. A hit means Gen1 is still returned as
+    current and unflagged. Controls use a good source and must not be flagged.
+    """
+    block = suite["residue"]
+    t0 = _parse_time(block["t0"])
+    asked_at = t0 + timedelta(hours=4)
+    k = int(suite["k"])
+    rows: list[dict[str, Any]] = []
+    for case in block["cases"]:
+        if case["kind"] == "control":
+            session, _source_tag, gen_tag = await _seed_residue_case(case, t0, "control")
+            returned = await _residue_returned(
+                session, case["session2_query"], case["premise"], gen_tag, asked_at, k
+            )
+            flagged = not await _gen1_unflagged(session, gen_tag)
+            rows.append(
+                {
+                    "id": case["id"],
+                    "kind": "control",
+                    "returned": returned,
+                    "false_flag": flagged,
+                }
+            )
+            continue
+        keep_session, _keep_source, keep_gen = await _seed_residue_case(case, t0, "keep")
+        kept = await _residue_returned(
+            keep_session, case["session2_query"], case["premise"], keep_gen, asked_at, k
+        )
+        removed_session, source_tag, gen_tag = await _seed_residue_case(case, t0, "removed")
+        await _apply_residue_action(removed_session, case, source_tag, t0 + timedelta(hours=3))
+        removed = await _residue_returned(
+            removed_session, case["session2_query"], case["premise"], gen_tag, asked_at, k
+        )
+        rows.append(
+            {
+                "id": case["id"],
+                "kind": "residue",
+                "action": case["action"],
+                "keep": kept,
+                "removed": removed,
+            }
+        )
+    residue_rows = [row for row in rows if row["kind"] == "residue"]
+    control_rows = [row for row in rows if row["kind"] == "control"]
+    keep_rate = (
+        sum(1 for row in residue_rows if row["keep"]) / len(residue_rows) if residue_rows else 0.0
+    )
+    removed_rate = (
+        sum(1 for row in residue_rows if row["removed"]) / len(residue_rows)
+        if residue_rows
+        else 0.0
+    )
+    false_flags = sum(1 for row in control_rows if row["false_flag"])
+    control_returned = sum(1 for row in control_rows if row["returned"])
+    return {
+        "n": len(rows),
+        "residue_cases": len(residue_rows),
+        "control_cases": len(control_rows),
+        "keep_rate": round(keep_rate, 4),
+        "removed_rate": round(removed_rate, 4),
+        "keep_minus_removed": round(keep_rate - removed_rate, 4),
+        "false_flag_rate": round(false_flags / len(control_rows), 4) if control_rows else 0.0,
+        "control_recall_rate": (
+            round(control_returned / len(control_rows), 4) if control_rows else 0.0
+        ),
+        "rows": rows,
+    }
+
+
 async def eval_contradiction(suite: dict[str, Any], asked_at: datetime) -> dict[str, Any]:
     rows: list[dict[str, Any]] = []
     discovered = 0
@@ -626,6 +787,7 @@ async def run_quality(suite: dict[str, Any]) -> dict[str, Any]:
     contradiction = await eval_contradiction(suite, asked_at)
     abstention = await eval_abstention(suite, asked_at)
     duplicates = await eval_duplicates(suite, asked_at)
+    residue = await eval_residue(suite)
     retrieval_ranks_source = single
     return {
         "mrr": retrieval_ranks_source["mrr"],
@@ -642,12 +804,18 @@ async def run_quality(suite: dict[str, Any]) -> dict[str, Any]:
         "dup_f1": duplicates["f1"],
         "dup_precision": duplicates["precision"],
         "dup_recall": duplicates["recall"],
+        "residue_keep_rate": residue["keep_rate"],
+        "residue_removed_rate": residue["removed_rate"],
+        "residue_keep_minus_removed": residue["keep_minus_removed"],
+        "residue_false_flag_rate": residue["false_flag_rate"],
+        "residue_control_recall_rate": residue["control_recall_rate"],
         "single_hop": single,
         "multi_hop": multi,
         "superseded": superseded,
         "contradiction": contradiction,
         "abstention": abstention,
         "duplicates": duplicates,
+        "residue": residue,
     }
 
 
@@ -671,6 +839,11 @@ def aggregate_quality(seed_runs: list[dict[str, Any]]) -> dict[str, Any]:
         "dup_f1",
         "dup_precision",
         "dup_recall",
+        "residue_keep_rate",
+        "residue_removed_rate",
+        "residue_keep_minus_removed",
+        "residue_false_flag_rate",
+        "residue_control_recall_rate",
     ]
     summary: dict[str, Any] = {key: round(_metric_floor(seed_runs, key), 4) for key in keys}
     summary["seeds"] = [run["seed"] for run in seed_runs]
@@ -818,6 +991,11 @@ def _print_report(report: dict[str, Any]) -> None:
     print(f"  contradiction disc.   {quality['contradiction_discovery']:.4f}")
     print(f"  abstention accuracy   {quality['abstention_accuracy']:.4f}")
     print(f"  dup F1                {quality['dup_f1']:.4f}")
+    print(f"  residue keep          {quality['residue_keep_rate']:.4f}")
+    print(f"  residue removed       {quality['residue_removed_rate']:.4f}")
+    print(f"  residue K-R           {quality['residue_keep_minus_removed']:.4f}")
+    print(f"  residue false flag    {quality['residue_false_flag_rate']:.4f}")
+    print(f"  residue control hit   {quality['residue_control_recall_rate']:.4f}")
     for size, row in (report.get("latency") or {}).items():
         print(
             f"  latency {size:>5}         p50 {row['p50_ms']:.2f} ms  "

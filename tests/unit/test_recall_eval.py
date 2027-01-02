@@ -27,6 +27,8 @@ def test_suite_schema_and_hop2_queries() -> None:
     assert suite["schema_version"] == "1.0"
     assert len(suite["superseded"]["cases"]) == 40
     assert len(suite["duplicates"]["cases"]) == 16
+    assert len(suite["residue"]["cases"]) == 30
+    assert sum(1 for case in suite["residue"]["cases"] if case["kind"] == "control") == 6
 
 
 def test_mrr_and_hit_at() -> None:
